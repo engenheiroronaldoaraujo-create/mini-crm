@@ -18,9 +18,16 @@ interface KanbanCardProps {
   status: LeadStatus
   interacoes?: number
   tags?: Tag[]
+  diasNoEstagio?: number
 }
 
-export function KanbanCard({ lead, status, interacoes = 0, tags = [] }: KanbanCardProps) {
+export function KanbanCard({
+  lead,
+  status,
+  interacoes = 0,
+  tags = [],
+  diasNoEstagio = 0,
+}: KanbanCardProps) {
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const {
     attributes,
@@ -92,6 +99,11 @@ export function KanbanCard({ lead, status, interacoes = 0, tags = [] }: KanbanCa
                   </span>
                 )}
               </div>
+            )}
+            {diasNoEstagio > 21 && (
+              <p className="mt-1 text-[10px] font-semibold text-amber-700">
+                {diasNoEstagio} dias neste estágio
+              </p>
             )}
           </div>
           <div className="flex items-center justify-between gap-2">

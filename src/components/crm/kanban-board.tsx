@@ -18,6 +18,7 @@ import { Lead, LeadStatus } from "@/types/database"
 import { KanbanColumn } from "./kanban-column"
 import { KanbanCard } from "./kanban-card"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -32,6 +33,17 @@ import { STATUS_LABELS } from "@/lib/labels"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useToast } from "@/hooks/use-toast"
 import { useTags, useTagsDosLeads } from "@/hooks/use-tags"
+import { useStageHistory } from "@/hooks/use-acompanhamento"
+import { FollowUpsPanel } from "@/components/crm/follow-ups"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { MOTIVOS_PERDA } from "@/lib/labels"
 
 const STATUSES: LeadStatus[] = ["new", "contacted", "negotiation", "closed", "lost"]
 
@@ -80,6 +92,8 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const [busca, setBusca] = useState(qParam)
   const buscaDebounced = useDebouncedValue(busca, 300)
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [leadParaPerda, setLeadParaPerda] = useState<string | null>(null)
+  const [motivoPerda, setMotivoPerda] = useState<string>(MOTIVOS_PERDA[0].value)
 
   useEffect(() => {
     setBusca(qParam)
@@ -151,20 +165,54 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   })
 
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: LeadStatus }) => {
+    mutationFn: async ({
+      id,
+      status,
+      lostReason,
+      de,
+    }: {
+      id: string
+      status: LeadStatus
+      lostReason?: string
+      de?: LeadStatus
+    }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) throw new Error("Usuário não autenticado")
+
+      const patch: Record<string, unknown> = { status }
+      if (status === "lost" && lostReason) patch.lost_reason = lostReason
+      if (status !== "lost") patch.lost_reason = null
+
       const { error } = await (supabase
         .from("leads") as any)
-        .update({ status })
+        .update(patch)
         .eq("id", id)
 
       if (error) throw error
+
+      const { error: erroHistorico } = await (supabase
+        .from("stage_history") as any)
+        .insert({
+          user_id: user.id,
+          lead_id: id,
+          de: de ?? null,
+          para: status,
+        })
+
+      if (erroHistorico) throw erroHistorico
     },
-    onMutate: async ({ id, status }) => {
+    onMutate: async ({ id, status, lostReason }) => {
       await queryClient.cancelQueries({ queryKey: ["leads"] })
       const previousLeads = queryClient.getQueryData<Lead[]>(["leads"])
 
       queryClient.setQueryData<Lead[]>(["leads"], (old = []) =>
-        old.map((lead) => (lead.id === id ? { ...lead, status } : lead))
+        old.map((lead) =>
+          lead.id === id
+            ? { ...lead, status, lost_reason: lostReason ?? lead.lost_reason }
+            : lead
+        )
       )
 
       return { previousLeads }
@@ -181,6 +229,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["stage-history"] })
     },
   })
 
@@ -202,6 +251,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
 
   const { tags } = useTags()
   const { rows: tagsDosLeads } = useTagsDosLeads()
+  const { ultimoPorLead } = useStageHistory()
 
   const idsPorLead = useMemo(() => {
     const mapa: Record<string, string[]> = {}
@@ -264,12 +314,24 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
     const conversao = finalizados ? Math.round((ganhosCount / finalizados) * 100) : 0
     const limite = Date.now() - 7 * 24 * 60 * 60 * 1000
     const parados = leadsFiltrados.filter((lead) => {
-      if ((interacoesPorLead[lead.id] ?? 0) > 0) return false
-      return new Date(lead.created_at).getTime() < limite
+      const referencia = ultimoPorLead[lead.id]?.created_at ?? lead.created_at
+      return new Date(referencia).getTime() < limite
     }).length
 
     return { emAberto, ganhos, conversao, parados }
-  }, [leadsFiltrados, interacoesPorLead])
+  }, [leadsFiltrados, ultimoPorLead])
+
+  const diasPorLead = useMemo(() => {
+    const mapa: Record<string, number> = {}
+    leads.forEach((lead) => {
+      const referencia = ultimoPorLead[lead.id]?.created_at ?? lead.created_at
+      mapa[lead.id] = Math.max(
+        0,
+        Math.floor((Date.now() - new Date(referencia).getTime()) / 86_400_000)
+      )
+    })
+    return mapa
+  }, [leads, ultimoPorLead])
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as string)
@@ -285,9 +347,30 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
     if (!targetStatus) return
 
     const currentLead = leads.find((lead) => lead.id === leadId)
-    if (currentLead && currentLead.status !== targetStatus) {
-      updateStatusMutation.mutate({ id: leadId, status: targetStatus })
+    if (!currentLead || currentLead.status === targetStatus) return
+
+    if (targetStatus === "lost") {
+      setLeadParaPerda(leadId)
+      return
     }
+
+    updateStatusMutation.mutate({
+      id: leadId,
+      status: targetStatus,
+      de: currentLead.status,
+    })
+  }
+
+  function confirmarPerda() {
+    if (!leadParaPerda) return
+    const lead = leads.find((item) => item.id === leadParaPerda)
+    updateStatusMutation.mutate({
+      id: leadParaPerda,
+      status: "lost",
+      lostReason: motivoPerda,
+      de: lead?.status,
+    })
+    setLeadParaPerda(null)
   }
 
   const activeLead = activeId ? leads.find((lead) => lead.id === activeId) : null
@@ -335,6 +418,8 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         <KpiCard titulo="Conversão" valor={`${kpis.conversao}%`} />
         <KpiCard titulo="Parados 7+ dias" valor={String(kpis.parados)} />
       </div>
+
+      <FollowUpsPanel leads={leads} />
 
       <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
@@ -449,6 +534,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
                   compactarVazia={filtrando}
                   interacoesPorLead={interacoesPorLead}
                   tagsPorLead={tagsPorLead}
+                  diasPorLead={diasPorLead}
                 />
               )
             })}
@@ -462,11 +548,44 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
                 status={activeLead.status}
                 interacoes={interacoesPorLead[activeLead.id] ?? 0}
                 tags={tagsPorLead[activeLead.id] ?? []}
+                diasNoEstagio={diasPorLead[activeLead.id] ?? 0}
               />
             </div>
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      <Dialog open={!!leadParaPerda} onOpenChange={(valor) => !valor && setLeadParaPerda(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Motivo da perda</DialogTitle>
+            <DialogDescription>
+              Esse motivo entra no relatório de perdas.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label>Motivo</Label>
+            <Select value={motivoPerda} onValueChange={setMotivoPerda}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MOTIVOS_PERDA.map((motivo) => (
+                  <SelectItem key={motivo.value} value={motivo.value}>
+                    {motivo.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLeadParaPerda(null)}>
+              Cancelar
+            </Button>
+            <Button onClick={confirmarPerda}>Confirmar perda</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

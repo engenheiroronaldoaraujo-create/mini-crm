@@ -19,6 +19,7 @@ interface KanbanColumnProps {
   compactarVazia?: boolean
   interacoesPorLead?: Record<string, number>
   tagsPorLead?: Record<string, Tag[]>
+  diasPorLead?: Record<string, number>
 }
 
 export function KanbanColumn({
@@ -29,6 +30,7 @@ export function KanbanColumn({
   compactarVazia = false,
   interacoesPorLead = {},
   tagsPorLead = {},
+  diasPorLead = {},
 }: KanbanColumnProps) {
   const { setNodeRef } = useDroppable({
     id: status,
@@ -78,6 +80,7 @@ export function KanbanColumn({
                 status={status}
                 interacoes={interacoesPorLead[lead.id] ?? 0}
                 tags={tagsPorLead[lead.id] ?? []}
+                diasNoEstagio={diasPorLead[lead.id] ?? 0}
               />
             ))}
           </SortableContext>

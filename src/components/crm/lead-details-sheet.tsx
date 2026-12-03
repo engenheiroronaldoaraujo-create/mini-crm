@@ -51,6 +51,12 @@ import { STATUS_LABELS } from "@/lib/labels"
 import { formatBRL } from "@/lib/utils"
 import { TagPicker } from "@/components/crm/tag-picker"
 import { useTagsDosLeads } from "@/hooks/use-tags"
+import { FollowUpsDoLead } from "@/components/crm/follow-ups"
+import { useStageHistory } from "@/hooks/use-acompanhamento"
+import {
+  MOTIVOS_PERDA,
+  labelMotivoPerda,
+} from "@/lib/labels"
 
 interface LeadDetailsSheetProps {
   leadId: string
@@ -97,6 +103,7 @@ export function LeadDetailsSheet({
   const [editando, setEditando] = useState(false)
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
   const { rows: tagsDosLeads, atribuir } = useTagsDosLeads()
+  const { ultimoPorLead } = useStageHistory()
 
   const { data: lead, isLoading } = useQuery({
     queryKey: ["lead", leadId],
@@ -169,6 +176,8 @@ export function LeadDetailsSheet({
       cidade: "",
       segmento: "",
       site: "",
+      lost_reason: "",
+      expected_close_date: "",
     },
   })
 
@@ -194,6 +203,8 @@ export function LeadDetailsSheet({
       cidade: lead.cidade || "",
       segmento: lead.segmento || "",
       site: lead.site || "",
+      lost_reason: lead.lost_reason || "",
+      expected_close_date: lead.expected_close_date || "",
     })
   }, [lead, resetLead])
 
@@ -286,6 +297,12 @@ export function LeadDetailsSheet({
   const idsTagsLead = tagsDosLeads
     .filter((row) => row.lead_id === leadId)
     .map((row) => row.tag_id)
+
+  const referenciaEstagio = ultimoPorLead[leadId]?.created_at ?? lead.created_at
+  const diasNoEstagio = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(referenciaEstagio).getTime()) / 86_400_000)
+  )
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -391,6 +408,28 @@ export function LeadDetailsSheet({
                         {formatBRL(lead.value)}
                       </p>
                     </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Neste estágio</Label>
+                      <p className="text-sm font-medium">
+                        {diasNoEstagio} dia(s)
+                      </p>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Previsão de fechamento</Label>
+                      <p className="text-sm font-medium">
+                        {lead.expected_close_date
+                          ? new Date(lead.expected_close_date).toLocaleDateString("pt-BR")
+                          : "—"}
+                      </p>
+                    </div>
+                    {lead.status === "lost" && (
+                      <div>
+                        <Label className="text-xs text-slate-500">Motivo da perda</Label>
+                        <p className="text-sm font-medium">
+                          {labelMotivoPerda(lead.lost_reason)}
+                        </p>
+                      </div>
+                    )}
                     <div>
                       <Label className="text-xs text-slate-500">Origem</Label>
                       <p className="text-sm font-medium break-words">{lead.source}</p>
@@ -505,6 +544,36 @@ export function LeadDetailsSheet({
                         )}
                       </div>
                       <div className="space-y-2">
+                        <Label htmlFor="edit-previsao">Previsão de fechamento</Label>
+                        <Input
+                          id="edit-previsao"
+                          type="date"
+                          {...registerLead("expected_close_date")}
+                        />
+                      </div>
+                      {statusSelecionado === "lost" && (
+                        <div className="space-y-2 sm:col-span-2">
+                          <Label htmlFor="edit-motivo">Motivo da perda</Label>
+                          <Select
+                            value={watchLead("lost_reason") ?? ""}
+                            onValueChange={(v) =>
+                              setLeadValue("lost_reason", v)
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Selecione" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {MOTIVOS_PERDA.map((motivo) => (
+                                <SelectItem key={motivo.value} value={motivo.value}>
+                                  {motivo.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                      <div className="space-y-2">
                         <Label htmlFor="edit-cidade">Cidade/UF</Label>
                         <Input id="edit-cidade" {...registerLead("cidade")} />
                       </div>
@@ -558,6 +627,14 @@ export function LeadDetailsSheet({
                     )
                   }
                 />
+              </CardContent>
+            </Card>
+
+            {/* Follow-ups */}
+            <Card>
+              <CardContent className="pt-6 space-y-3">
+                <h4 className="font-semibold">Follow-ups</h4>
+                <FollowUpsDoLead leadId={leadId} />
               </CardContent>
             </Card>
 

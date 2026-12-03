@@ -16,6 +16,19 @@ export const STATUS_COLORS: Record<LeadStatus, string> = {
   lost: "bg-rose-500",
 }
 
+export const MOTIVOS_PERDA = [
+  { value: "preco", label: "Preço" },
+  { value: "prazo", label: "Prazo" },
+  { value: "sem_retorno", label: "Sem retorno" },
+  { value: "concorrencia", label: "Concorrência" },
+  { value: "nao_aderente", label: "Não aderente" },
+  { value: "outro", label: "Outro" },
+] as const
+
+export function labelMotivoPerda(valor: string | null | undefined): string {
+  return MOTIVOS_PERDA.find((item) => item.value === valor)?.label ?? "Não informado"
+}
+
 export const CONTATO_LABELS = {
   com: "Com contato",
   sem: "Sem contato",

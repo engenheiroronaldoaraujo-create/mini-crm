@@ -15,6 +15,8 @@ export const leadSchema = z.object({
   cidade: z.string().max(120).optional(),
   segmento: z.string().max(120).optional(),
   site: z.string().max(300).optional(),
+  lost_reason: z.string().max(80).optional().nullable(),
+  expected_close_date: z.string().optional().nullable(),
 })
 
 export const leadUpdateSchema = leadSchema.partial().extend({

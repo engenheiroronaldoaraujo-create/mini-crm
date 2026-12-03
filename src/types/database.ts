@@ -15,7 +15,28 @@ export interface Lead {
   cidade: string | null;
   segmento: string | null;
   site: string | null;
+  lost_reason: string | null;
+  expected_close_date: string | null;
   observacao: string | null;
+  created_at: string;
+}
+
+export interface FollowUp {
+  id: string;
+  user_id: string;
+  lead_id: string;
+  descricao: string;
+  due_date: string;
+  done: boolean;
+  created_at: string;
+}
+
+export interface StageHistory {
+  id: string;
+  user_id: string;
+  lead_id: string;
+  de: string | null;
+  para: string;
   created_at: string;
 }
 
