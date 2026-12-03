@@ -1,10 +1,10 @@
--- CRM — TODAS AS MIGRATIONS EM ORDEM
+-- CRM - TODAS AS MIGRATIONS EM ORDEM
 -- Rode este arquivo inteiro no SQL Editor do Supabase.
--- FAÇA BACKUP ANTES (a 006 mexe em RLS).
+-- FACA BACKUP ANTES (a 006 mexe em RLS).
 
-============================================================
+-- ============================================================
 -- 001-cidade-segmento.sql
-============================================================
+-- ============================================================
 -- M1/M2 — colunas de localização e segmento para busca/filtro no funil.
 -- Roda no SQL Editor do Supabase antes de importar novos CSVs.
 -- A tabela leads já tem RLS; novas colunas herdam as políticas existentes.
@@ -25,9 +25,9 @@ where cidade is null and observacao like '%Local: %';
 create index if not exists leads_cidade_idx on public.leads (cidade);
 create index if not exists leads_segmento_idx on public.leads (segmento);
 
-============================================================
+-- ============================================================
 -- 002-site.sql
-============================================================
+-- ============================================================
 -- M3/M4 — site do lead, usado no card/detalhe e na importação.
 -- Roda no SQL Editor do Supabase antes de importar novos CSVs.
 
@@ -39,9 +39,9 @@ update public.leads
 set site = substring(observacao from 'Site: ([^' || chr(10) || ']+)')
 where site is null and observacao like '%Site: %';
 
-============================================================
+-- ============================================================
 -- 003-etiquetas.sql
-============================================================
+-- ============================================================
 -- F5 — Etiquetas por usuário e vínculo com leads.
 -- Roda no SQL Editor do Supabase antes de usar etiquetas.
 
@@ -77,9 +77,9 @@ drop policy if exists "minhas relacoes lead-etiqueta" on public.lead_tags;
 create policy "minhas relacoes lead-etiqueta" on public.lead_tags
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
-============================================================
+-- ============================================================
 -- 004-follow-ups-qualificacao-historico.sql
-============================================================
+-- ============================================================
 -- F7/F8/F9 — follow-ups, qualificação de perda e histórico de estágio.
 -- Roda no SQL Editor do Supabase.
 
@@ -123,9 +123,9 @@ drop policy if exists "meu historico de estagio" on public.stage_history;
 create policy "meu historico de estagio" on public.stage_history
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
-============================================================
+-- ============================================================
 -- 005-pipelines.sql
-============================================================
+-- ============================================================
 -- F13 — múltiplos pipelines por usuário.
 -- Roda no SQL Editor do Supabase.
 
@@ -199,9 +199,9 @@ create trigger ao_inserir_lead_pipeline
   before insert on public.leads
   for each row execute function public.definir_pipeline_padrao();
 
-============================================================
+-- ============================================================
 -- 006-equipe-workspaces.sql
-============================================================
+-- ============================================================
 -- F14/F15 — workspaces, papéis, convites e responsável pelo lead.
 -- Roda no SQL Editor do Supabase. ETAPA DELICADA: faz backup antes.
 
