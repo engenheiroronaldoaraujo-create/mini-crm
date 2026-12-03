@@ -212,11 +212,9 @@ export function ImportExportActions() {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const userId = user.id
-      const { data: leads, error } = await supabase
-        .from("leads")
+      const { data: leads, error } = await (supabase
+        .from("leads") as any)
         .select("*")
-        .eq("user_id" as any, userId as any)
 
       if (error) throw error
 

@@ -121,7 +121,6 @@ export function ImportMapButton() {
         const { data } = await (supabase
           .from("leads") as any)
           .select("email, phone")
-          .eq("user_id", user.id)
         existentes = data ?? []
       }
 

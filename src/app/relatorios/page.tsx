@@ -33,8 +33,8 @@ export default function RelatoriosPage() {
       }
 
       const [respLeads, respHistorico] = await Promise.all([
-        (supabase.from("leads") as any).select("*").eq("user_id", user.id),
-        (supabase.from("stage_history") as any).select("*").eq("user_id", user.id),
+        (supabase.from("leads") as any).select("*").order("created_at", { ascending: false }),
+        (supabase.from("stage_history") as any).select("*").order("created_at", { ascending: false }),
       ])
 
       setLeads((respLeads.data ?? []) as Lead[])

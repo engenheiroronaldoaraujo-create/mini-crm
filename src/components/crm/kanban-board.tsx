@@ -167,7 +167,6 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       const { data, error } = await (supabase
         .from("leads") as any)
         .select("*")
-        .eq("user_id", user.id)
         .order("created_at", { ascending: false })
 
       if (error) throw error
