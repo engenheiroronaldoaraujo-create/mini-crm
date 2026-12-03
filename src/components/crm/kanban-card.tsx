@@ -4,7 +4,7 @@ import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { Lead, LeadStatus } from "@/types/database"
 import { Card } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { formatBRL } from "@/lib/utils"
 import { formatDistanceToNow } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { LeadDetailsSheet } from "./lead-details-sheet"
@@ -59,9 +59,7 @@ export function KanbanCard({ lead, status }: KanbanCardProps) {
             <p className="text-sm text-slate-600 truncate">{lead.company}</p>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <Badge variant="secondary" className="text-xs truncate max-w-[60%]">
-              {lead.role}
-            </Badge>
+            <span className="text-sm font-semibold text-slate-900 truncate">{formatBRL(lead.value)}</span>
             <span className="text-xs text-slate-500 shrink-0">{timeAgo}</span>
           </div>
         </div>

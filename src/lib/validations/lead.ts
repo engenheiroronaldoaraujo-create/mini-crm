@@ -10,6 +10,7 @@ export const leadSchema = z.object({
   role: z.string().min(1, 'Cargo é obrigatório'),
   status: leadStatusSchema.default('new'),
   source: z.string().min(1, 'Origem é obrigatória'),
+  value: z.coerce.number().min(0, 'Valor não pode ser negativo').default(0),
 })
 
 export const leadUpdateSchema = leadSchema.partial().extend({

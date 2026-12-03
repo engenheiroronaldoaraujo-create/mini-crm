@@ -11,6 +11,7 @@ export interface Lead {
   role: string;
   status: LeadStatus;
   source: string;
+  value: number;
   created_at: string;
 }
 

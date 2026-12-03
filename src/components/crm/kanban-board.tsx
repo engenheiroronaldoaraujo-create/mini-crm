@@ -142,6 +142,7 @@ export function KanbanBoard() {
                 status={status}
                 title={STATUS_LABELS[status]}
                 leads={columnLeads}
+                total={columnLeads.reduce((sum, lead) => sum + (Number(lead.value) || 0), 0)}
               />
             )
           })}

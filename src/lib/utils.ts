@@ -13,3 +13,26 @@ export function formatPhone(value: string): string {
   return numbers.replace(/(\d{2})(\d{5})(\d{0,4})/, '($1) $2-$3').replace(/-$/, '')
 }
 
+export function formatBRL(value: number | string | null | undefined): string {
+  const num = typeof value === 'string' ? parseFloat(value) : value ?? 0
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(isNaN(num) ? 0 : num)
+}
+
+// Máscara de moeda para input: "12345" -> "123,45"
+export function maskBRLInput(digits: string): string {
+  const cents = parseInt(digits.replace(/\D/g, '') || '0', 10)
+  return (cents / 100).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}
+
+// "1.234,56" -> 1234.56
+export function brlMaskToNumber(masked: string): number {
+  const digits = masked.replace(/\D/g, '')
+  return parseInt(digits || '0', 10) / 100
+}
+

@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
-import { formatPhone } from "@/lib/utils"
+import { formatPhone, maskBRLInput, brlMaskToNumber } from "@/lib/utils"
 import { useState } from "react"
 
 interface NewLeadDialogProps {
@@ -37,6 +37,7 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
   const queryClient = useQueryClient()
   const supabase = createClient()
   const [phoneValue, setPhoneValue] = useState("")
+  const [valueMask, setValueMask] = useState("")
 
   const {
     register,
@@ -49,6 +50,7 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
     resolver: zodResolver(leadSchema),
     defaultValues: {
       status: "new",
+      value: 0,
     },
   })
 
@@ -76,6 +78,7 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
       queryClient.invalidateQueries({ queryKey: ["leads"] })
       reset()
       setPhoneValue("")
+      setValueMask("")
       onOpenChange(false)
     },
     onError: (error: any) => {
@@ -95,6 +98,12 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
     const formatted = formatPhone(e.target.value)
     setPhoneValue(formatted)
     setValue("phone", formatted.replace(/\D/g, ""))
+  }
+
+  const handleValueChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const masked = maskBRLInput(e.target.value)
+    setValueMask(masked)
+    setValue("value", brlMaskToNumber(masked))
   }
 
   return (
@@ -209,6 +218,20 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
               </SelectContent>
             </Select>
           </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="value">Valor (R$)</Label>
+            <Input
+              id="value"
+              inputMode="numeric"
+              value={valueMask}
+              onChange={handleValueChange}
+              placeholder="0,00"
+            />
+            {errors.value && (
+              <p className="text-sm text-destructive">{errors.value.message}</p>
+            )}
           </div>
 
           <DialogFooter>

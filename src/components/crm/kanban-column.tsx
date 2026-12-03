@@ -7,18 +7,21 @@ import {
 } from "@dnd-kit/sortable"
 import { Lead, LeadStatus } from "@/types/database"
 import { KanbanCard } from "./kanban-card"
+import { formatBRL } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
 
 interface KanbanColumnProps {
   status: LeadStatus
   title: string
   leads: Lead[]
+  total: number
 }
 
 export function KanbanColumn({
   status,
   title,
   leads,
+  total,
 }: KanbanColumnProps) {
   const { setNodeRef } = useDroppable({
     id: status,
@@ -33,7 +36,10 @@ export function KanbanColumn({
       <Card className="bg-white shadow-sm">
         <div className="p-4 border-b">
           <h3 className="font-semibold text-slate-900">{title}</h3>
-          <p className="text-sm text-slate-500 mt-1">{leads.length} leads</p>
+          <div className="flex items-center justify-between mt-1">
+            <p className="text-sm font-semibold text-slate-900">{formatBRL(total)}</p>
+            <p className="text-xs text-slate-500">Negócios: {leads.length}</p>
+          </div>
         </div>
         <div
           ref={setNodeRef}
