@@ -1,0 +1,83 @@
+"use client"
+
+import { useState } from "react"
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import { LayoutDashboard, LogOut, Menu } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
+import { createClient } from "@/lib/supabase/client"
+import { useToast } from "@/hooks/use-toast"
+import { cn } from "@/lib/utils"
+
+export function MobileNav() {
+  const [open, setOpen] = useState(false)
+  const pathname = usePathname()
+  const router = useRouter()
+  const { toast } = useToast()
+
+  const handleLogout = async () => {
+    const supabase = createClient()
+    await supabase.auth.signOut()
+    setOpen(false)
+    toast({
+      title: "Logout realizado",
+      description: "Você foi desconectado com sucesso.",
+    })
+    router.push("/auth/login")
+    router.refresh()
+  }
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="shrink-0 lg:hidden"
+        aria-label="Abrir menu"
+        onClick={() => setOpen(true)}
+      >
+        <Menu className="h-5 w-5" />
+      </Button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="left" className="w-64 p-0 flex flex-col">
+          <SheetHeader className="p-6 pb-4 border-b border-slate-200 text-left">
+            <SheetTitle className="text-xl font-bold text-primary">
+              Mini CRM
+            </SheetTitle>
+          </SheetHeader>
+          <nav className="flex-1 p-4 space-y-2">
+            <Link href="/dashboard" onClick={() => setOpen(false)}>
+              <Button
+                variant={pathname === "/dashboard" ? "default" : "ghost"}
+                className={cn(
+                  "w-full justify-start",
+                  pathname === "/dashboard" &&
+                    "bg-primary text-primary-foreground"
+                )}
+              >
+                <LayoutDashboard className="mr-2 h-4 w-4" />
+                Dashboard
+              </Button>
+            </Link>
+          </nav>
+          <div className="p-4 border-t border-slate-200">
+            <Button
+              variant="ghost"
+              className="w-full justify-start text-destructive hover:text-destructive"
+              onClick={handleLogout}
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              Sair
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
+  )
+}

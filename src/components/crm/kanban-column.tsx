@@ -29,7 +29,7 @@ export function KanbanColumn({
   })
 
   return (
-    <div className="flex-shrink-0 w-80">
+    <div className="w-[78vw] max-w-[320px] shrink-0 snap-start sm:w-80 sm:max-w-none">
       <Card className="bg-white shadow-sm">
         <div className="p-4 border-b">
           <h3 className="font-semibold text-slate-900">{title}</h3>

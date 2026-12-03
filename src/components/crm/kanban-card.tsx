@@ -53,16 +53,16 @@ export function KanbanCard({ lead, status }: KanbanCardProps) {
         className="cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow bg-white"
         onClick={() => setIsSheetOpen(true)}
       >
-        <div className="p-4 space-y-3">
-          <div>
-            <h4 className="font-semibold text-slate-900">{lead.name}</h4>
-            <p className="text-sm text-slate-600">{lead.company}</p>
+        <div className="p-4 space-y-3 min-w-0">
+          <div className="min-w-0">
+            <h4 className="font-semibold text-slate-900 truncate">{lead.name}</h4>
+            <p className="text-sm text-slate-600 truncate">{lead.company}</p>
           </div>
-          <div className="flex items-center justify-between">
-            <Badge variant="secondary" className="text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="secondary" className="text-xs truncate max-w-[60%]">
               {lead.role}
             </Badge>
-            <span className="text-xs text-slate-500">{timeAgo}</span>
+            <span className="text-xs text-slate-500 shrink-0">{timeAgo}</span>
           </div>
         </div>
       </Card>

@@ -30,7 +30,7 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="w-64 bg-white border-r border-slate-200 flex flex-col">
+    <aside className="hidden w-64 shrink-0 bg-white border-r border-slate-200 flex-col lg:flex">
       <div className="p-6 border-b border-slate-200">
         <h1 className="text-xl font-bold text-primary">Mini CRM</h1>
       </div>

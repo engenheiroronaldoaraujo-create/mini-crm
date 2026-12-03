@@ -176,7 +176,7 @@ export function ImportExportActions() {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <input
         ref={fileInputRef}
         type="file"
@@ -190,12 +190,12 @@ export function ImportExportActions() {
         onClick={() => fileInputRef.current?.click()}
         disabled={importMutation.isPending}
       >
-        <Upload className="mr-2 h-4 w-4" />
-        Importar CSV
+        <Upload className="h-4 w-4 sm:mr-2" />
+        <span className="hidden sm:inline">Importar CSV</span>
       </Button>
       <Button variant="outline" onClick={handleExport}>
-        <Download className="mr-2 h-4 w-4" />
-        Exportar Excel
+        <Download className="h-4 w-4 sm:mr-2" />
+        <span className="hidden sm:inline">Exportar Excel</span>
       </Button>
     </div>
   )

@@ -99,7 +99,7 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[540px]">
         <DialogHeader>
           <DialogTitle>Novo Lead</DialogTitle>
           <DialogDescription>
@@ -119,6 +119,7 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
             )}
           </div>
 
+          <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="email">Email *</Label>
             <Input
@@ -146,6 +147,8 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
             )}
           </div>
 
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="company">Empresa *</Label>
             <Input
@@ -172,6 +175,8 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
             )}
           </div>
 
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="source">Origem *</Label>
             <Input
@@ -204,16 +209,18 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
               </SelectContent>
             </Select>
           </div>
+          </div>
 
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
+              className="w-full sm:w-auto"
               onClick={() => onOpenChange(false)}
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
               {isSubmitting ? "Criando..." : "Criar Lead"}
             </Button>
           </DialogFooter>

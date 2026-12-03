@@ -132,8 +132,8 @@ export function KanbanBoard() {
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="overflow-x-auto pb-4">
-        <div className="flex gap-4 min-w-max md:min-w-0">
+      <div className="overflow-x-auto pb-4 snap-x snap-mandatory sm:snap-none">
+        <div className="flex gap-3 sm:gap-4 min-w-max">
           {STATUSES.map((status) => {
             const columnLeads = leads.filter((lead) => lead.status === status)
             return (

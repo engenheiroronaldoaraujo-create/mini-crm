@@ -164,22 +164,22 @@ export function LeadDetailsSheet({
             {/* Lead Info */}
             <Card>
               <CardContent className="pt-6 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <Label className="text-xs text-slate-500">Email</Label>
-                    <p className="text-sm font-medium">{lead.email}</p>
+                    <p className="text-sm font-medium break-words">{lead.email}</p>
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500">Telefone</Label>
-                    <p className="text-sm font-medium">{lead.phone}</p>
+                    <p className="text-sm font-medium break-words">{lead.phone}</p>
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500">Empresa</Label>
-                    <p className="text-sm font-medium">{lead.company}</p>
+                    <p className="text-sm font-medium break-words">{lead.company}</p>
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500">Cargo</Label>
-                    <p className="text-sm font-medium">{lead.role}</p>
+                    <p className="text-sm font-medium break-words">{lead.role}</p>
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500">Status</Label>
@@ -187,7 +187,7 @@ export function LeadDetailsSheet({
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500">Origem</Label>
-                    <p className="text-sm font-medium">{lead.source}</p>
+                    <p className="text-sm font-medium break-words">{lead.source}</p>
                   </div>
                 </div>
               </CardContent>
