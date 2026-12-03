@@ -31,6 +31,7 @@ import { formatBRL, normalizar } from "@/lib/utils"
 import { STATUS_LABELS } from "@/lib/labels"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useToast } from "@/hooks/use-toast"
+import { useTags, useTagsDosLeads } from "@/hooks/use-tags"
 
 const STATUSES: LeadStatus[] = ["new", "contacted", "negotiation", "closed", "lost"]
 
@@ -74,6 +75,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const origem = searchParams.get("origem") ?? ""
   const segmento = searchParams.get("segmento") ?? ""
   const contato = searchParams.get("contato") ?? ""
+  const tag = searchParams.get("tag") ?? ""
 
   const [busca, setBusca] = useState(qParam)
   const buscaDebounced = useDebouncedValue(busca, 300)
@@ -198,6 +200,26 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
     [leads]
   )
 
+  const { tags } = useTags()
+  const { rows: tagsDosLeads } = useTagsDosLeads()
+
+  const idsPorLead = useMemo(() => {
+    const mapa: Record<string, string[]> = {}
+    tagsDosLeads.forEach((row) => {
+      if (!mapa[row.lead_id]) mapa[row.lead_id] = []
+      mapa[row.lead_id].push(row.tag_id)
+    })
+    return mapa
+  }, [tagsDosLeads])
+
+  const tagsPorLead = useMemo(() => {
+    const mapa: Record<string, (typeof tags)> = {}
+    Object.entries(idsPorLead).forEach(([leadId, ids]) => {
+      mapa[leadId] = tags.filter((tag) => ids.includes(tag.id))
+    })
+    return mapa
+  }, [idsPorLead, tags])
+
   const leadsFiltrados = useMemo(() => {
     const termos = normalizar(buscaDebounced).trim().split(/\s+/).filter(Boolean)
 
@@ -221,11 +243,12 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       if (segmento && lead.segmento !== segmento) return false
       if (contato === "com" && !lead.email && !lead.phone) return false
       if (contato === "sem" && (lead.email || lead.phone)) return false
+      if (tag && !(idsPorLead[lead.id] ?? []).includes(tag)) return false
       return true
     })
-  }, [leads, buscaDebounced, origem, segmento, contato])
+  }, [leads, buscaDebounced, origem, segmento, contato, tag, idsPorLead])
 
-  const filtrando = Boolean(buscaDebounced.trim() || origem || segmento || contato)
+  const filtrando = Boolean(buscaDebounced.trim() || origem || segmento || contato || tag)
 
   const kpis = useMemo(() => {
     const emAberto = leadsFiltrados
@@ -374,6 +397,20 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
           </SelectContent>
         </Select>
 
+        <Select value={tag || "todos"} onValueChange={(v) => atualizarFiltro("tag", v)}>
+          <SelectTrigger className="w-full sm:w-[150px]" aria-label="Filtrar por etiqueta">
+            <SelectValue placeholder="Etiqueta" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos">Todas as etiquetas</SelectItem>
+            {tags.map((item) => (
+              <SelectItem key={item.id} value={item.id}>
+                {item.nome}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
         {filtrando && (
           <Button variant="ghost" size="sm" onClick={limparFiltros} className="w-full sm:w-auto">
             <X className="mr-1 h-4 w-4" />
@@ -411,6 +448,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
                   )}
                   compactarVazia={filtrando}
                   interacoesPorLead={interacoesPorLead}
+                  tagsPorLead={tagsPorLead}
                 />
               )
             })}
@@ -423,6 +461,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
                 lead={activeLead}
                 status={activeLead.status}
                 interacoes={interacoesPorLead[activeLead.id] ?? 0}
+                tags={tagsPorLead[activeLead.id] ?? []}
               />
             </div>
           ) : null}

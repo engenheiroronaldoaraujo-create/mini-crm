@@ -9,6 +9,7 @@ import { Lead, LeadStatus } from "@/types/database"
 import { KanbanCard } from "./kanban-card"
 import { formatBRL } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
+import type { Tag } from "@/hooks/use-tags"
 
 interface KanbanColumnProps {
   status: LeadStatus
@@ -17,6 +18,7 @@ interface KanbanColumnProps {
   total: number
   compactarVazia?: boolean
   interacoesPorLead?: Record<string, number>
+  tagsPorLead?: Record<string, Tag[]>
 }
 
 export function KanbanColumn({
@@ -26,6 +28,7 @@ export function KanbanColumn({
   total,
   compactarVazia = false,
   interacoesPorLead = {},
+  tagsPorLead = {},
 }: KanbanColumnProps) {
   const { setNodeRef } = useDroppable({
     id: status,
@@ -74,6 +77,7 @@ export function KanbanColumn({
                 lead={lead}
                 status={status}
                 interacoes={interacoesPorLead[lead.id] ?? 0}
+                tags={tagsPorLead[lead.id] ?? []}
               />
             ))}
           </SortableContext>

@@ -6,6 +6,8 @@ import { Lead, LeadStatus } from "@/types/database"
 import { Card } from "@/components/ui/card"
 import { formatBRL, formatPhone } from "@/lib/utils"
 import { STATUS_COLORS } from "@/lib/labels"
+import { estiloTag } from "@/lib/tag-color"
+import type { Tag } from "@/hooks/use-tags"
 import { formatDistanceToNow } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { LeadDetailsSheet } from "./lead-details-sheet"
@@ -15,9 +17,10 @@ interface KanbanCardProps {
   lead: Lead
   status: LeadStatus
   interacoes?: number
+  tags?: Tag[]
 }
 
-export function KanbanCard({ lead, status, interacoes = 0 }: KanbanCardProps) {
+export function KanbanCard({ lead, status, interacoes = 0, tags = [] }: KanbanCardProps) {
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const {
     attributes,
@@ -71,6 +74,24 @@ export function KanbanCard({ lead, status, interacoes = 0 }: KanbanCardProps) {
               <p className="text-xs text-slate-500 truncate mt-0.5">
                 {lead.phone ? formatPhone(lead.phone) : lead.email}
               </p>
+            )}
+            {tags.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-1">
+                {tags.slice(0, 2).map((tag) => (
+                  <span
+                    key={tag.id}
+                    className="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+                    style={estiloTag(tag.cor)}
+                  >
+                    {tag.nome}
+                  </span>
+                ))}
+                {tags.length > 2 && (
+                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                    +{tags.length - 2}
+                  </span>
+                )}
+              </div>
             )}
           </div>
           <div className="flex items-center justify-between gap-2">

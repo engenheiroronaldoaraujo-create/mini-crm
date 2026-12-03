@@ -49,6 +49,8 @@ import {
 } from "@/lib/validations/lead"
 import { STATUS_LABELS } from "@/lib/labels"
 import { formatBRL } from "@/lib/utils"
+import { TagPicker } from "@/components/crm/tag-picker"
+import { useTagsDosLeads } from "@/hooks/use-tags"
 
 interface LeadDetailsSheetProps {
   leadId: string
@@ -94,6 +96,7 @@ export function LeadDetailsSheet({
   const supabase = createClient()
   const [editando, setEditando] = useState(false)
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
+  const { rows: tagsDosLeads, atribuir } = useTagsDosLeads()
 
   const { data: lead, isLoading } = useQuery({
     queryKey: ["lead", leadId],
@@ -279,6 +282,10 @@ export function LeadDetailsSheet({
   }
 
   if (!lead) return null
+
+  const idsTagsLead = tagsDosLeads
+    .filter((row) => row.lead_id === leadId)
+    .map((row) => row.tag_id)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -530,6 +537,29 @@ export function LeadDetailsSheet({
                 </CardContent>
               </Card>
             )}
+
+            {/* Etiquetas */}
+            <Card>
+              <CardContent className="pt-6 space-y-3">
+                <h4 className="font-semibold">Etiquetas</h4>
+                <TagPicker
+                  value={idsTagsLead}
+                  onChange={(ids) =>
+                    atribuir.mutate(
+                      { leadId, ids },
+                      {
+                        onError: (error: any) =>
+                          toast({
+                            title: "Erro ao atualizar etiquetas",
+                            description: error.message || "Tente novamente.",
+                            variant: "destructive",
+                          }),
+                      }
+                    )
+                  }
+                />
+              </CardContent>
+            </Card>
 
             {/* Observação */}
             {!editando && lead.observacao && (

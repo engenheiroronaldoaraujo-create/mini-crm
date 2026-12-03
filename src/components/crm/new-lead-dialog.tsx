@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 import { formatPhone, maskBRLInput, brlMaskToNumber } from "@/lib/utils"
+import { TagPicker } from "@/components/crm/tag-picker"
 import { useState } from "react"
 
 interface NewLeadDialogProps {
@@ -39,6 +40,7 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
   const supabase = createClient()
   const [phoneValue, setPhoneValue] = useState("")
   const [valueMask, setValueMask] = useState("")
+  const [tagsSelecionadas, setTagsSelecionadas] = useState<string[]>([])
 
   const {
     register,
@@ -64,12 +66,27 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const { error } = await supabase.from("leads").insert({
-        ...data,
-        user_id: user.id,
-      } as any)
+      const { data: lead, error } = await (supabase
+        .from("leads") as any)
+        .insert({
+          ...data,
+          user_id: user.id,
+        })
+        .select("id")
+        .single()
 
       if (error) throw error
+
+      if (tagsSelecionadas.length) {
+        const { error: erroTags } = await (supabase.from("lead_tags") as any).insert(
+          tagsSelecionadas.map((tag_id) => ({
+            lead_id: lead.id,
+            tag_id,
+            user_id: user.id,
+          }))
+        )
+        if (erroTags) throw erroTags
+      }
     },
     onSuccess: () => {
       toast({
@@ -77,9 +94,11 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
         description: "Lead criado com sucesso.",
       })
       queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["lead-tags"] })
       reset()
       setPhoneValue("")
       setValueMask("")
+      setTagsSelecionadas([])
       onOpenChange(false)
     },
     onError: (error: any) => {
@@ -260,6 +279,14 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
             {errors.observacao && (
               <p className="text-sm text-destructive">{errors.observacao.message}</p>
             )}
+          </div>
+
+          <div className="space-y-2">
+            <Label>Etiquetas</Label>
+            <TagPicker
+              value={tagsSelecionadas}
+              onChange={setTagsSelecionadas}
+            />
           </div>
 
           <DialogFooter>
