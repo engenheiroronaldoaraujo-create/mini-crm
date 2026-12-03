@@ -45,6 +45,7 @@ function mapearProspectSul(row: any) {
     texto(row.sinal_de_aderencia) && `Aderência: ${texto(row.sinal_de_aderencia)}`,
     texto(row.fonte) && `Fonte: ${texto(row.fonte)}`,
     texto(row.nota_verificacao) && `Verificação: ${texto(row.nota_verificacao)}`,
+    texto(row.fontes_pessoas_chave) && texto(row.fontes_pessoas_chave) !== SEM_INFO && `Fontes (pessoas): ${texto(row.fontes_pessoas_chave)}`,
   ].filter(Boolean)
   return {
     name: semInfo(pessoa) ? texto(row.empresa) : pessoa,
