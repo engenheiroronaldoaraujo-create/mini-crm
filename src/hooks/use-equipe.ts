@@ -52,7 +52,14 @@ export function useEquipe() {
     enabled: !!usuario?.id,
   })
 
-  const vinculo = vinculos.find((item) => item.active)
+  const vinculo = vinculos
+    .filter((item) => item.active)
+    .sort((a, b) => {
+      const aPessoal = a.role === "owner" ? 1 : 0
+      const bPessoal = b.role === "owner" ? 1 : 0
+      if (aPessoal !== bPessoal) return aPessoal - bPessoal
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    })[0]
   const workspaceId = vinculo?.workspace_id ?? ""
   const papel = vinculo?.role
 
