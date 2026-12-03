@@ -28,7 +28,7 @@ export default function DashboardPage() {
         </div>
       </div>
       <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-slate-100" />}>
-        <KanbanBoard />
+        <KanbanBoard onNovoLead={() => setIsNewLeadOpen(true)} />
       </Suspense>
       <NewLeadDialog open={isNewLeadOpen} onOpenChange={setIsNewLeadOpen} />
     </div>

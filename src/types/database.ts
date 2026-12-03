@@ -14,6 +14,7 @@ export interface Lead {
   value: number;
   cidade: string | null;
   segmento: string | null;
+  site: string | null;
   observacao: string | null;
   created_at: string;
 }

@@ -14,6 +14,7 @@ export const leadSchema = z.object({
   observacao: z.string().max(2000, 'Máximo de 2000 caracteres').optional(),
   cidade: z.string().max(120).optional(),
   segmento: z.string().max(120).optional(),
+  site: z.string().max(300).optional(),
 })
 
 export const leadUpdateSchema = leadSchema.partial().extend({

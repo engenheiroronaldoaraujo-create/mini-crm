@@ -1,8 +1,9 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createClient } from "@/lib/supabase/client"
-import { Lead, Interaction } from "@/types/database"
+import { Lead, Interaction, LeadStatus } from "@/types/database"
 import {
   Sheet,
   SheetContent,
@@ -15,6 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -26,11 +28,27 @@ import {
 import { useToast } from "@/hooks/use-toast"
 import { formatDistanceToNow } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { Phone, Mail, Calendar, FileText } from "lucide-react"
+import {
+  Phone,
+  Mail,
+  Calendar,
+  FileText,
+  ExternalLink,
+  Pencil,
+  Trash2,
+} from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { interactionSchema, type InteractionFormData } from "@/lib/validations/interaction"
-import { useState } from "react"
+import {
+  interactionSchema,
+  type InteractionFormData,
+} from "@/lib/validations/interaction"
+import {
+  leadSchema,
+  type LeadFormData,
+} from "@/lib/validations/lead"
+import { STATUS_LABELS } from "@/lib/labels"
+import { formatBRL } from "@/lib/utils"
 
 interface LeadDetailsSheetProps {
   leadId: string
@@ -52,6 +70,20 @@ const interactionLabels = {
   note: "Nota",
 }
 
+const STATUS_OPTIONS: LeadStatus[] = [
+  "new",
+  "contacted",
+  "negotiation",
+  "closed",
+  "lost",
+]
+
+function siteUrl(site: string): string {
+  return site.startsWith("http://") || site.startsWith("https://")
+    ? site
+    : `https://${site}`
+}
+
 export function LeadDetailsSheet({
   leadId,
   open,
@@ -60,6 +92,8 @@ export function LeadDetailsSheet({
   const { toast } = useToast()
   const queryClient = useQueryClient()
   const supabase = createClient()
+  const [editando, setEditando] = useState(false)
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
 
   const { data: lead, isLoading } = useQuery({
     queryKey: ["lead", leadId],
@@ -91,13 +125,14 @@ export function LeadDetailsSheet({
     enabled: open && !!leadId,
   })
 
+  // Formulário de interações
   const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-    reset,
-    setValue,
-    watch,
+    register: registerInteraction,
+    handleSubmit: submitInteraction,
+    formState: { errors: errosInteracao, isSubmitting: enviandoInteracao },
+    reset: resetInteraction,
+    setValue: setInteractionValue,
+    watch: watchInteraction,
   } = useForm<InteractionFormData>({
     resolver: zodResolver(interactionSchema),
     defaultValues: {
@@ -106,12 +141,62 @@ export function LeadDetailsSheet({
     },
   })
 
-  const interactionType = watch("type")
+  const interactionType = watchInteraction("type")
 
-  const createInteractionMutation = useMutation({
+  // Formulário de edição do lead
+  const {
+    register: registerLead,
+    handleSubmit: submitLead,
+    formState: { errors: errosLead, isSubmitting: salvandoLead },
+    reset: resetLead,
+    setValue: setLeadValue,
+    watch: watchLead,
+  } = useForm<LeadFormData>({
+    resolver: zodResolver(leadSchema),
+    defaultValues: {
+      name: "",
+      email: "",
+      phone: "",
+      company: "",
+      role: "",
+      source: "",
+      status: "new",
+      value: 0,
+      observacao: "",
+      cidade: "",
+      segmento: "",
+      site: "",
+    },
+  })
+
+  const statusSelecionado = watchLead("status")
+
+  useEffect(() => {
+    setEditando(false)
+    setConfirmandoExclusao(false)
+  }, [leadId, open])
+
+  useEffect(() => {
+    if (!lead) return
+    resetLead({
+      name: lead.name,
+      email: lead.email || "",
+      phone: lead.phone || "",
+      company: lead.company,
+      role: lead.role || "",
+      source: lead.source,
+      status: lead.status,
+      value: Number(lead.value) || 0,
+      observacao: lead.observacao || "",
+      cidade: lead.cidade || "",
+      segmento: lead.segmento || "",
+      site: lead.site || "",
+    })
+  }, [lead, resetLead])
+
+  const criarInteracaoMutation = useMutation({
     mutationFn: async (data: InteractionFormData) => {
       const { error } = await supabase.from("interactions").insert(data as any)
-
       if (error) throw error
     },
     onSuccess: () => {
@@ -120,7 +205,8 @@ export function LeadDetailsSheet({
         description: "Interação adicionada com sucesso.",
       })
       queryClient.invalidateQueries({ queryKey: ["interactions", leadId] })
-      reset()
+      queryClient.invalidateQueries({ queryKey: ["interaction-counts"] })
+      resetInteraction()
     },
     onError: (error: any) => {
       toast({
@@ -131,9 +217,54 @@ export function LeadDetailsSheet({
     },
   })
 
-  const onSubmit = (data: InteractionFormData) => {
-    createInteractionMutation.mutate(data)
-  }
+  const salvarLeadMutation = useMutation({
+    mutationFn: async (data: LeadFormData) => {
+      const { error } = await (supabase
+        .from("leads") as any)
+        .update({
+          ...data,
+          value: Number(data.value) || 0,
+        })
+        .eq("id", leadId)
+
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast({ title: "Lead atualizado com sucesso." })
+      queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["lead", leadId] })
+      setEditando(false)
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro ao salvar",
+        description: error.message || "Tente novamente.",
+        variant: "destructive",
+      })
+    },
+  })
+
+  const excluirLeadMutation = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("leads").delete().eq("id", leadId)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast({ title: "Lead excluído." })
+      queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["interaction-counts"] })
+      queryClient.removeQueries({ queryKey: ["lead", leadId] })
+      setConfirmandoExclusao(false)
+      onOpenChange(false)
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro ao excluir",
+        description: error.message || "Tente novamente.",
+        variant: "destructive",
+      })
+    },
+  })
 
   if (isLoading) {
     return (
@@ -157,44 +288,251 @@ export function LeadDetailsSheet({
           <SheetDescription>
             Detalhes do lead e histórico de interações
           </SheetDescription>
+          <div className="flex flex-wrap gap-2 pt-2">
+            {!editando && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditando(true)}
+              >
+                <Pencil className="mr-1 h-4 w-4" />
+                Editar
+              </Button>
+            )}
+            {!confirmandoExclusao ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => setConfirmandoExclusao(true)}
+              >
+                <Trash2 className="mr-1 h-4 w-4" />
+                Excluir
+              </Button>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={excluirLeadMutation.isPending}
+                  onClick={() => excluirLeadMutation.mutate()}
+                >
+                  {excluirLeadMutation.isPending ? "Excluindo..." : "Confirmar exclusão"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirmandoExclusao(false)}
+                >
+                  Cancelar
+                </Button>
+              </div>
+            )}
+          </div>
         </SheetHeader>
 
-        <ScrollArea className="h-[calc(100vh-120px)] mt-6">
+        <ScrollArea className="h-[calc(100vh-160px)] mt-6">
           <div className="space-y-6 pr-4">
-            {/* Lead Info */}
-            <Card>
-              <CardContent className="pt-6 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-xs text-slate-500">Email</Label>
-                    <p className="text-sm font-medium break-words">{lead.email || "—"}</p>
+            {/* Lead Info — leitura */}
+            {!editando && (
+              <Card>
+                <CardContent className="pt-6 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <Label className="text-xs text-slate-500">Email</Label>
+                      {lead.email ? (
+                        <a
+                          href={`mailto:${lead.email}`}
+                          className="flex items-center gap-1 text-sm font-medium text-primary break-all hover:underline"
+                        >
+                          <Mail className="h-3 w-3 shrink-0" />
+                          {lead.email}
+                        </a>
+                      ) : (
+                        <p className="text-sm font-medium">—</p>
+                      )}
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Telefone</Label>
+                      {lead.phone ? (
+                        <a
+                          href={`tel:${lead.phone}`}
+                          className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                        >
+                          <Phone className="h-3 w-3 shrink-0" />
+                          {lead.phone}
+                        </a>
+                      ) : (
+                        <p className="text-sm font-medium">—</p>
+                      )}
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Empresa</Label>
+                      <p className="text-sm font-medium break-words">{lead.company}</p>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Cargo</Label>
+                      <p className="text-sm font-medium break-words">{lead.role || "—"}</p>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Status</Label>
+                      <Badge className="mt-1">{STATUS_LABELS[lead.status]}</Badge>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Valor</Label>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {formatBRL(lead.value)}
+                      </p>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Origem</Label>
+                      <p className="text-sm font-medium break-words">{lead.source}</p>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Cidade/UF</Label>
+                      <p className="text-sm font-medium break-words">{lead.cidade || "—"}</p>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Segmento</Label>
+                      <p className="text-sm font-medium break-words">{lead.segmento || "—"}</p>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs text-slate-500">Site</Label>
+                      {lead.site ? (
+                        <a
+                          href={siteUrl(lead.site)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-sm font-medium text-primary break-all hover:underline"
+                        >
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                          {lead.site}
+                        </a>
+                      ) : (
+                        <p className="text-sm font-medium">—</p>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-xs text-slate-500">Telefone</Label>
-                    <p className="text-sm font-medium break-words">{lead.phone || "—"}</p>
-                  </div>
-                  <div>
-                    <Label className="text-xs text-slate-500">Empresa</Label>
-                    <p className="text-sm font-medium break-words">{lead.company}</p>
-                  </div>
-                  <div>
-                    <Label className="text-xs text-slate-500">Cargo</Label>
-                    <p className="text-sm font-medium break-words">{lead.role || "—"}</p>
-                  </div>
-                  <div>
-                    <Label className="text-xs text-slate-500">Status</Label>
-                    <Badge className="mt-1">{lead.status}</Badge>
-                  </div>
-                  <div>
-                    <Label className="text-xs text-slate-500">Origem</Label>
-                    <p className="text-sm font-medium break-words">{lead.source}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Lead Info — edição */}
+            {editando && (
+              <Card>
+                <CardContent className="pt-6">
+                  <form
+                    onSubmit={submitLead((dados) => salvarLeadMutation.mutate(dados))}
+                    className="space-y-4"
+                  >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-name">Nome *</Label>
+                        <Input id="edit-name" {...registerLead("name")} />
+                        {errosLead.name && (
+                          <p className="text-sm text-destructive">{errosLead.name.message}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-company">Empresa *</Label>
+                        <Input id="edit-company" {...registerLead("company")} />
+                        {errosLead.company && (
+                          <p className="text-sm text-destructive">{errosLead.company.message}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-email">Email</Label>
+                        <Input id="edit-email" type="email" {...registerLead("email")} />
+                        {errosLead.email && (
+                          <p className="text-sm text-destructive">{errosLead.email.message}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-phone">Telefone</Label>
+                        <Input id="edit-phone" {...registerLead("phone")} placeholder="Somente dígitos" />
+                        {errosLead.phone && (
+                          <p className="text-sm text-destructive">{errosLead.phone.message}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-role">Cargo</Label>
+                        <Input id="edit-role" {...registerLead("role")} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-source">Origem *</Label>
+                        <Input id="edit-source" {...registerLead("source")} />
+                        {errosLead.source && (
+                          <p className="text-sm text-destructive">{errosLead.source.message}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-status">Status</Label>
+                        <Select
+                          value={statusSelecionado}
+                          onValueChange={(v) =>
+                            setLeadValue("status", v as LeadStatus)
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {STATUS_OPTIONS.map((status) => (
+                              <SelectItem key={status} value={status}>
+                                {STATUS_LABELS[status]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-value">Valor (R$)</Label>
+                        <Input
+                          id="edit-value"
+                          type="number"
+                          step="0.01"
+                          {...registerLead("value", { valueAsNumber: true })}
+                        />
+                        {errosLead.value && (
+                          <p className="text-sm text-destructive">{errosLead.value.message}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-cidade">Cidade/UF</Label>
+                        <Input id="edit-cidade" {...registerLead("cidade")} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-segmento">Segmento</Label>
+                        <Input id="edit-segmento" {...registerLead("segmento")} />
+                      </div>
+                      <div className="space-y-2 sm:col-span-2">
+                        <Label htmlFor="edit-site">Site</Label>
+                        <Input id="edit-site" {...registerLead("site")} />
+                      </div>
+                      <div className="space-y-2 sm:col-span-2">
+                        <Label htmlFor="edit-obs">Observação</Label>
+                        <Textarea id="edit-obs" {...registerLead("observacao")} />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" disabled={salvandoLead}>
+                        {salvandoLead ? "Salvando..." : "Salvar alterações"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => setEditando(false)}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Observação */}
-            {lead.observacao && (
+            {!editando && lead.observacao && (
               <Card>
                 <CardContent className="pt-6">
                   <Label className="text-xs text-slate-500">Observação</Label>
@@ -207,7 +545,9 @@ export function LeadDetailsSheet({
 
             {/* Interactions Timeline */}
             <div>
-              <h3 className="text-lg font-semibold mb-4">Histórico de Interações</h3>
+              <h3 className="text-lg font-semibold mb-4">
+                Histórico de Interações ({interactions.length})
+              </h3>
               <div className="space-y-4">
                 {interactions.map((interaction) => {
                   const Icon = interactionIcons[interaction.type]
@@ -228,13 +568,9 @@ export function LeadDetailsSheet({
                           <span className="font-medium text-sm">
                             {interactionLabels[interaction.type]}
                           </span>
-                          <span className="text-xs text-slate-500">
-                            {timeAgo}
-                          </span>
+                          <span className="text-xs text-slate-500">{timeAgo}</span>
                         </div>
-                        <p className="text-sm text-slate-700">
-                          {interaction.content}
-                        </p>
+                        <p className="text-sm text-slate-700">{interaction.content}</p>
                       </div>
                     </div>
                   )
@@ -251,12 +587,19 @@ export function LeadDetailsSheet({
             <Card>
               <CardContent className="pt-6">
                 <h4 className="font-semibold mb-4">Adicionar Interação</h4>
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                <form
+                  onSubmit={submitInteraction((dados) =>
+                    criarInteracaoMutation.mutate(dados)
+                  )}
+                  className="space-y-4"
+                >
                   <div className="space-y-2">
                     <Label htmlFor="type">Tipo</Label>
                     <Select
                       value={interactionType}
-                      onValueChange={(value) => setValue("type", value as any)}
+                      onValueChange={(value) =>
+                        setInteractionValue("type", value as any)
+                      }
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -274,18 +617,18 @@ export function LeadDetailsSheet({
                     <Label htmlFor="content">Conteúdo *</Label>
                     <Input
                       id="content"
-                      {...register("content")}
+                      {...registerInteraction("content")}
                       placeholder="Descreva a interação..."
                     />
-                    {errors.content && (
+                    {errosInteracao.content && (
                       <p className="text-sm text-destructive">
-                        {errors.content.message}
+                        {errosInteracao.content.message}
                       </p>
                     )}
                   </div>
 
-                  <Button type="submit" disabled={isSubmitting} className="w-full">
-                    {isSubmitting ? "Adicionando..." : "Adicionar Interação"}
+                  <Button type="submit" disabled={enviandoInteracao} className="w-full">
+                    {enviandoInteracao ? "Adicionando..." : "Adicionar Interação"}
                   </Button>
                 </form>
               </CardContent>
@@ -296,4 +639,3 @@ export function LeadDetailsSheet({
     </Sheet>
   )
 }
-

@@ -62,6 +62,7 @@ function mapearProspectSul(row: any) {
     status: "new",
     cidade: texto(row.cidade_uf) || null,
     segmento: texto(row.segmento) || null,
+    site: texto(row.site) || null,
     observacao: partes.join("\n"),
   }
 }

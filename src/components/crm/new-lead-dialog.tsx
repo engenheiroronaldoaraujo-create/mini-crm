@@ -235,6 +235,21 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
             )}
           </div>
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="cidade">Cidade/UF</Label>
+              <Input id="cidade" {...register("cidade")} placeholder="Porto Alegre, RS" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="segmento">Segmento</Label>
+              <Input id="segmento" {...register("segmento")} placeholder="HVAC, segurança..." />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="site">Site</Label>
+              <Input id="site" {...register("site")} placeholder="https://empresa.com.br" />
+            </div>
+          </div>
+
           <div className="space-y-2">
             <Label htmlFor="observacao">Observação</Label>
             <Textarea

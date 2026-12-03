@@ -4,7 +4,8 @@ import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { Lead, LeadStatus } from "@/types/database"
 import { Card } from "@/components/ui/card"
-import { formatBRL } from "@/lib/utils"
+import { formatBRL, formatPhone } from "@/lib/utils"
+import { STATUS_COLORS } from "@/lib/labels"
 import { formatDistanceToNow } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { LeadDetailsSheet } from "./lead-details-sheet"
@@ -13,9 +14,10 @@ import { useState } from "react"
 interface KanbanCardProps {
   lead: Lead
   status: LeadStatus
+  interacoes?: number
 }
 
-export function KanbanCard({ lead, status }: KanbanCardProps) {
+export function KanbanCard({ lead, status, interacoes = 0 }: KanbanCardProps) {
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const {
     attributes,
@@ -55,17 +57,30 @@ export function KanbanCard({ lead, status }: KanbanCardProps) {
       >
         <div className="p-4 space-y-3 min-w-0">
           <div className="min-w-0">
-            <h4 className="font-semibold text-slate-900 truncate">{lead.name}</h4>
+            <div className="flex items-center gap-2">
+              <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_COLORS[status]}`} />
+              <h4 className="font-semibold text-slate-900 truncate">{lead.name}</h4>
+            </div>
             <p className="text-sm text-slate-600 truncate">{lead.company}</p>
             {(lead.cidade || lead.segmento) && (
               <p className="text-xs text-slate-500 truncate mt-0.5">
                 {[lead.cidade, lead.segmento].filter(Boolean).join(" · ")}
               </p>
             )}
+            {(lead.phone || lead.email) && (
+              <p className="text-xs text-slate-500 truncate mt-0.5">
+                {lead.phone ? formatPhone(lead.phone) : lead.email}
+              </p>
+            )}
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-slate-900 truncate">{formatBRL(lead.value)}</span>
-            <span className="text-xs text-slate-500 shrink-0">{timeAgo}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              {interacoes > 0 && (
+                <span className="text-xs text-slate-500">{interacoes} nota(s)</span>
+              )}
+              <span className="text-xs text-slate-500">{timeAgo}</span>
+            </div>
           </div>
         </div>
       </Card>

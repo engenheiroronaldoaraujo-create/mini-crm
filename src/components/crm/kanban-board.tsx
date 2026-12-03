@@ -26,23 +26,45 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Search, X } from "lucide-react"
-import { normalizar } from "@/lib/utils"
+import { Search, X, Plus } from "lucide-react"
+import { formatBRL, normalizar } from "@/lib/utils"
+import { STATUS_LABELS } from "@/lib/labels"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useToast } from "@/hooks/use-toast"
 
 const STATUSES: LeadStatus[] = ["new", "contacted", "negotiation", "closed", "lost"]
 
-const STATUS_LABELS: Record<LeadStatus, string> = {
-  new: "Novos",
-  contacted: "Contatados",
-  negotiation: "Em Negociação",
-  closed: "Fechados",
-  lost: "Perdidos",
+interface KanbanBoardProps {
+  onNovoLead?: () => void
 }
 
-export function KanbanBoard() {
+function KpiCard({
+  titulo,
+  valor,
+  destaque,
+}: {
+  titulo: string
+  valor: string
+  destaque?: boolean
+}) {
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+      <p className="text-xs font-medium text-slate-500">{titulo}</p>
+      <p
+        className={`mt-1 text-lg font-semibold ${
+          destaque ? "text-emerald-600" : "text-slate-900"
+        }`}
+      >
+        {valor}
+      </p>
+    </div>
+  )
+}
+
+export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const supabase = createClient()
   const queryClient = useQueryClient()
+  const { toast } = useToast()
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -57,12 +79,10 @@ export function KanbanBoard() {
   const buscaDebounced = useDebouncedValue(busca, 300)
   const [activeId, setActiveId] = useState<string | null>(null)
 
-  // Mantém o campo de texto em sincronia com a URL (voltar/avançar do navegador).
   useEffect(() => {
     setBusca(qParam)
   }, [qParam])
 
-  // Busca com debounce também vai para a URL, para sobreviver ao F5.
   useEffect(() => {
     if (buscaDebounced === qParam) return
     const params = new URLSearchParams(paramString)
@@ -86,16 +106,9 @@ export function KanbanBoard() {
   }
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    }),
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, {
-      activationConstraint: {
-        delay: 200,
-        tolerance: 5,
-      },
+      activationConstraint: { delay: 200, tolerance: 5 },
     })
   )
 
@@ -107,15 +120,31 @@ export function KanbanBoard() {
       } = await supabase.auth.getUser()
       if (!user) return []
 
-      const userId = user.id
-      const { data, error } = await supabase
-        .from("leads")
+      const { data, error } = await (supabase
+        .from("leads") as any)
         .select("*")
-        .eq("user_id" as any, userId as any)
+        .eq("user_id", user.id)
         .order("created_at", { ascending: false })
 
       if (error) throw error
       return (data || []) as unknown as Lead[]
+    },
+  })
+
+  const { data: interacoesPorLead = {} } = useQuery({
+    queryKey: ["interaction-counts"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("interactions")
+        .select("lead_id")
+
+      if (error) throw error
+      const contagens: Record<string, number> = {}
+      ;(data || []).forEach((item: any) => {
+        if (!item.lead_id) return
+        contagens[item.lead_id] = (contagens[item.lead_id] ?? 0) + 1
+      })
+      return contagens
     },
   })
 
@@ -138,10 +167,15 @@ export function KanbanBoard() {
 
       return { previousLeads }
     },
-    onError: (_err, _variables, context) => {
+    onError: (error: any, _variables, context) => {
       if (context?.previousLeads) {
         queryClient.setQueryData(["leads"], context.previousLeads)
       }
+      toast({
+        title: "Não foi possível mover o lead",
+        description: error.message || "Tente novamente.",
+        variant: "destructive",
+      })
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["leads"] })
@@ -158,8 +192,9 @@ export function KanbanBoard() {
 
   const segmentos = useMemo(
     () =>
-      Array.from(new Set(leads.map((lead) => lead.segmento).filter(Boolean) as string[]))
-        .sort((a, b) => a.localeCompare(b, "pt-BR")),
+      Array.from(
+        new Set(leads.map((lead) => lead.segmento).filter(Boolean) as string[])
+      ).sort((a, b) => a.localeCompare(b, "pt-BR")),
     [leads]
   )
 
@@ -176,6 +211,7 @@ export function KanbanBoard() {
             lead.phone,
             lead.cidade,
             lead.segmento,
+            lead.site,
             lead.observacao,
           ].join(" ")
         )
@@ -189,9 +225,28 @@ export function KanbanBoard() {
     })
   }, [leads, buscaDebounced, origem, segmento, contato])
 
-  const filtrando = Boolean(
-    buscaDebounced.trim() || origem || segmento || contato
-  )
+  const filtrando = Boolean(buscaDebounced.trim() || origem || segmento || contato)
+
+  const kpis = useMemo(() => {
+    const emAberto = leadsFiltrados
+      .filter((lead) => !["closed", "lost"].includes(lead.status))
+      .reduce((sum, lead) => sum + (Number(lead.value) || 0), 0)
+    const ganhos = leadsFiltrados
+      .filter((lead) => lead.status === "closed")
+      .reduce((sum, lead) => sum + (Number(lead.value) || 0), 0)
+    const finalizados = leadsFiltrados.filter((lead) =>
+      ["closed", "lost"].includes(lead.status)
+    ).length
+    const ganhosCount = leadsFiltrados.filter((lead) => lead.status === "closed").length
+    const conversao = finalizados ? Math.round((ganhosCount / finalizados) * 100) : 0
+    const limite = Date.now() - 7 * 24 * 60 * 60 * 1000
+    const parados = leadsFiltrados.filter((lead) => {
+      if ((interacoesPorLead[lead.id] ?? 0) > 0) return false
+      return new Date(lead.created_at).getTime() < limite
+    }).length
+
+    return { emAberto, ganhos, conversao, parados }
+  }, [leadsFiltrados, interacoesPorLead])
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as string)
@@ -200,17 +255,15 @@ export function KanbanBoard() {
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
     setActiveId(null)
-
     if (!over) return
 
     const leadId = active.id as string
     const targetStatus = over.data.current?.status as LeadStatus
+    if (!targetStatus) return
 
-    if (targetStatus) {
-      const currentLead = leads.find((lead) => lead.id === leadId)
-      if (currentLead && currentLead.status !== targetStatus) {
-        updateStatusMutation.mutate({ id: leadId, status: targetStatus })
-      }
+    const currentLead = leads.find((lead) => lead.id === leadId)
+    if (currentLead && currentLead.status !== targetStatus) {
+      updateStatusMutation.mutate({ id: leadId, status: targetStatus })
     }
   }
 
@@ -218,14 +271,48 @@ export function KanbanBoard() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <p className="text-slate-500">Carregando leads...</p>
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-16 animate-pulse rounded-lg bg-slate-100" />
+          ))}
+        </div>
+        <div className="h-14 animate-pulse rounded-lg bg-slate-100" />
+        <div className="flex gap-4 overflow-hidden">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-80 w-80 shrink-0 animate-pulse rounded-lg bg-slate-100" />
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  if (leads.length === 0 && !filtrando) {
+    return (
+      <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center">
+        <h2 className="text-lg font-semibold text-slate-900">Nenhum lead ainda</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Crie o primeiro lead ou importe sua planilha para começar.
+        </p>
+        {onNovoLead && (
+          <Button className="mt-4" onClick={onNovoLead}>
+            <Plus className="mr-2 h-4 w-4" />
+            Novo lead
+          </Button>
+        )}
       </div>
     )
   }
 
   return (
     <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <KpiCard titulo="Em aberto" valor={formatBRL(kpis.emAberto)} />
+        <KpiCard titulo="Ganhos" valor={formatBRL(kpis.ganhos)} destaque />
+        <KpiCard titulo="Conversão" valor={`${kpis.conversao}%`} />
+        <KpiCard titulo="Parados 7+ dias" valor={String(kpis.parados)} />
+      </div>
+
       <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -295,18 +382,19 @@ export function KanbanBoard() {
         )}
       </div>
 
-      {filtrando && (
-        <p className="text-sm text-slate-600">
-          <span className="font-semibold text-slate-900">{leadsFiltrados.length}</span> de{" "}
-          {leads.length} leads
-        </p>
-      )}
+      <div className="flex items-center gap-3 text-sm text-slate-600">
+        {filtrando && (
+          <p>
+            <span className="font-semibold text-slate-900">{leadsFiltrados.length}</span> de{" "}
+            {leads.length} leads
+          </p>
+        )}
+        {updateStatusMutation.isPending && (
+          <span className="text-xs text-amber-600">Salvando...</span>
+        )}
+      </div>
 
-      <DndContext
-        sensors={sensors}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-      >
+      <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <div className="overflow-x-auto pb-4 snap-x snap-mandatory sm:snap-none">
           <div className="flex gap-3 sm:gap-4 min-w-max">
             {STATUSES.map((status) => {
@@ -322,6 +410,7 @@ export function KanbanBoard() {
                     0
                   )}
                   compactarVazia={filtrando}
+                  interacoesPorLead={interacoesPorLead}
                 />
               )
             })}
@@ -330,7 +419,11 @@ export function KanbanBoard() {
         <DragOverlay>
           {activeLead ? (
             <div className="opacity-90">
-              <KanbanCard lead={activeLead} status={activeLead.status} />
+              <KanbanCard
+                lead={activeLead}
+                status={activeLead.status}
+                interacoes={interacoesPorLead[activeLead.id] ?? 0}
+              />
             </div>
           ) : null}
         </DragOverlay>

@@ -16,6 +16,7 @@ interface KanbanColumnProps {
   leads: Lead[]
   total: number
   compactarVazia?: boolean
+  interacoesPorLead?: Record<string, number>
 }
 
 export function KanbanColumn({
@@ -24,6 +25,7 @@ export function KanbanColumn({
   leads,
   total,
   compactarVazia = false,
+  interacoesPorLead = {},
 }: KanbanColumnProps) {
   const { setNodeRef } = useDroppable({
     id: status,
@@ -67,7 +69,12 @@ export function KanbanColumn({
             strategy={verticalListSortingStrategy}
           >
             {leads.map((lead) => (
-              <KanbanCard key={lead.id} lead={lead} status={status} />
+              <KanbanCard
+                key={lead.id}
+                lead={lead}
+                status={status}
+                interacoes={interacoesPorLead[lead.id] ?? 0}
+              />
             ))}
           </SortableContext>
           {leads.length === 0 && (
