@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import { Upload, Download } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import Papa from "papaparse"
-import * as XLSX from "xlsx"
 import { leadSchema } from "@/lib/validations/lead"
 import { chaveEmail, chaveTelefone } from "@/lib/utils"
 
@@ -250,6 +249,8 @@ export function ImportExportActions() {
         })
         return
       }
+
+      const XLSX = await import("xlsx")
 
       // Prepare data for Excel
       const worksheet = XLSX.utils.json_to_sheet(leads)

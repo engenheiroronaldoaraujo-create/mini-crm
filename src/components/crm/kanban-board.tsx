@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/client"
 import { Lead, LeadStatus } from "@/types/database"
 import { KanbanColumn } from "./kanban-column"
 import { KanbanCard } from "./kanban-card"
+import { LeadDetailsSheet } from "./lead-details-sheet"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
@@ -28,7 +29,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Search, X, Plus, Download, Copy, Wallet, TrendingUp, Target, Clock3 } from "lucide-react"
-import * as XLSX from "xlsx"
 import { formatBRL, normalizar } from "@/lib/utils"
 import { STATUS_LABELS } from "@/lib/labels"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -116,6 +116,12 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const [statusLote, setStatusLote] = useState<LeadStatus>("contacted")
   const [novoPipeline, setNovoPipeline] = useState("")
   const [dialogoPipeline, setDialogoPipeline] = useState(false)
+  const [leadDetalhesId, setLeadDetalhesId] = useState<string | null>(null)
+  const [limiteColuna, setLimiteColuna] = useState(40)
+
+  useEffect(() => {
+    setLimiteColuna(40)
+  }, [paramString])
 
   useEffect(() => {
     setBusca(qParam)
@@ -304,9 +310,10 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       }),
   })
 
-  function exportarSelecionados() {
+  async function exportarSelecionados() {
     const selecionadosDados = leads.filter((lead) => selecionados.includes(lead.id))
     if (!selecionadosDados.length) return
+    const XLSX = await import("xlsx")
     const planilha = XLSX.utils.json_to_sheet(selecionadosDados)
     const livro = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(livro, planilha, "Selecionados")
@@ -729,6 +736,9 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
                   diasPorLead={diasPorLead}
                   selecionados={selecionados}
                   onToggleSelecao={podeEditar ? alternarSelecao : undefined}
+                  onAbrirLead={setLeadDetalhesId}
+                  limite={limiteColuna}
+                  onMostrarMais={() => setLimiteColuna((valor) => valor + 40)}
                 />
               )
             })}
@@ -743,11 +753,20 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
                 interacoes={interacoesPorLead[activeLead.id] ?? 0}
                 tags={tagsPorLead[activeLead.id] ?? []}
                 diasNoEstagio={diasPorLead[activeLead.id] ?? 0}
+                onAbrir={() => {}}
               />
             </div>
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      {leadDetalhesId && (
+        <LeadDetailsSheet
+          leadId={leadDetalhesId}
+          open={!!leadDetalhesId}
+          onOpenChange={(valor) => !valor && setLeadDetalhesId(null)}
+        />
+      )}
 
       <Dialog open={!!leadParaPerda} onOpenChange={(valor) => !valor && setLeadParaPerda(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">

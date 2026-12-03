@@ -9,6 +9,8 @@ import { Lead, LeadStatus } from "@/types/database"
 import { KanbanCard } from "./kanban-card"
 import { formatBRL, cn } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { ChevronDown } from "lucide-react"
 import { STATUS_COLORS } from "@/lib/labels"
 import type { Tag } from "@/hooks/use-tags"
 
@@ -23,6 +25,9 @@ interface KanbanColumnProps {
   diasPorLead?: Record<string, number>
   selecionados?: string[]
   onToggleSelecao?: (id: string) => void
+  onAbrirLead: (id: string) => void
+  limite?: number
+  onMostrarMais?: () => void
 }
 
 export function KanbanColumn({
@@ -36,6 +41,9 @@ export function KanbanColumn({
   diasPorLead = {},
   selecionados = [],
   onToggleSelecao,
+  onAbrirLead,
+  limite = 40,
+  onMostrarMais,
 }: KanbanColumnProps) {
   const { setNodeRef } = useDroppable({
     id: status,
@@ -87,10 +95,10 @@ export function KanbanColumn({
           className="max-h-[calc(100vh-280px)] min-h-[400px] space-y-3 overflow-y-auto bg-slate-50/60 p-3"
         >
           <SortableContext
-            items={leads.map((lead) => lead.id)}
+            items={leads.slice(0, limite).map((lead) => lead.id)}
             strategy={verticalListSortingStrategy}
           >
-            {leads.map((lead) => (
+            {leads.slice(0, limite).map((lead) => (
               <KanbanCard
                 key={lead.id}
                 lead={lead}
@@ -100,6 +108,7 @@ export function KanbanColumn({
                 diasNoEstagio={diasPorLead[lead.id] ?? 0}
                 selecionado={selecionados.includes(lead.id)}
                 onToggleSelecao={onToggleSelecao}
+                onAbrir={onAbrirLead}
               />
             ))}
           </SortableContext>
@@ -107,6 +116,17 @@ export function KanbanColumn({
             <div className="text-center text-slate-400 py-8 text-sm">
               Nenhum lead nesta coluna
             </div>
+          )}
+          {leads.length > limite && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full"
+              onClick={onMostrarMais}
+            >
+              <ChevronDown className="mr-1 h-4 w-4" />
+              Mostrar mais ({leads.length - limite})
+            </Button>
           )}
         </div>
       </Card>
