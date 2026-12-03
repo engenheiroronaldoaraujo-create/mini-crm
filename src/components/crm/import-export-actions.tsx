@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast"
 import Papa from "papaparse"
 import * as XLSX from "xlsx"
 import { leadSchema } from "@/lib/validations/lead"
+import { chaveEmail, chaveTelefone } from "@/lib/utils"
 
 const SEM_INFO = "Não identificado publicamente"
 
@@ -80,24 +81,48 @@ export function ImportExportActions() {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const leadsWithUserId = leads.map((lead) => ({
-        ...lead,
-        user_id: user.id,
-        status: lead.status || "new",
-      }))
+      const { data: existentes } = await (supabase
+        .from("leads") as any)
+        .select("email, phone")
+
+      const emails = new Set(
+        (existentes ?? []).map((item: any) => chaveEmail(item.email)).filter(Boolean)
+      )
+      const telefones = new Set(
+        (existentes ?? []).map((item: any) => chaveTelefone(item.phone)).filter(Boolean)
+      )
+
+      const novos: any[] = []
+      for (const lead of leads) {
+        const email = chaveEmail(lead.email)
+        const telefone = chaveTelefone(lead.phone)
+        if ((email && emails.has(email)) || (telefone && telefones.has(telefone))) {
+          continue
+        }
+        if (email) emails.add(email)
+        if (telefone) telefones.add(telefone)
+        novos.push({
+          ...lead,
+          user_id: user.id,
+          status: lead.status || "new",
+        })
+      }
+
+      if (!novos.length) throw new Error("Todos os leads deste arquivo já existem")
 
       // Lotes de 200 para não estourar o limite de payload em arquivos grandes
       const TAMANHO_LOTE = 200
-      for (let i = 0; i < leadsWithUserId.length; i += TAMANHO_LOTE) {
-        const lote = leadsWithUserId.slice(i, i + TAMANHO_LOTE)
+      for (let i = 0; i < novos.length; i += TAMANHO_LOTE) {
+        const lote = novos.slice(i, i + TAMANHO_LOTE)
         const { error } = await supabase.from("leads").insert(lote as any)
         if (error) throw error
       }
+      return novos.length
     },
-    onSuccess: () => {
+    onSuccess: (quantidade: number) => {
       toast({
         title: "Sucesso!",
-        description: "Leads importados com sucesso.",
+        description: `${quantidade} lead(s) importado(s). Duplicatas foram ignoradas.`,
       })
       queryClient.invalidateQueries({ queryKey: ["leads"] })
     },

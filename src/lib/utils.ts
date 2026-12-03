@@ -44,3 +44,12 @@ export function normalizar(texto: string | null | undefined): string {
     .toLocaleLowerCase('pt-BR')
 }
 
+// Chaves de deduplicação — e-mail preserva letras/@; telefone fica só dígitos.
+export function chaveEmail(email: string | null | undefined): string {
+  return (email ?? '').trim().toLocaleLowerCase('pt-BR')
+}
+
+export function chaveTelefone(telefone: string | null | undefined): string {
+  return (telefone ?? '').replace(/\D/g, '')
+}
+

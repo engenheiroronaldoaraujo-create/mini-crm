@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select"
 import { Upload } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
-import { brlMaskToNumber } from "@/lib/utils"
+import { brlMaskToNumber, chaveEmail, chaveTelefone } from "@/lib/utils"
 
 type Campo =
   | "name"
@@ -125,10 +125,10 @@ export function ImportMapButton() {
       }
 
       const emails = new Set(
-        existentes.map((item) => normalizado(item.email ?? "")).filter(Boolean)
+        existentes.map((item) => chaveEmail(item.email)).filter(Boolean)
       )
       const telefones = new Set(
-        existentes.map((item) => normalizado(item.phone ?? "")).filter(Boolean)
+        existentes.map((item) => chaveTelefone(item.phone)).filter(Boolean)
       )
 
       const registros: Record<string, unknown>[] = []
@@ -147,8 +147,8 @@ export function ImportMapButton() {
         if (!registro.name || !registro.company) continue
 
         if (dedupe) {
-          const email = normalizado(texto(registro.email))
-          const telefone = normalizado(texto(registro.phone))
+          const email = chaveEmail(texto(registro.email))
+          const telefone = chaveTelefone(texto(registro.phone))
           if ((email && emails.has(email)) || (telefone && telefones.has(telefone))) {
             continue
           }
