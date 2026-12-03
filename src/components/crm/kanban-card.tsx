@@ -8,6 +8,7 @@ import { formatBRL, formatPhone } from "@/lib/utils"
 import { STATUS_COLORS } from "@/lib/labels"
 import { estiloTag } from "@/lib/tag-color"
 import type { Tag } from "@/hooks/use-tags"
+import { CheckSquare, Square } from "lucide-react"
 import { formatDistanceToNow } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { LeadDetailsSheet } from "./lead-details-sheet"
@@ -19,6 +20,8 @@ interface KanbanCardProps {
   interacoes?: number
   tags?: Tag[]
   diasNoEstagio?: number
+  selecionado?: boolean
+  onToggleSelecao?: (id: string) => void
 }
 
 export function KanbanCard({
@@ -27,6 +30,8 @@ export function KanbanCard({
   interacoes = 0,
   tags = [],
   diasNoEstagio = 0,
+  selecionado = false,
+  onToggleSelecao,
 }: KanbanCardProps) {
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const {
@@ -62,9 +67,27 @@ export function KanbanCard({
         style={style}
         {...attributes}
         {...listeners}
-        className="cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow bg-white"
+        className="relative cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow bg-white"
         onClick={() => setIsSheetOpen(true)}
       >
+        {onToggleSelecao && (
+          <button
+            type="button"
+            title={selecionado ? "Remover seleção" : "Selecionar"}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation()
+              onToggleSelecao(lead.id)
+            }}
+            className="absolute right-2 top-2 z-10 rounded bg-white/90 p-1 text-slate-400 hover:text-primary"
+          >
+            {selecionado ? (
+              <CheckSquare className="h-4 w-4 text-primary" />
+            ) : (
+              <Square className="h-4 w-4" />
+            )}
+          </button>
+        )}
         <div className="p-4 space-y-3 min-w-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2">

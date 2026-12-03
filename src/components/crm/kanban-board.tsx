@@ -27,7 +27,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Search, X, Plus } from "lucide-react"
+import { Search, X, Plus, Download, Copy } from "lucide-react"
+import * as XLSX from "xlsx"
 import { formatBRL, normalizar } from "@/lib/utils"
 import { STATUS_LABELS } from "@/lib/labels"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -88,12 +89,15 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const segmento = searchParams.get("segmento") ?? ""
   const contato = searchParams.get("contato") ?? ""
   const tag = searchParams.get("tag") ?? ""
+  const ordem = searchParams.get("ordem") ?? "recentes"
 
   const [busca, setBusca] = useState(qParam)
   const buscaDebounced = useDebouncedValue(busca, 300)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [leadParaPerda, setLeadParaPerda] = useState<string | null>(null)
   const [motivoPerda, setMotivoPerda] = useState<string>(MOTIVOS_PERDA[0].value)
+  const [selecionados, setSelecionados] = useState<string[]>([])
+  const [statusLote, setStatusLote] = useState<LeadStatus>("contacted")
 
   useEffect(() => {
     setBusca(qParam)
@@ -119,6 +123,12 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   function limparFiltros() {
     setBusca("")
     router.replace(pathname, { scroll: false })
+  }
+
+  function alternarSelecao(id: string) {
+    setSelecionados((atual) =>
+      atual.includes(id) ? atual.filter((item) => item !== id) : [...atual, id]
+    )
   }
 
   const sensors = useSensors(
@@ -233,6 +243,59 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
     },
   })
 
+  const aplicarLoteMutation = useMutation({
+    mutationFn: async ({
+      ids,
+      status,
+    }: {
+      ids: string[]
+      status: LeadStatus
+    }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) throw new Error("Usuário não autenticado")
+
+      const { error } = await (supabase
+        .from("leads") as any)
+        .update({ status })
+        .in("id", ids)
+      if (error) throw error
+
+      const linhas = ids.map((id) => ({
+        user_id: user.id,
+        lead_id: id,
+        de: leads.find((lead) => lead.id === id)?.status ?? null,
+        para: status,
+      }))
+      const { error: erroHistorico } = await (supabase
+        .from("stage_history") as any)
+        .insert(linhas)
+      if (erroHistorico) throw erroHistorico
+    },
+    onSuccess: () => {
+      toast({ title: `${selecionados.length} lead(s) atualizado(s).` })
+      setSelecionados([])
+      queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["stage-history"] })
+    },
+    onError: (error: any) =>
+      toast({
+        title: "Erro ao aplicar em lote",
+        description: error.message || "Tente novamente.",
+        variant: "destructive",
+      }),
+  })
+
+  function exportarSelecionados() {
+    const selecionadosDados = leads.filter((lead) => selecionados.includes(lead.id))
+    if (!selecionadosDados.length) return
+    const planilha = XLSX.utils.json_to_sheet(selecionadosDados)
+    const livro = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(livro, planilha, "Selecionados")
+    XLSX.writeFile(livro, `leads_selecionados_${new Date().toISOString().slice(0, 10)}.xlsx`)
+  }
+
   const origens = useMemo(
     () =>
       Array.from(new Set(leads.map((lead) => lead.source).filter(Boolean))).sort((a, b) =>
@@ -273,7 +336,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const leadsFiltrados = useMemo(() => {
     const termos = normalizar(buscaDebounced).trim().split(/\s+/).filter(Boolean)
 
-    return leads.filter((lead) => {
+    const filtrados = leads.filter((lead) => {
       if (termos.length) {
         const campos = normalizar(
           [
@@ -296,7 +359,17 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       if (tag && !(idsPorLead[lead.id] ?? []).includes(tag)) return false
       return true
     })
-  }, [leads, buscaDebounced, origem, segmento, contato, tag, idsPorLead])
+
+    if (ordem === "valor") {
+      return [...filtrados].sort(
+        (a, b) => (Number(b.value) || 0) - (Number(a.value) || 0)
+      )
+    }
+    if (ordem === "az") {
+      return [...filtrados].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+    }
+    return filtrados
+  }, [leads, buscaDebounced, origem, segmento, contato, tag, idsPorLead, ordem])
 
   const filtrando = Boolean(buscaDebounced.trim() || origem || segmento || contato || tag)
 
@@ -496,6 +569,17 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
           </SelectContent>
         </Select>
 
+        <Select value={ordem} onValueChange={(v) => atualizarFiltro("ordem", v)}>
+          <SelectTrigger className="w-full sm:w-[150px]" aria-label="Ordenar">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="recentes">Mais recentes</SelectItem>
+            <SelectItem value="valor">Maior valor</SelectItem>
+            <SelectItem value="az">Nome (A-Z)</SelectItem>
+          </SelectContent>
+        </Select>
+
         {filtrando && (
           <Button variant="ghost" size="sm" onClick={limparFiltros} className="w-full sm:w-auto">
             <X className="mr-1 h-4 w-4" />
@@ -516,6 +600,49 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         )}
       </div>
 
+      {selecionados.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+          <span className="text-sm font-semibold text-slate-900">
+            {selecionados.length} selecionado(s)
+          </span>
+          <Select
+            value={statusLote}
+            onValueChange={(v) => setStatusLote(v as LeadStatus)}
+          >
+            <SelectTrigger className="w-full sm:w-[170px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STATUSES.map((status) => (
+                <SelectItem key={status} value={status}>
+                  {STATUS_LABELS[status]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            size="sm"
+            onClick={() =>
+              aplicarLoteMutation.mutate({ ids: selecionados, status: statusLote })
+            }
+            disabled={aplicarLoteMutation.isPending}
+          >
+            Aplicar status
+          </Button>
+          <Button variant="outline" size="sm" onClick={exportarSelecionados}>
+            <Download className="mr-1 h-4 w-4" />
+            Exportar
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSelecionados([])}
+          >
+            Limpar seleção
+          </Button>
+        </div>
+      )}
+
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <div className="overflow-x-auto pb-4 snap-x snap-mandatory sm:snap-none">
           <div className="flex gap-3 sm:gap-4 min-w-max">
@@ -535,6 +662,8 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
                   interacoesPorLead={interacoesPorLead}
                   tagsPorLead={tagsPorLead}
                   diasPorLead={diasPorLead}
+                  selecionados={selecionados}
+                  onToggleSelecao={alternarSelecao}
                 />
               )
             })}

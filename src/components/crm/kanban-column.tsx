@@ -20,6 +20,8 @@ interface KanbanColumnProps {
   interacoesPorLead?: Record<string, number>
   tagsPorLead?: Record<string, Tag[]>
   diasPorLead?: Record<string, number>
+  selecionados?: string[]
+  onToggleSelecao?: (id: string) => void
 }
 
 export function KanbanColumn({
@@ -31,6 +33,8 @@ export function KanbanColumn({
   interacoesPorLead = {},
   tagsPorLead = {},
   diasPorLead = {},
+  selecionados = [],
+  onToggleSelecao,
 }: KanbanColumnProps) {
   const { setNodeRef } = useDroppable({
     id: status,
@@ -81,6 +85,8 @@ export function KanbanColumn({
                 interacoes={interacoesPorLead[lead.id] ?? 0}
                 tags={tagsPorLead[lead.id] ?? []}
                 diasNoEstagio={diasPorLead[lead.id] ?? 0}
+                selecionado={selecionados.includes(lead.id)}
+                onToggleSelecao={onToggleSelecao}
               />
             ))}
           </SortableContext>

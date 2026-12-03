@@ -36,6 +36,7 @@ import {
   ExternalLink,
   Pencil,
   Trash2,
+  Copy,
 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -258,6 +259,59 @@ export function LeadDetailsSheet({
     },
   })
 
+  const duplicarLeadMutation = useMutation({
+    mutationFn: async () => {
+      if (!lead) throw new Error("Lead não carregado")
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) throw new Error("Usuário não autenticado")
+
+      const { data: novo, error } = await (supabase.from("leads") as any)
+        .insert({
+          user_id: user.id,
+          name: `${lead.name} (cópia)`,
+          email: lead.email || "",
+          phone: lead.phone || "",
+          company: lead.company,
+          role: lead.role || "",
+          source: lead.source,
+          status: "new",
+          value: Number(lead.value) || 0,
+          cidade: lead.cidade || null,
+          segmento: lead.segmento || null,
+          site: lead.site || null,
+          observacao: lead.observacao || null,
+        })
+        .select("id")
+        .single()
+
+      if (error) throw error
+
+      if (idsTagsLead.length) {
+        const { error: erroTags } = await (supabase.from("lead_tags") as any).insert(
+          idsTagsLead.map((tag_id) => ({
+            lead_id: novo.id,
+            tag_id,
+            user_id: user.id,
+          }))
+        )
+        if (erroTags) throw erroTags
+      }
+    },
+    onSuccess: () => {
+      toast({ title: "Lead duplicado." })
+      queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["lead-tags"] })
+    },
+    onError: (error: any) =>
+      toast({
+        title: "Erro ao duplicar",
+        description: error.message || "Tente novamente.",
+        variant: "destructive",
+      }),
+  })
+
   const excluirLeadMutation = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from("leads").delete().eq("id", leadId)
@@ -314,14 +368,25 @@ export function LeadDetailsSheet({
           </SheetDescription>
           <div className="flex flex-wrap gap-2 pt-2">
             {!editando && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setEditando(true)}
-              >
-                <Pencil className="mr-1 h-4 w-4" />
-                Editar
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditando(true)}
+                >
+                  <Pencil className="mr-1 h-4 w-4" />
+                  Editar
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => duplicarLeadMutation.mutate()}
+                  disabled={duplicarLeadMutation.isPending}
+                >
+                  <Copy className="mr-1 h-4 w-4" />
+                  Duplicar
+                </Button>
+              </>
             )}
             {!confirmandoExclusao ? (
               <Button
