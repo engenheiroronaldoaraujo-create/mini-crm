@@ -35,6 +35,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useToast } from "@/hooks/use-toast"
 import { useTags, useTagsDosLeads } from "@/hooks/use-tags"
 import { useStageHistory } from "@/hooks/use-acompanhamento"
+import { usePipelines } from "@/hooks/use-pipelines"
 import { FollowUpsPanel } from "@/components/crm/follow-ups"
 import {
   Dialog,
@@ -90,6 +91,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const contato = searchParams.get("contato") ?? ""
   const tag = searchParams.get("tag") ?? ""
   const ordem = searchParams.get("ordem") ?? "recentes"
+  const pipelineParam = searchParams.get("pipeline")
 
   const [busca, setBusca] = useState(qParam)
   const buscaDebounced = useDebouncedValue(busca, 300)
@@ -98,6 +100,8 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const [motivoPerda, setMotivoPerda] = useState<string>(MOTIVOS_PERDA[0].value)
   const [selecionados, setSelecionados] = useState<string[]>([])
   const [statusLote, setStatusLote] = useState<LeadStatus>("contacted")
+  const [novoPipeline, setNovoPipeline] = useState("")
+  const [dialogoPipeline, setDialogoPipeline] = useState(false)
 
   useEffect(() => {
     setBusca(qParam)
@@ -315,6 +319,12 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const { tags } = useTags()
   const { rows: tagsDosLeads } = useTagsDosLeads()
   const { ultimoPorLead } = useStageHistory()
+  const { pipelines, criar: criarPipeline } = usePipelines()
+
+  const pipelineAtivo =
+    pipelineParam && pipelineParam !== "todos"
+      ? pipelineParam
+      : (pipelines[0]?.id ?? "")
 
   const idsPorLead = useMemo(() => {
     const mapa: Record<string, string[]> = {}
@@ -337,6 +347,9 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
     const termos = normalizar(buscaDebounced).trim().split(/\s+/).filter(Boolean)
 
     const filtrados = leads.filter((lead) => {
+      if (pipelineAtivo && lead.pipeline_id && lead.pipeline_id !== pipelineAtivo) {
+        return false
+      }
       if (termos.length) {
         const campos = normalizar(
           [
@@ -369,7 +382,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       return [...filtrados].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
     }
     return filtrados
-  }, [leads, buscaDebounced, origem, segmento, contato, tag, idsPorLead, ordem])
+  }, [leads, buscaDebounced, origem, segmento, contato, tag, idsPorLead, ordem, pipelineAtivo])
 
   const filtrando = Boolean(buscaDebounced.trim() || origem || segmento || contato || tag)
 
@@ -495,6 +508,31 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       <FollowUpsPanel leads={leads} />
 
       <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <Select
+          value={pipelineParam ?? pipelineAtivo ?? "todos"}
+          onValueChange={(v) => atualizarFiltro("pipeline", v)}
+        >
+          <SelectTrigger className="w-full sm:w-[180px]" aria-label="Pipeline">
+            <SelectValue placeholder="Pipeline" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos">Todos os pipelines</SelectItem>
+            {pipelines.map((pipeline) => (
+              <SelectItem key={pipeline.id} value={pipeline.id}>
+                {pipeline.nome}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          variant="ghost"
+          size="icon"
+          title="Novo pipeline"
+          onClick={() => setDialogoPipeline(true)}
+        >
+          <Plus className="h-4 w-4" />
+        </Button>
+
         <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
@@ -712,6 +750,48 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
               Cancelar
             </Button>
             <Button onClick={confirmarPerda}>Confirmar perda</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={dialogoPipeline}
+        onOpenChange={(valor) => !valor && setDialogoPipeline(false)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Novo pipeline</DialogTitle>
+            <DialogDescription>
+              Separe operações diferentes no mesmo CRM.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="nome-pipeline">Nome</Label>
+            <Input
+              id="nome-pipeline"
+              value={novoPipeline}
+              onChange={(evento) => setNovoPipeline(evento.target.value)}
+              placeholder="Ex.: Prospecção Sul"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogoPipeline(false)}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={!novoPipeline.trim() || criarPipeline.isPending}
+              onClick={() =>
+                criarPipeline.mutate(novoPipeline, {
+                  onSuccess: () => {
+                    setNovoPipeline("")
+                    setDialogoPipeline(false)
+                    toast({ title: "Pipeline criado." })
+                  },
+                })
+              }
+            >
+              Criar
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
