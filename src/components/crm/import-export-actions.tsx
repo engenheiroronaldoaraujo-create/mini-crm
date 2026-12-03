@@ -12,21 +12,22 @@ import { leadSchema } from "@/lib/validations/lead"
 
 const SEM_INFO = "Não identificado publicamente"
 
-// Extrai o primeiro email válido do texto ("a@x.com / b@y.com" -> a@x.com).
-// Textos como "Não publicado", "(contato via site)" ou URLs retornam "".
-function extrairEmail(texto: string): string {
-  const m = texto.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)
-  return m ? m[0] : ""
+// Extrai todos os emails válidos do texto ("a@x.com / b@y.com" -> [a@x.com, b@y.com]).
+// Textos como "Não publicado", "(contato via site)" ou URLs retornam [].
+function extrairEmails(texto: string): string[] {
+  return texto.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) ?? []
 }
 
-// Extrai o primeiro telefone com 10+ dígitos (separadores "/", ";" ou "|).
-function extrairTelefone(texto: string): string {
-  const partes = texto.split(/[/;|]/)
-  for (const parte of partes) {
+// Extrai todos os telefones com 10+ dígitos (separadores "/", ";" ou "|).
+function extrairTelefones(texto: string): string[] {
+  const telefones: string[] = []
+  for (const parte of texto.split(/[/;|]/)) {
     const digitos = parte.replace(/\D/g, "")
-    if (digitos.length >= 10) return digitos
+    if (digitos.length >= 10 && !telefones.includes(digitos)) {
+      telefones.push(digitos)
+    }
   }
-  return ""
+  return telefones
 }
 
 // Mapeia uma linha do CSV de prospecção (AtendaTop Sul / Master) para o formato do lead.
@@ -38,6 +39,8 @@ function mapearProspectSul(row: any) {
   const pessoa = texto(row.pessoas_chave)
   const cargo = texto(row.cargos_publicos)
   const semInfo = (v: string) => !v || v === SEM_INFO
+  const emails = extrairEmails(texto(row.email_publico))
+  const telefones = extrairTelefones(texto(row.telefone_publico))
   const partes = [
     texto(row.segmento) && `Segmento: ${texto(row.segmento)}`,
     texto(row.cidade_uf) && `Local: ${texto(row.cidade_uf)}`,
@@ -46,11 +49,13 @@ function mapearProspectSul(row: any) {
     texto(row.fonte) && `Fonte: ${texto(row.fonte)}`,
     texto(row.nota_verificacao) && `Verificação: ${texto(row.nota_verificacao)}`,
     texto(row.fontes_pessoas_chave) && texto(row.fontes_pessoas_chave) !== SEM_INFO && `Fontes (pessoas): ${texto(row.fontes_pessoas_chave)}`,
+    telefones.length > 1 && `Outros telefones: ${telefones.slice(1).join("; ")}`,
+    emails.length > 1 && `Outros e-mails: ${emails.slice(1).join("; ")}`,
   ].filter(Boolean)
   return {
     name: semInfo(pessoa) ? texto(row.empresa) : pessoa,
-    email: extrairEmail(texto(row.email_publico)),
-    phone: extrairTelefone(texto(row.telefone_publico)),
+    email: emails[0] ?? "",
+    phone: telefones[0] ?? "",
     company: texto(row.empresa),
     role: semInfo(cargo) ? "Não identificado" : cargo,
     source: texto(row.fonte) || "Importação CSV",
