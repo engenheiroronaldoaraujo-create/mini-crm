@@ -2,12 +2,14 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { AlertCircle } from "lucide-react"
+import { Logo } from "@/components/brand/logo"
 
 export default function SetupPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
       <Card className="w-full max-w-2xl">
         <CardHeader>
+          <Logo className="mb-3" />
           <div className="flex items-center gap-2">
             <AlertCircle className="h-6 w-6 text-destructive" />
             <CardTitle className="text-2xl font-bold">Configuração Necessária</CardTitle>

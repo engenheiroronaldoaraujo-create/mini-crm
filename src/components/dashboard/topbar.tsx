@@ -1,15 +1,34 @@
 "use client"
 
+import { usePathname } from "next/navigation"
+import { ChevronRight } from "lucide-react"
 import { UserProfile } from "./user-profile"
 import { MobileNav } from "./mobile-nav"
 
+const TITULOS: Record<string, string> = {
+  "/dashboard": "Pipeline de vendas",
+  "/relatorios": "Relatórios",
+  "/equipe": "Equipe",
+}
+
 export function Topbar() {
+  const pathname = usePathname()
+  const titulo = TITULOS[pathname] ?? "CRM"
+
   return (
-    <header className="h-16 shrink-0 bg-white border-b border-slate-200 flex items-center gap-1 px-3 sm:gap-2 sm:px-6">
+    <header className="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200 bg-white/90 px-3 backdrop-blur sm:gap-3 sm:px-6">
       <MobileNav />
-      <h2 className="min-w-0 flex-1 truncate text-base sm:text-lg font-semibold text-slate-900">Leads</h2>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span>AtendaTop</span>
+          <ChevronRight className="h-3 w-3" />
+          <span className="text-primary">{titulo}</span>
+        </div>
+        <h2 className="truncate text-base font-bold text-slate-900 sm:text-lg">
+          {titulo}
+        </h2>
+      </div>
       <UserProfile />
     </header>
   )
 }
-

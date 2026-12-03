@@ -33,7 +33,8 @@ export default function EquipePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Equipe</h1>
+        <p className="eyebrow">GESTÃO</p>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Equipe</h1>
         <p className="mt-1 text-sm text-slate-600">
           {workspace?.nome ?? "Carregando..."} · seu papel:{" "}
           {papel ? ROTULOS_PAPEL[papel] : "—"}

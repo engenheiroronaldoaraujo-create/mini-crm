@@ -116,7 +116,8 @@ export default function RelatoriosPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Relatórios</h1>
+        <p className="eyebrow">ANÁLISE</p>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Relatórios</h1>
         <p className="mt-1 text-sm text-slate-600">
           Conversão, receita e motivos de perda
         </p>

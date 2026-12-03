@@ -7,8 +7,9 @@ import {
 } from "@dnd-kit/sortable"
 import { Lead, LeadStatus } from "@/types/database"
 import { KanbanCard } from "./kanban-card"
-import { formatBRL } from "@/lib/utils"
+import { formatBRL, cn } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
+import { STATUS_COLORS } from "@/lib/labels"
 import type { Tag } from "@/hooks/use-tags"
 
 interface KanbanColumnProps {
@@ -61,17 +62,29 @@ export function KanbanColumn({
 
   return (
     <div className="w-[78vw] max-w-[320px] shrink-0 snap-start sm:w-80 sm:max-w-none">
-      <Card className="bg-white shadow-sm">
-        <div className="p-4 border-b">
-          <h3 className="font-semibold text-slate-900">{title}</h3>
-          <div className="flex items-center justify-between mt-1">
-            <p className="text-sm font-semibold text-slate-900">{formatBRL(total)}</p>
-            <p className="text-xs text-slate-500">Negócios: {leads.length}</p>
+      <Card className="overflow-hidden border-slate-200/80 bg-white shadow-sm">
+        <div className="border-b border-slate-100 bg-white px-4 py-4">
+          <div className="flex items-center gap-2">
+            <span className={cn("h-2.5 w-2.5 rounded-full", STATUS_COLORS[status])} />
+            <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+          </div>
+          <div className="mt-2 flex items-end justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Total
+              </p>
+              <p className="truncate text-lg font-extrabold tracking-tight text-primary">
+                {formatBRL(total)}
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">
+              {leads.length}
+            </span>
           </div>
         </div>
         <div
           ref={setNodeRef}
-          className="p-4 space-y-3 min-h-[400px] max-h-[calc(100vh-250px)] overflow-y-auto"
+          className="max-h-[calc(100vh-280px)] min-h-[400px] space-y-3 overflow-y-auto bg-slate-50/60 p-3"
         >
           <SortableContext
             items={leads.map((lead) => lead.id)}

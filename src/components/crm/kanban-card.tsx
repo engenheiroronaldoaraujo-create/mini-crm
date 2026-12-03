@@ -67,7 +67,7 @@ export function KanbanCard({
         style={style}
         {...attributes}
         {...listeners}
-        className="relative cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow bg-white"
+        className="relative cursor-grab rounded-xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md active:cursor-grabbing"
         onClick={() => setIsSheetOpen(true)}
       >
         {onToggleSelecao && (
@@ -130,7 +130,9 @@ export function KanbanCard({
             )}
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-slate-900 truncate">{formatBRL(lead.value)}</span>
+            <span className="text-base font-extrabold tracking-tight text-primary">
+              {formatBRL(lead.value)}
+            </span>
             <div className="flex shrink-0 items-center gap-2">
               {interacoes > 0 && (
                 <span className="text-xs text-slate-500">{interacoes} nota(s)</span>

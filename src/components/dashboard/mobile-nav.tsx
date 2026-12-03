@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { LayoutDashboard, FileBarChart, Users, LogOut, Menu } from "lucide-react"
+import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import {
   Sheet,
@@ -47,8 +48,8 @@ export function MobileNav() {
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="w-64 p-0 flex flex-col">
           <SheetHeader className="p-6 pb-4 border-b border-slate-200 text-left">
-            <SheetTitle className="text-xl font-bold text-primary">
-              Mini CRM
+            <SheetTitle asChild>
+              <Logo href="/dashboard" />
             </SheetTitle>
           </SheetHeader>
           <nav className="flex-1 p-4 space-y-2">

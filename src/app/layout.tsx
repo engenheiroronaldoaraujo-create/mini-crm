@@ -7,8 +7,8 @@ import { Providers } from "./providers"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "Mini CRM",
-  description: "Sistema de gerenciamento de leads",
+  title: "AtendaTop CRM",
+  description: "CRM comercial com pipeline, follow-ups e relatórios",
 }
 
 export default function RootLayout({

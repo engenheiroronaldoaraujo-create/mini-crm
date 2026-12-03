@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Search, X, Plus, Download, Copy } from "lucide-react"
+import { Search, X, Plus, Download, Copy, Wallet, TrendingUp, Target, Clock3 } from "lucide-react"
 import * as XLSX from "xlsx"
 import { formatBRL, normalizar } from "@/lib/utils"
 import { STATUS_LABELS } from "@/lib/labels"
@@ -57,22 +57,34 @@ interface KanbanBoardProps {
 function KpiCard({
   titulo,
   valor,
-  destaque,
+  icone: Icone,
+  tom = "primary",
 }: {
   titulo: string
   valor: string
-  destaque?: boolean
+  icone: typeof Wallet
+  tom?: "primary" | "green" | "amber" | "slate"
 }) {
+  const tons = {
+    primary: "bg-primary/10 text-primary",
+    green: "bg-emerald-50 text-emerald-600",
+    amber: "bg-amber-50 text-amber-600",
+    slate: "bg-slate-100 text-slate-600",
+  }
+
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-      <p className="text-xs font-medium text-slate-500">{titulo}</p>
-      <p
-        className={`mt-1 text-lg font-semibold ${
-          destaque ? "text-emerald-600" : "text-slate-900"
-        }`}
-      >
-        {valor}
-      </p>
+    <div className="surface surface-hover flex items-start gap-3 p-4">
+      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tons[tom]}`}>
+        <Icone className="h-[18px] w-[18px]" />
+      </div>
+      <div className="min-w-0">
+        <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          {titulo}
+        </p>
+        <p className="mt-1 truncate text-lg font-extrabold tracking-tight text-slate-900">
+          {valor}
+        </p>
+      </div>
     </div>
   )
 }
@@ -505,15 +517,15 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiCard titulo="Em aberto" valor={formatBRL(kpis.emAberto)} />
-        <KpiCard titulo="Ganhos" valor={formatBRL(kpis.ganhos)} destaque />
-        <KpiCard titulo="Conversão" valor={`${kpis.conversao}%`} />
-        <KpiCard titulo="Parados 7+ dias" valor={String(kpis.parados)} />
+        <KpiCard titulo="Em aberto" valor={formatBRL(kpis.emAberto)} icone={Wallet} />
+        <KpiCard titulo="Ganhos" valor={formatBRL(kpis.ganhos)} icone={TrendingUp} tom="green" />
+        <KpiCard titulo="Conversão" valor={`${kpis.conversao}%`} icone={Target} tom="primary" />
+        <KpiCard titulo="Parados 7+ dias" valor={String(kpis.parados)} icone={Clock3} tom="amber" />
       </div>
 
       <FollowUpsPanel leads={leads} />
 
-      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="surface flex flex-col gap-2 p-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-center">
         <Select
           value={pipelineParam ?? pipelineAtivo ?? "todos"}
           onValueChange={(v) => atualizarFiltro("pipeline", v)}

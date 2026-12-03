@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Logo } from "@/components/brand/logo"
 
 export default function ConvitePage() {
   const params = useParams<{ token: string }>()
@@ -44,7 +45,8 @@ export default function ConvitePage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
       <Card className="w-full max-w-md">
-        <CardHeader>
+        <CardHeader className="items-center text-center">
+          <Logo className="mb-2" />
           <CardTitle>Convite para o CRM</CardTitle>
           <CardDescription>
             {estado === "carregando" && "Validando convite..."}
