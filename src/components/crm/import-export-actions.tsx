@@ -12,7 +12,24 @@ import { leadSchema } from "@/lib/validations/lead"
 
 const SEM_INFO = "Não identificado publicamente"
 
-// Mapeia uma linha do CSV de prospecção (AtendaTop Sul) para o formato do lead.
+// Extrai o primeiro email válido do texto ("a@x.com / b@y.com" -> a@x.com).
+// Textos como "Não publicado", "(contato via site)" ou URLs retornam "".
+function extrairEmail(texto: string): string {
+  const m = texto.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)
+  return m ? m[0] : ""
+}
+
+// Extrai o primeiro telefone com 10+ dígitos (separadores "/", ";" ou "|).
+function extrairTelefone(texto: string): string {
+  const partes = texto.split(/[/;|]/)
+  for (const parte of partes) {
+    const digitos = parte.replace(/\D/g, "")
+    if (digitos.length >= 10) return digitos
+  }
+  return ""
+}
+
+// Mapeia uma linha do CSV de prospecção (AtendaTop Sul / Master) para o formato do lead.
 // Telefone: usa o primeiro da lista ("a / b" -> a). Pessoa/cargo: quando não
 // identificados, usa a empresa como nome e "Não identificado" como cargo.
 // Campos extras (segmento, cidade, site, aderência, verificação) vão para observação.
@@ -21,7 +38,6 @@ function mapearProspectSul(row: any) {
   const pessoa = texto(row.pessoas_chave)
   const cargo = texto(row.cargos_publicos)
   const semInfo = (v: string) => !v || v === SEM_INFO
-  const email = texto(row.email_publico)
   const partes = [
     texto(row.segmento) && `Segmento: ${texto(row.segmento)}`,
     texto(row.cidade_uf) && `Local: ${texto(row.cidade_uf)}`,
@@ -32,8 +48,8 @@ function mapearProspectSul(row: any) {
   ].filter(Boolean)
   return {
     name: semInfo(pessoa) ? texto(row.empresa) : pessoa,
-    email: email === "Não publicado" ? "" : email,
-    phone: texto(row.telefone_publico).split("/")[0].replace(/\D/g, ""),
+    email: extrairEmail(texto(row.email_publico)),
+    phone: extrairTelefone(texto(row.telefone_publico)),
     company: texto(row.empresa),
     role: semInfo(cargo) ? "Não identificado" : cargo,
     source: texto(row.fonte) || "Importação CSV",
@@ -61,9 +77,13 @@ export function ImportExportActions() {
         status: lead.status || "new",
       }))
 
-      const { error } = await supabase.from("leads").insert(leadsWithUserId as any)
-
-      if (error) throw error
+      // Lotes de 200 para não estourar o limite de payload em arquivos grandes
+      const TAMANHO_LOTE = 200
+      for (let i = 0; i < leadsWithUserId.length; i += TAMANHO_LOTE) {
+        const lote = leadsWithUserId.slice(i, i + TAMANHO_LOTE)
+        const { error } = await supabase.from("leads").insert(lote as any)
+        if (error) throw error
+      }
     },
     onSuccess: () => {
       toast({
