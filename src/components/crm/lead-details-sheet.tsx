@@ -54,6 +54,7 @@ import { TagPicker } from "@/components/crm/tag-picker"
 import { useTagsDosLeads } from "@/hooks/use-tags"
 import { FollowUpsDoLead } from "@/components/crm/follow-ups"
 import { useStageHistory } from "@/hooks/use-acompanhamento"
+import { useEquipe } from "@/hooks/use-equipe"
 import {
   MOTIVOS_PERDA,
   labelMotivoPerda,
@@ -105,6 +106,7 @@ export function LeadDetailsSheet({
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
   const { rows: tagsDosLeads, atribuir } = useTagsDosLeads()
   const { ultimoPorLead } = useStageHistory()
+  const { membros, podeEditar, usuario } = useEquipe()
 
   const { data: lead, isLoading } = useQuery({
     queryKey: ["lead", leadId],
@@ -179,6 +181,7 @@ export function LeadDetailsSheet({
       site: "",
       lost_reason: "",
       expected_close_date: "",
+      assigned_to: "",
     },
   })
 
@@ -206,6 +209,7 @@ export function LeadDetailsSheet({
       site: lead.site || "",
       lost_reason: lead.lost_reason || "",
       expected_close_date: lead.expected_close_date || "",
+      assigned_to: lead.assigned_to || "",
     })
   }, [lead, resetLead])
 
@@ -367,7 +371,7 @@ export function LeadDetailsSheet({
             Detalhes do lead e histórico de interações
           </SheetDescription>
           <div className="flex flex-wrap gap-2 pt-2">
-            {!editando && (
+            {!editando && podeEditar && (
               <>
                 <Button
                   variant="outline"
@@ -388,7 +392,7 @@ export function LeadDetailsSheet({
                 </Button>
               </>
             )}
-            {!confirmandoExclusao ? (
+            {podeEditar && !confirmandoExclusao ? (
               <Button
                 variant="ghost"
                 size="sm"
@@ -500,6 +504,15 @@ export function LeadDetailsSheet({
                       <p className="text-sm font-medium break-words">{lead.source}</p>
                     </div>
                     <div>
+                      <Label className="text-xs text-slate-500">Responsável</Label>
+                      <p className="text-sm font-medium break-words">
+                        {membros.find((membro) => membro.user_id === lead.assigned_to)?.email ||
+                          (lead.assigned_to === usuario?.id
+                            ? (usuario?.email ?? "—")
+                            : "—")}
+                      </p>
+                    </div>
+                    <div>
                       <Label className="text-xs text-slate-500">Cidade/UF</Label>
                       <p className="text-sm font-medium break-words">{lead.cidade || "—"}</p>
                     </div>
@@ -575,6 +588,29 @@ export function LeadDetailsSheet({
                         {errosLead.source && (
                           <p className="text-sm text-destructive">{errosLead.source.message}</p>
                         )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-responsavel">Responsável</Label>
+                        <Select
+                          value={watchLead("assigned_to") || "nenhum"}
+                          onValueChange={(v) =>
+                            setLeadValue("assigned_to", v === "nenhum" ? "" : v)
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Sem responsável" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="nenhum">Sem responsável</SelectItem>
+                            {membros
+                              .filter((membro) => membro.active)
+                              .map((membro) => (
+                                <SelectItem key={membro.user_id} value={membro.user_id}>
+                                  {membro.email || "Sem e-mail"}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="edit-status">Status</Label>
@@ -756,7 +792,7 @@ export function LeadDetailsSheet({
             </div>
 
             {/* Add Interaction Form */}
-            <Card>
+            <Card className={podeEditar ? "" : "hidden"}>
               <CardContent className="pt-6">
                 <h4 className="font-semibold mb-4">Adicionar Interação</h4>
                 <form

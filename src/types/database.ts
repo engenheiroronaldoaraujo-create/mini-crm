@@ -18,6 +18,7 @@ export interface Lead {
   lost_reason: string | null;
   expected_close_date: string | null;
   pipeline_id?: string | null;
+  assigned_to?: string | null;
   observacao: string | null;
   created_at: string;
 }

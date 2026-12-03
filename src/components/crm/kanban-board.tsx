@@ -36,6 +36,7 @@ import { useToast } from "@/hooks/use-toast"
 import { useTags, useTagsDosLeads } from "@/hooks/use-tags"
 import { useStageHistory } from "@/hooks/use-acompanhamento"
 import { usePipelines } from "@/hooks/use-pipelines"
+import { useEquipe } from "@/hooks/use-equipe"
 import { FollowUpsPanel } from "@/components/crm/follow-ups"
 import {
   Dialog,
@@ -92,6 +93,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const tag = searchParams.get("tag") ?? ""
   const ordem = searchParams.get("ordem") ?? "recentes"
   const pipelineParam = searchParams.get("pipeline")
+  const soMeus = searchParams.get("meus") === "1"
 
   const [busca, setBusca] = useState(qParam)
   const buscaDebounced = useDebouncedValue(busca, 300)
@@ -320,6 +322,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const { rows: tagsDosLeads } = useTagsDosLeads()
   const { ultimoPorLead } = useStageHistory()
   const { pipelines, criar: criarPipeline } = usePipelines()
+  const { usuario, podeEditar } = useEquipe()
 
   const pipelineAtivo =
     pipelineParam && pipelineParam !== "todos"
@@ -347,6 +350,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
     const termos = normalizar(buscaDebounced).trim().split(/\s+/).filter(Boolean)
 
     const filtrados = leads.filter((lead) => {
+      if (soMeus && lead.assigned_to !== usuario?.id) return false
       if (pipelineAtivo && lead.pipeline_id && lead.pipeline_id !== pipelineAtivo) {
         return false
       }
@@ -382,9 +386,11 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       return [...filtrados].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
     }
     return filtrados
-  }, [leads, buscaDebounced, origem, segmento, contato, tag, idsPorLead, ordem, pipelineAtivo])
+  }, [leads, buscaDebounced, origem, segmento, contato, tag, idsPorLead, ordem, pipelineAtivo, soMeus, usuario?.id])
 
-  const filtrando = Boolean(buscaDebounced.trim() || origem || segmento || contato || tag)
+  const filtrando = Boolean(
+    buscaDebounced.trim() || origem || segmento || contato || tag || soMeus
+  )
 
   const kpis = useMemo(() => {
     const emAberto = leadsFiltrados
@@ -426,7 +432,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
     setActiveId(null)
-    if (!over) return
+    if (!podeEditar || !over) return
 
     const leadId = active.id as string
     const targetStatus = over.data.current?.status as LeadStatus
@@ -607,6 +613,16 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
           </SelectContent>
         </Select>
 
+        <Select value={soMeus ? "sim" : "nao"} onValueChange={(v) => atualizarFiltro("meus", v === "sim" ? "1" : "")}>
+          <SelectTrigger className="w-full sm:w-[150px]" aria-label="Responsável">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="nao">Todos os leads</SelectItem>
+            <SelectItem value="sim">Só meus leads</SelectItem>
+          </SelectContent>
+        </Select>
+
         <Select value={ordem} onValueChange={(v) => atualizarFiltro("ordem", v)}>
           <SelectTrigger className="w-full sm:w-[150px]" aria-label="Ordenar">
             <SelectValue />
@@ -638,7 +654,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         )}
       </div>
 
-      {selecionados.length > 0 && (
+      {podeEditar && selecionados.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
           <span className="text-sm font-semibold text-slate-900">
             {selecionados.length} selecionado(s)
@@ -701,7 +717,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
                   tagsPorLead={tagsPorLead}
                   diasPorLead={diasPorLead}
                   selecionados={selecionados}
-                  onToggleSelecao={alternarSelecao}
+                  onToggleSelecao={podeEditar ? alternarSelecao : undefined}
                 />
               )
             })}

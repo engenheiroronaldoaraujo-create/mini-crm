@@ -72,8 +72,10 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (!user && !request.nextUrl.pathname.startsWith('/auth')) {
-    return NextResponse.redirect(new URL('/auth/login', request.url))
+  const ehConvite = request.nextUrl.pathname.startsWith("/convite")
+
+  if (!user && !request.nextUrl.pathname.startsWith("/auth") && !ehConvite) {
+    return NextResponse.redirect(new URL("/auth/login", request.url))
   }
 
   if (user && request.nextUrl.pathname.startsWith('/auth')) {

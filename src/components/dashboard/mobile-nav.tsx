@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, FileBarChart, LogOut, Menu } from "lucide-react"
+import { LayoutDashboard, FileBarChart, Users, LogOut, Menu } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Sheet,
@@ -76,6 +76,18 @@ export function MobileNav() {
               >
                 <FileBarChart className="mr-2 h-4 w-4" />
                 Relatórios
+              </Button>
+            </Link>
+            <Link href="/equipe" onClick={() => setOpen(false)}>
+              <Button
+                variant={pathname === "/equipe" ? "default" : "ghost"}
+                className={cn(
+                  "w-full justify-start",
+                  pathname === "/equipe" && "bg-primary text-primary-foreground"
+                )}
+              >
+                <Users className="mr-2 h-4 w-4" />
+                Equipe
               </Button>
             </Link>
           </nav>
