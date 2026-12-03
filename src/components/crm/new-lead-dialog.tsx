@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -231,6 +232,18 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
             />
             {errors.value && (
               <p className="text-sm text-destructive">{errors.value.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="observacao">Observação</Label>
+            <Textarea
+              id="observacao"
+              {...register("observacao")}
+              placeholder="Segmento, cidade, sinais de aderência, notas de verificação..."
+            />
+            {errors.observacao && (
+              <p className="text-sm text-destructive">{errors.observacao.message}</p>
             )}
           </div>
 

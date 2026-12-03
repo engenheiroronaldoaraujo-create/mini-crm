@@ -12,6 +12,7 @@ export interface Lead {
   status: LeadStatus;
   source: string;
   value: number;
+  observacao: string | null;
   created_at: string;
 }
 

@@ -167,11 +167,11 @@ export function LeadDetailsSheet({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <Label className="text-xs text-slate-500">Email</Label>
-                    <p className="text-sm font-medium break-words">{lead.email}</p>
+                    <p className="text-sm font-medium break-words">{lead.email || "—"}</p>
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500">Telefone</Label>
-                    <p className="text-sm font-medium break-words">{lead.phone}</p>
+                    <p className="text-sm font-medium break-words">{lead.phone || "—"}</p>
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500">Empresa</Label>
@@ -179,7 +179,7 @@ export function LeadDetailsSheet({
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500">Cargo</Label>
-                    <p className="text-sm font-medium break-words">{lead.role}</p>
+                    <p className="text-sm font-medium break-words">{lead.role || "—"}</p>
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500">Status</Label>
@@ -192,6 +192,18 @@ export function LeadDetailsSheet({
                 </div>
               </CardContent>
             </Card>
+
+            {/* Observação */}
+            {lead.observacao && (
+              <Card>
+                <CardContent className="pt-6">
+                  <Label className="text-xs text-slate-500">Observação</Label>
+                  <p className="text-sm text-slate-700 mt-1 whitespace-pre-line break-words">
+                    {lead.observacao}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Interactions Timeline */}
             <div>

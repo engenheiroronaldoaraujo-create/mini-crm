@@ -4,13 +4,14 @@ export const leadStatusSchema = z.enum(['new', 'contacted', 'negotiation', 'clos
 
 export const leadSchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório'),
-  email: z.string().email('Email inválido'),
-  phone: z.string().min(10, 'Telefone inválido'),
+  email: z.string().email('Email inválido').or(z.literal('')),
+  phone: z.string().min(10, 'Telefone inválido').or(z.literal('')),
   company: z.string().min(1, 'Empresa é obrigatória'),
   role: z.string().min(1, 'Cargo é obrigatório'),
   status: leadStatusSchema.default('new'),
   source: z.string().min(1, 'Origem é obrigatória'),
   value: z.coerce.number().min(0, 'Valor não pode ser negativo').default(0),
+  observacao: z.string().max(2000, 'Máximo de 2000 caracteres').optional(),
 })
 
 export const leadUpdateSchema = leadSchema.partial().extend({

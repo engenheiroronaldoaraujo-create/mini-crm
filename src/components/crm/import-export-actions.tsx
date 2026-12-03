@@ -10,6 +10,38 @@ import Papa from "papaparse"
 import * as XLSX from "xlsx"
 import { leadSchema } from "@/lib/validations/lead"
 
+const SEM_INFO = "Não identificado publicamente"
+
+// Mapeia uma linha do CSV de prospecção (AtendaTop Sul) para o formato do lead.
+// Telefone: usa o primeiro da lista ("a / b" -> a). Pessoa/cargo: quando não
+// identificados, usa a empresa como nome e "Não identificado" como cargo.
+// Campos extras (segmento, cidade, site, aderência, verificação) vão para observação.
+function mapearProspectSul(row: any) {
+  const texto = (v: any) => (v ?? "").toString().trim()
+  const pessoa = texto(row.pessoas_chave)
+  const cargo = texto(row.cargos_publicos)
+  const semInfo = (v: string) => !v || v === SEM_INFO
+  const email = texto(row.email_publico)
+  const partes = [
+    texto(row.segmento) && `Segmento: ${texto(row.segmento)}`,
+    texto(row.cidade_uf) && `Local: ${texto(row.cidade_uf)}`,
+    texto(row.site) && `Site: ${texto(row.site)}`,
+    texto(row.sinal_de_aderencia) && `Aderência: ${texto(row.sinal_de_aderencia)}`,
+    texto(row.fonte) && `Fonte: ${texto(row.fonte)}`,
+    texto(row.nota_verificacao) && `Verificação: ${texto(row.nota_verificacao)}`,
+  ].filter(Boolean)
+  return {
+    name: semInfo(pessoa) ? texto(row.empresa) : pessoa,
+    email: email === "Não publicado" ? "" : email,
+    phone: texto(row.telefone_publico).split("/")[0].replace(/\D/g, ""),
+    company: texto(row.empresa),
+    role: semInfo(cargo) ? "Não identificado" : cargo,
+    source: texto(row.fonte) || "Importação CSV",
+    status: "new",
+    observacao: partes.join("\n"),
+  }
+}
+
 export function ImportExportActions() {
   const { toast } = useToast()
   const queryClient = useQueryClient()
@@ -60,38 +92,47 @@ export function ImportExportActions() {
         try {
           const parsedData = results.data as any[]
           
-          // Validate headers
-          const requiredHeaders = ["name", "email", "phone", "company", "role", "source"]
           const headers = Object.keys(parsedData[0] || {})
-          const missingHeaders = requiredHeaders.filter(
-            (h) => !headers.includes(h)
-          )
+          const ehProspect = headers.includes("empresa") && headers.includes("email_publico")
 
-          if (missingHeaders.length > 0) {
-            toast({
-              title: "Erro",
-              description: `Cabeçalhos faltando: ${missingHeaders.join(", ")}`,
-              variant: "destructive",
-            })
-            return
+          if (!ehProspect) {
+            // Validate headers
+            const requiredHeaders = ["name", "email", "phone", "company", "role", "source"]
+            const missingHeaders = requiredHeaders.filter(
+              (h) => !headers.includes(h)
+            )
+
+            if (missingHeaders.length > 0) {
+              toast({
+                title: "Erro",
+                description: `Cabeçalhos faltando: ${missingHeaders.join(", ")}`,
+                variant: "destructive",
+              })
+              return
+            }
           }
 
           // Validate each row
           const validLeads = []
+          let ignorados = 0
           for (const row of parsedData) {
             try {
-              leadSchema.parse({
-                name: row.name,
-                email: row.email,
-                phone: row.phone,
-                company: row.company,
-                role: row.role,
-                source: row.source,
-                status: row.status || "new",
-              })
-              validLeads.push(row)
+              const dados = ehProspect
+                ? mapearProspectSul(row)
+                : {
+                    name: row.name,
+                    email: row.email,
+                    phone: row.phone,
+                    company: row.company,
+                    role: row.role,
+                    source: row.source,
+                    status: row.status || "new",
+                  }
+              leadSchema.parse(dados)
+              validLeads.push(dados)
             } catch (error) {
-              console.error("Invalid row:", row, error)
+              ignorados++
+              console.error("Linha ignorada:", row, error)
             }
           }
 
@@ -102,6 +143,13 @@ export function ImportExportActions() {
               variant: "destructive",
             })
             return
+          }
+
+          if (ignorados > 0) {
+            toast({
+              title: "Atenção",
+              description: `${ignorados} linha(s) ignorada(s) por dados inválidos.`,
+            })
           }
 
           importMutation.mutate(validLeads)
