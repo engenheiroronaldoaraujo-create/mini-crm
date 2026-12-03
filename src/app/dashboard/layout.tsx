@@ -1,6 +1,11 @@
 import { Sidebar } from "@/components/dashboard/sidebar"
 import { Topbar } from "@/components/dashboard/topbar"
 
+// O dashboard depende do Supabase em tempo de execução (sessão do usuário),
+// então não pode ser pré-renderizado no build — isso também permite
+// build na Vercel sem as variáveis de ambiente presentes.
+export const dynamic = "force-dynamic"
+
 export default function DashboardLayout({
   children,
 }: {
