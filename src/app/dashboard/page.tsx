@@ -3,6 +3,7 @@
 import { KanbanBoard } from "@/components/crm/kanban-board"
 import { NewLeadDialog } from "@/components/crm/new-lead-dialog"
 import { ImportExportActions } from "@/components/crm/import-export-actions"
+import { ImportMapButton } from "@/components/crm/import-map-dialog"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { Suspense, useState } from "react"
@@ -21,6 +22,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ImportExportActions />
+          <ImportMapButton />
           <Button onClick={() => setIsNewLeadOpen(true)} className="w-full sm:w-auto">
             <Plus className="mr-2 h-4 w-4" />
             Novo Lead
