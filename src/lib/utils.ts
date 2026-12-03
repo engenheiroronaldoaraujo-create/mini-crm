@@ -36,3 +36,11 @@ export function brlMaskToNumber(masked: string): number {
   return parseInt(digits || '0', 10) / 100
 }
 
+// Normaliza texto para busca: sem acento e em minúsculas.
+export function normalizar(texto: string | null | undefined): string {
+  return (texto ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('pt-BR')
+}
+

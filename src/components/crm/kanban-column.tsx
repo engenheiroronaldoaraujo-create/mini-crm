@@ -15,6 +15,7 @@ interface KanbanColumnProps {
   title: string
   leads: Lead[]
   total: number
+  compactarVazia?: boolean
 }
 
 export function KanbanColumn({
@@ -22,6 +23,7 @@ export function KanbanColumn({
   title,
   leads,
   total,
+  compactarVazia = false,
 }: KanbanColumnProps) {
   const { setNodeRef } = useDroppable({
     id: status,
@@ -30,6 +32,21 @@ export function KanbanColumn({
       status,
     },
   })
+
+  if (compactarVazia && leads.length === 0) {
+    return (
+      <div className="w-[78vw] max-w-[320px] shrink-0 snap-start sm:w-64">
+        <div ref={setNodeRef}>
+          <Card className="bg-slate-50 shadow-none border-dashed">
+            <div className="px-4 py-5 text-center">
+              <h3 className="text-sm font-semibold text-slate-500">{title}</h3>
+              <p className="text-xs text-slate-400 mt-1">Nenhum resultado</p>
+            </div>
+          </Card>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="w-[78vw] max-w-[320px] shrink-0 snap-start sm:w-80 sm:max-w-none">
@@ -63,4 +80,3 @@ export function KanbanColumn({
     </div>
   )
 }
-

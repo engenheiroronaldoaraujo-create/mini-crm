@@ -12,6 +12,8 @@ export const leadSchema = z.object({
   source: z.string().min(1, 'Origem é obrigatória'),
   value: z.coerce.number().min(0, 'Valor não pode ser negativo').default(0),
   observacao: z.string().max(2000, 'Máximo de 2000 caracteres').optional(),
+  cidade: z.string().max(120).optional(),
+  segmento: z.string().max(120).optional(),
 })
 
 export const leadUpdateSchema = leadSchema.partial().extend({

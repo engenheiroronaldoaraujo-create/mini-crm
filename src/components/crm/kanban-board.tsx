@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
   DndContext,
   DragEndEvent,
@@ -16,6 +17,18 @@ import { createClient } from "@/lib/supabase/client"
 import { Lead, LeadStatus } from "@/types/database"
 import { KanbanColumn } from "./kanban-column"
 import { KanbanCard } from "./kanban-card"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Search, X } from "lucide-react"
+import { normalizar } from "@/lib/utils"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 
 const STATUSES: LeadStatus[] = ["new", "contacted", "negotiation", "closed", "lost"]
 
@@ -30,7 +43,47 @@ const STATUS_LABELS: Record<LeadStatus, string> = {
 export function KanbanBoard() {
   const supabase = createClient()
   const queryClient = useQueryClient()
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const paramString = searchParams.toString()
+
+  const qParam = searchParams.get("q") ?? ""
+  const origem = searchParams.get("origem") ?? ""
+  const segmento = searchParams.get("segmento") ?? ""
+  const contato = searchParams.get("contato") ?? ""
+
+  const [busca, setBusca] = useState(qParam)
+  const buscaDebounced = useDebouncedValue(busca, 300)
   const [activeId, setActiveId] = useState<string | null>(null)
+
+  // Mantém o campo de texto em sincronia com a URL (voltar/avançar do navegador).
+  useEffect(() => {
+    setBusca(qParam)
+  }, [qParam])
+
+  // Busca com debounce também vai para a URL, para sobreviver ao F5.
+  useEffect(() => {
+    if (buscaDebounced === qParam) return
+    const params = new URLSearchParams(paramString)
+    if (buscaDebounced.trim()) params.set("q", buscaDebounced.trim())
+    else params.delete("q")
+    const query = params.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+  }, [buscaDebounced, qParam, paramString, pathname, router])
+
+  function atualizarFiltro(chave: string, valor: string) {
+    const params = new URLSearchParams(paramString)
+    if (!valor || valor === "todos") params.delete(chave)
+    else params.set(chave, valor)
+    const query = params.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+  }
+
+  function limparFiltros() {
+    setBusca("")
+    router.replace(pathname, { scroll: false })
+  }
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -95,6 +148,51 @@ export function KanbanBoard() {
     },
   })
 
+  const origens = useMemo(
+    () =>
+      Array.from(new Set(leads.map((lead) => lead.source).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, "pt-BR")
+      ),
+    [leads]
+  )
+
+  const segmentos = useMemo(
+    () =>
+      Array.from(new Set(leads.map((lead) => lead.segmento).filter(Boolean) as string[]))
+        .sort((a, b) => a.localeCompare(b, "pt-BR")),
+    [leads]
+  )
+
+  const leadsFiltrados = useMemo(() => {
+    const termos = normalizar(buscaDebounced).trim().split(/\s+/).filter(Boolean)
+
+    return leads.filter((lead) => {
+      if (termos.length) {
+        const campos = normalizar(
+          [
+            lead.name,
+            lead.company,
+            lead.email,
+            lead.phone,
+            lead.cidade,
+            lead.segmento,
+            lead.observacao,
+          ].join(" ")
+        )
+        if (!termos.every((termo) => campos.includes(termo))) return false
+      }
+      if (origem && lead.source !== origem) return false
+      if (segmento && lead.segmento !== segmento) return false
+      if (contato === "com" && !lead.email && !lead.phone) return false
+      if (contato === "sem" && (lead.email || lead.phone)) return false
+      return true
+    })
+  }, [leads, buscaDebounced, origem, segmento, contato])
+
+  const filtrando = Boolean(
+    buscaDebounced.trim() || origem || segmento || contato
+  )
+
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as string)
   }
@@ -127,35 +225,116 @@ export function KanbanBoard() {
   }
 
   return (
-    <DndContext
-      sensors={sensors}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-    >
-      <div className="overflow-x-auto pb-4 snap-x snap-mandatory sm:snap-none">
-        <div className="flex gap-3 sm:gap-4 min-w-max">
-          {STATUSES.map((status) => {
-            const columnLeads = leads.filter((lead) => lead.status === status)
-            return (
-              <KanbanColumn
-                key={status}
-                status={status}
-                title={STATUS_LABELS[status]}
-                leads={columnLeads}
-                total={columnLeads.reduce((sum, lead) => sum + (Number(lead.value) || 0), 0)}
-              />
-            )
-          })}
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={busca}
+            onChange={(event) => setBusca(event.target.value)}
+            placeholder="Buscar por nome, empresa, cidade, e-mail..."
+            className="pl-9 pr-9"
+            aria-label="Buscar leads"
+          />
+          {busca && (
+            <button
+              type="button"
+              onClick={() => setBusca("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700"
+              aria-label="Limpar busca"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
+
+        <Select value={origem || "todos"} onValueChange={(v) => atualizarFiltro("origem", v)}>
+          <SelectTrigger className="w-full sm:w-[170px]" aria-label="Filtrar por origem">
+            <SelectValue placeholder="Origem" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos">Todas as origens</SelectItem>
+            {origens.map((item) => (
+              <SelectItem key={item} value={item}>
+                {item}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={segmento || "todos"} onValueChange={(v) => atualizarFiltro("segmento", v)}>
+          <SelectTrigger className="w-full sm:w-[170px]" aria-label="Filtrar por segmento">
+            <SelectValue placeholder="Segmento" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos">Todos os segmentos</SelectItem>
+            {segmentos.map((item) => (
+              <SelectItem key={item} value={item}>
+                {item}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={contato || "todos"} onValueChange={(v) => atualizarFiltro("contato", v)}>
+          <SelectTrigger className="w-full sm:w-[150px]" aria-label="Filtrar por contato">
+            <SelectValue placeholder="Contato" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos">Qualquer contato</SelectItem>
+            <SelectItem value="com">Com e-mail/telefone</SelectItem>
+            <SelectItem value="sem">Sem contato</SelectItem>
+          </SelectContent>
+        </Select>
+
+        {filtrando && (
+          <Button variant="ghost" size="sm" onClick={limparFiltros} className="w-full sm:w-auto">
+            <X className="mr-1 h-4 w-4" />
+            Limpar filtros
+          </Button>
+        )}
       </div>
-      <DragOverlay>
-        {activeLead ? (
-          <div className="opacity-90">
-            <KanbanCard lead={activeLead} status={activeLead.status} />
+
+      {filtrando && (
+        <p className="text-sm text-slate-600">
+          <span className="font-semibold text-slate-900">{leadsFiltrados.length}</span> de{" "}
+          {leads.length} leads
+        </p>
+      )}
+
+      <DndContext
+        sensors={sensors}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+      >
+        <div className="overflow-x-auto pb-4 snap-x snap-mandatory sm:snap-none">
+          <div className="flex gap-3 sm:gap-4 min-w-max">
+            {STATUSES.map((status) => {
+              const columnLeads = leadsFiltrados.filter((lead) => lead.status === status)
+              return (
+                <KanbanColumn
+                  key={status}
+                  status={status}
+                  title={STATUS_LABELS[status]}
+                  leads={columnLeads}
+                  total={columnLeads.reduce(
+                    (sum, lead) => sum + (Number(lead.value) || 0),
+                    0
+                  )}
+                  compactarVazia={filtrando}
+                />
+              )
+            })}
           </div>
-        ) : null}
-      </DragOverlay>
-    </DndContext>
+        </div>
+        <DragOverlay>
+          {activeLead ? (
+            <div className="opacity-90">
+              <KanbanCard lead={activeLead} status={activeLead.status} />
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+    </div>
   )
 }
-

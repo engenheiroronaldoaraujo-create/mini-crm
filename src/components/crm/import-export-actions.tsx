@@ -60,6 +60,8 @@ function mapearProspectSul(row: any) {
     role: semInfo(cargo) ? "Não identificado" : cargo,
     source: texto(row.fonte) || "Importação CSV",
     status: "new",
+    cidade: texto(row.cidade_uf) || null,
+    segmento: texto(row.segmento) || null,
     observacao: partes.join("\n"),
   }
 }

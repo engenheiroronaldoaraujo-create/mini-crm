@@ -57,6 +57,11 @@ export function KanbanCard({ lead, status }: KanbanCardProps) {
           <div className="min-w-0">
             <h4 className="font-semibold text-slate-900 truncate">{lead.name}</h4>
             <p className="text-sm text-slate-600 truncate">{lead.company}</p>
+            {(lead.cidade || lead.segmento) && (
+              <p className="text-xs text-slate-500 truncate mt-0.5">
+                {[lead.cidade, lead.segmento].filter(Boolean).join(" · ")}
+              </p>
+            )}
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-slate-900 truncate">{formatBRL(lead.value)}</span>

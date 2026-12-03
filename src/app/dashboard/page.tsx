@@ -5,7 +5,7 @@ import { NewLeadDialog } from "@/components/crm/new-lead-dialog"
 import { ImportExportActions } from "@/components/crm/import-export-actions"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
-import { useState } from "react"
+import { Suspense, useState } from "react"
 
 export default function DashboardPage() {
   const [isNewLeadOpen, setIsNewLeadOpen] = useState(false)
@@ -27,7 +27,9 @@ export default function DashboardPage() {
           </Button>
         </div>
       </div>
-      <KanbanBoard />
+      <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-slate-100" />}>
+        <KanbanBoard />
+      </Suspense>
       <NewLeadDialog open={isNewLeadOpen} onOpenChange={setIsNewLeadOpen} />
     </div>
   )
