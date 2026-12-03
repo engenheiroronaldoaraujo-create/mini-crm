@@ -35,13 +35,21 @@ export Excel, responsivo mobile, build estável na Vercel.
 - Filtro por origem (select com origens existentes)
 - Contador "X de Y leads" quando filtrado; limpar filtro em 1 clique
 
-### F5 — Dashboard de números
+### F5 — Etiquetas
+- Tabelas `tags` (`id, user_id, nome unique por usuário, cor`) + `lead_tags`
+  (`lead_id, tag_id`) + RLS por `user_id`
+- Criar/renomear/excluir etiqueta (excluir não apaga leads, só o vínculo)
+- Atribuir no Novo Lead e no detalhe (multi-select com as existentes + criar nova)
+- Etiqueta aparece no **card** (bolinha + nome, máx. 2 + "+N")
+- Filtro por etiqueta no funil (combina com a busca da F4)
+
+### F6 — Dashboard de números
 - Cards: valor total em aberto, ganhos no mês, taxa de conversão, ticket médio
 - Tudo derivado dos leads (sem tabela nova, sem cron)
 - Regra "ganho/perdido no mês" usa `created_at` + `status` (sem histórico de
   estágio — documentar a limitação; histórico real fica pra v2)
 
-### F6 (opcional) — Follow-ups simples
+### F7 (opcional) — Follow-ups simples
 - Tabela `follow_ups` (`lead_id, descricao, due_date, done`) + RLS por `user_id`
 - Aba no detalhe do lead + lista "para hoje / atrasados" no topo do dashboard
 - **Sem** lembrete automático, sem e-mail, sem cron — só registro e visualização
@@ -63,5 +71,6 @@ múltiplos pipelines, API pública, 2FA, campos customizados.
 - [ ] F2 — criação rápida
 - [ ] F3 — editar/excluir
 - [ ] F4 — busca e filtro
-- [ ] F5 — números
-- [ ] F6 — follow-ups (opcional)
+- [ ] F5 — etiquetas
+- [ ] F6 — números
+- [ ] F7 — follow-ups (opcional)
