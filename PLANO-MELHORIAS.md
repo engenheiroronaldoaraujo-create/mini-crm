@@ -54,23 +54,36 @@ export Excel, responsivo mobile, build estável na Vercel.
 - Aba no detalhe do lead + lista "para hoje / atrasados" no topo do dashboard
 - **Sem** lembrete automático, sem e-mail, sem cron — só registro e visualização
 
-## Fora do escopo (não entra)
-Automações, WhatsApp/Meta, disparos, pagamentos, anexos, multiusuário/papéis,
-múltiplos pipelines, API pública, 2FA, campos customizados.
+## Fora do escopo (decisão)
+Automações, IA, anexos, e-mail integrado, WhatsApp/templates, campos
+personalizados, API pública, 2FA, billing.
 
 ## Regras de execução
-1. Cada fase = 1 PR/commit pequeno → push → Vercel faz o deploy
-2. Mudança de banco = 1 bloco SQL testado local (SQL Editor) antes de codar
-   em cima; o SQL vai commitado em `supabase/migrations-manual/`
-3. `npm run build` local tem que passar antes de todo push
+1. Cada fase = 1 commit pequeno → push → Vercel faz o deploy
+2. Mudança de banco = 1 bloco SQL commitado em `supabase/migrations-manual/`,
+   rodado no SQL Editor antes do código que depende dele
+3. `npm run build` local passou antes de todo push
 4. pt-BR em toda string visível; nenhuma dependência nova sem motivo
 
-## Estado
-- [x] F0 — base no ar (Vercel + Supabase)
-- [ ] F1 — valor + totais
-- [ ] F2 — criação rápida
-- [ ] F3 — editar/excluir
-- [ ] F4 — busca e filtro
-- [ ] F5 — etiquetas
-- [ ] F6 — números
-- [ ] F7 — follow-ups (opcional)
+## Estado — roadmap completo concluído
+
+- [x] M1 — busca global (nome, empresa, e-mail, telefone, cidade, segmento, obs.)
+- [x] M2 — filtros salvos na URL (origem, segmento, contato, etiqueta, pipeline)
+- [x] M3 — card rico (cor do estágio, cidade, telefone, notas, etiquetas)
+- [x] M4 — detalhe editável (editar, excluir, duplicar, tel/mailto/site)
+- [x] M5 — KPIs no topo (em aberto, ganhos, conversão, parados 7+ dias)
+- [x] M6 — skeleton, estado vazio, "Salvando...", toast de erro
+- [x] F5 — etiquetas (CRUD, card, detalhe, filtro)
+- [x] F7 — follow-ups com data (hoje/atrasados no topo)
+- [x] F8 — motivo de perda + previsão de fechamento
+- [x] F9 — histórico de estágio ("há X dias", alerta >21 dias)
+- [x] F10 — seleção em lote, ordenação e duplicar
+- [x] F11 — importar com mapeamento de colunas e deduplicação
+- [x] F12 — relatórios (ganhos por mês, conversão, motivos de perda)
+- [x] F13 — múltiplos pipelines
+- [x] F14 — workspaces, papéis e convites
+- [x] F15 — responsável por lead e filtro "só meus"
+
+SQLs em `supabase/migrations-manual/`: `001` cidade/segmento · `002` site ·
+`003` etiquetas · `004` follow-ups/qualificação/histórico · `005` pipelines ·
+`006` equipe/workspaces/responsável (**fazer backup antes — mexe em RLS**).
