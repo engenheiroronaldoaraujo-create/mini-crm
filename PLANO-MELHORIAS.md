@@ -71,6 +71,7 @@ personalizados, API pública, 2FA, billing.
 - [x] M2 — filtros salvos na URL (origem, segmento, contato, etiqueta, pipeline)
 - [x] M3 — card rico (cor do estágio, cidade, telefone, notas, etiquetas)
 - [x] M4 — detalhe editável (editar, excluir, duplicar, tel/mailto/site)
+- [x] M4b — criação rápida por estágio (+ na coluna, CTA em coluna vazia)
 - [x] M5 — KPIs no topo (em aberto, ganhos, conversão, parados 7+ dias)
 - [x] M6 — skeleton, estado vazio, "Salvando...", toast de erro
 - [x] F5 — etiquetas (CRUD, card, detalhe, filtro)
