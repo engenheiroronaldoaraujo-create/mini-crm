@@ -10,7 +10,7 @@ import { KanbanCard } from "./kanban-card"
 import { formatBRL, cn } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, Plus } from "lucide-react"
 import { STATUS_COLORS } from "@/lib/labels"
 import type { Tag } from "@/hooks/use-tags"
 
@@ -28,6 +28,7 @@ interface KanbanColumnProps {
   onAbrirLead: (id: string) => void
   limite?: number
   onMostrarMais?: () => void
+  onCriar?: (status: LeadStatus) => void
 }
 
 export function KanbanColumn({
@@ -44,6 +45,7 @@ export function KanbanColumn({
   onAbrirLead,
   limite = 40,
   onMostrarMais,
+  onCriar,
 }: KanbanColumnProps) {
   const { setNodeRef } = useDroppable({
     id: status,
@@ -74,7 +76,17 @@ export function KanbanColumn({
         <div className="border-b border-slate-100 bg-white px-4 py-4">
           <div className="flex items-center gap-2">
             <span className={cn("h-2.5 w-2.5 rounded-full", STATUS_COLORS[status])} />
-            <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+            <h3 className="flex-1 truncate text-sm font-bold text-slate-900">{title}</h3>
+            {onCriar && (
+              <button
+                type="button"
+                title={`Criar negócio em ${title}`}
+                onClick={() => onCriar(status)}
+                className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-primary"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            )}
           </div>
           <div className="mt-2 flex items-end justify-between gap-2">
             <div className="min-w-0">
@@ -113,9 +125,19 @@ export function KanbanColumn({
             ))}
           </SortableContext>
           {leads.length === 0 && (
-            <div className="text-center text-slate-400 py-8 text-sm">
-              Nenhum lead nesta coluna
-            </div>
+            onCriar ? (
+              <button
+                type="button"
+                onClick={() => onCriar(status)}
+                className="w-full rounded-lg border border-dashed border-slate-300 bg-white/60 px-4 py-6 text-sm font-semibold text-slate-500 transition hover:border-primary/50 hover:text-primary"
+              >
+                + Criar negócio
+              </button>
+            ) : (
+              <div className="text-center text-slate-400 py-8 text-sm">
+                Nenhum lead nesta coluna
+              </div>
+            )
           )}
           {leads.length > limite && (
             <Button

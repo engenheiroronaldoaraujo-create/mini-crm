@@ -51,7 +51,7 @@ import { MOTIVOS_PERDA } from "@/lib/labels"
 const STATUSES: LeadStatus[] = ["new", "contacted", "negotiation", "closed", "lost"]
 
 interface KanbanBoardProps {
-  onNovoLead?: () => void
+  onNovoLead?: (status?: LeadStatus) => void
 }
 
 function KpiCard({
@@ -511,7 +511,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
           Crie o primeiro lead ou importe sua planilha para começar.
         </p>
         {onNovoLead && (
-          <Button className="mt-4" onClick={onNovoLead}>
+          <Button className="mt-4" onClick={() => onNovoLead?.()}>
             <Plus className="mr-2 h-4 w-4" />
             Novo lead
           </Button>
@@ -737,6 +737,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
                   selecionados={selecionados}
                   onToggleSelecao={podeEditar ? alternarSelecao : undefined}
                   onAbrirLead={setLeadDetalhesId}
+                  onCriar={podeEditar ? (s) => onNovoLead?.(s) : undefined}
                   limite={limiteColuna}
                   onMostrarMais={() => setLimiteColuna((valor) => valor + 40)}
                 />

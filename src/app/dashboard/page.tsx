@@ -7,9 +7,16 @@ import { ImportMapButton } from "@/components/crm/import-map-dialog"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { Suspense, useState } from "react"
+import type { LeadStatus } from "@/types/database"
 
 export default function DashboardPage() {
   const [isNewLeadOpen, setIsNewLeadOpen] = useState(false)
+  const [statusInicial, setStatusInicial] = useState<LeadStatus>("new")
+
+  function abrirNovoLead(status: LeadStatus = "new") {
+    setStatusInicial(status)
+    setIsNewLeadOpen(true)
+  }
 
   return (
     <div className="space-y-6">
@@ -26,16 +33,16 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <ImportExportActions />
           <ImportMapButton />
-          <Button onClick={() => setIsNewLeadOpen(true)} className="w-full sm:w-auto">
+          <Button onClick={() => abrirNovoLead()} className="w-full sm:w-auto">
             <Plus className="mr-2 h-4 w-4" />
             Novo Lead
           </Button>
         </div>
       </div>
       <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-slate-100" />}>
-        <KanbanBoard onNovoLead={() => setIsNewLeadOpen(true)} />
+        <KanbanBoard onNovoLead={abrirNovoLead} />
       </Suspense>
-      <NewLeadDialog open={isNewLeadOpen} onOpenChange={setIsNewLeadOpen} />
+      <NewLeadDialog open={isNewLeadOpen} onOpenChange={setIsNewLeadOpen} statusInicial={statusInicial} />
     </div>
   )
 }

@@ -27,14 +27,16 @@ import {
 import { useToast } from "@/hooks/use-toast"
 import { formatPhone, maskBRLInput, brlMaskToNumber } from "@/lib/utils"
 import { TagPicker } from "@/components/crm/tag-picker"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import type { LeadStatus } from "@/types/database"
 
 interface NewLeadDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  statusInicial?: LeadStatus
 }
 
-export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
+export function NewLeadDialog({ open, onOpenChange, statusInicial = "new" }: NewLeadDialogProps) {
   const { toast } = useToast()
   const queryClient = useQueryClient()
   const supabase = createClient()
@@ -58,6 +60,15 @@ export function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
   })
 
   const status = watch("status")
+
+  useEffect(() => {
+    if (open) {
+      reset({ status: statusInicial, value: 0 })
+      setPhoneValue("")
+      setValueMask("")
+      setTagsSelecionadas([])
+    }
+  }, [open, statusInicial, reset])
 
   const createLeadMutation = useMutation({
     mutationFn: async (data: LeadFormData) => {
