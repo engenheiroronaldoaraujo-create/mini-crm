@@ -37,6 +37,7 @@ import {
   Pencil,
   Trash2,
   Copy,
+  PhoneCall,
 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -53,6 +54,7 @@ import { formatBRL } from "@/lib/utils"
 import { TagPicker } from "@/components/crm/tag-picker"
 import { useTagsDosLeads } from "@/hooks/use-tags"
 import { FollowUpsDoLead } from "@/components/crm/follow-ups"
+import { LeadCalls } from "@/components/crm/lead-calls"
 import { useStageHistory } from "@/hooks/use-acompanhamento"
 import { useEquipe } from "@/hooks/use-equipe"
 import {
@@ -104,6 +106,7 @@ export function LeadDetailsSheet({
   const supabase = createClient()
   const [editando, setEditando] = useState(false)
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
+  const [ligandoIA, setLigandoIA] = useState(false)
   const { rows: tagsDosLeads, atribuir } = useTagsDosLeads()
   const { ultimoPorLead } = useStageHistory()
   const { membros, podeEditar, usuario } = useEquipe()
@@ -352,6 +355,35 @@ export function LeadDetailsSheet({
 
   if (!lead) return null
 
+  async function ligarComIA() {
+    if (!lead?.phone || ligandoIA) return
+    setLigandoIA(true)
+    try {
+      const resposta = await fetch("/api/voice/outreach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadIds: [leadId] }),
+      })
+      const dados = await resposta.json().catch(() => null)
+      if (!resposta.ok) {
+        throw new Error(dados?.erro || "Falha ao enfileirar a ligação")
+      }
+      toast({
+        title: "Ligação com IA enfileirada",
+        description: `A Sofia vai ligar para ${lead.phone} em instantes.`,
+      })
+      queryClient.invalidateQueries({ queryKey: ["lead-calls", leadId] })
+    } catch (erro) {
+      toast({
+        title: "Erro ao ligar",
+        description: erro instanceof Error ? erro.message : "Tente novamente.",
+        variant: "destructive",
+      })
+    } finally {
+      setLigandoIA(false)
+    }
+  }
+
   const idsTagsLead = tagsDosLeads
     .filter((row) => row.lead_id === leadId)
     .map((row) => row.tag_id)
@@ -373,6 +405,16 @@ export function LeadDetailsSheet({
           <div className="flex flex-wrap gap-2 pt-2">
             {!editando && podeEditar && (
               <>
+                {lead.phone && (
+                  <Button
+                    size="sm"
+                    onClick={ligarComIA}
+                    disabled={ligandoIA}
+                  >
+                    <PhoneCall className="mr-1 h-4 w-4" />
+                    {ligandoIA ? "Ligando..." : "Ligar com IA"}
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
@@ -763,6 +805,9 @@ export function LeadDetailsSheet({
                 </CardContent>
               </Card>
             )}
+
+            {/* Ligações IA */}
+            <LeadCalls leadId={leadId} />
 
             {/* Follow-ups */}
             <Card>

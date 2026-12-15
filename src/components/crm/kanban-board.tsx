@@ -28,7 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Search, X, Plus, Download, Copy, Wallet, TrendingUp, Target, Clock3, Bot } from "lucide-react"
+import { Search, X, Plus, Download, Copy, Wallet, TrendingUp, Target, Clock3, PhoneCall } from "lucide-react"
 import { formatBRL, normalizar } from "@/lib/utils"
 import { STATUS_LABELS } from "@/lib/labels"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -311,29 +311,28 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       }),
   })
 
-  async function dispararIA() {
+  async function ligarComIA() {
     if (!selecionados.length || enviandoIA) return
     setEnviandoIA(true)
     try {
-      const resposta = await fetch("/api/whatsapp/outreach", {
+      const resposta = await fetch("/api/voice/outreach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ leadIds: selecionados }),
       })
       const dados = await resposta.json().catch(() => null)
       if (!resposta.ok) {
-        throw new Error(dados?.erro || "Falha ao acionar a IA")
+        throw new Error(dados?.erro || "Falha ao acionar as ligações")
       }
       toast({
-        title: "Contato com IA iniciado",
-        description: `${dados.enviados} lead(s) enviados; ${dados.falhas} falha(s).`,
+        title: "Ligação com IA enfileirada",
+        description: `${dados.enviados} ligação(ões) enfileirada(s); ${dados.falhas} falha(s).`,
       })
       setSelecionados([])
       queryClient.invalidateQueries({ queryKey: ["leads"] })
-      queryClient.invalidateQueries({ queryKey: ["conversas"] })
     } catch (erro) {
       toast({
-        title: "Erro ao acionar a IA",
+        title: "Erro ao acionar as ligações",
         description: erro instanceof Error ? erro.message : "Tente novamente.",
         variant: "destructive",
       })
@@ -735,12 +734,12 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
           </Button>
           <Button
             size="sm"
-            onClick={dispararIA}
+            onClick={ligarComIA}
             disabled={enviandoIA}
             className="bg-primary"
           >
-            <Bot className="mr-1 h-4 w-4" />
-            {enviandoIA ? "Acionando IA..." : "Contatar com IA"}
+            <PhoneCall className="mr-1 h-4 w-4" />
+            {enviandoIA ? "Enfileirando..." : "Ligar com IA"}
           </Button>
           <Button variant="outline" size="sm" onClick={exportarSelecionados}>
             <Download className="mr-1 h-4 w-4" />
