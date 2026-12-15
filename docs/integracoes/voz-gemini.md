@@ -1,6 +1,6 @@
 # Voz — Asterisk + AudioSocket + Gemini Live (F5)
 
-Status: **infraestrutura no ar**, áudio bloqueado até habilitar o Gemini Live (plano pago).
+Status: **infraestrutura no ar e áudio Gemini validado** (falta teste de chamada atendida).
 
 ## Componentes
 
@@ -22,25 +22,13 @@ Segredos (chmod 600, fora do repo):
 - `/root/uana/secrets/sip.env` — host/porta/usuário/senha/DID SobreIP
 - `/root/uana/secrets/voice.env` — `GEMINI_API_KEY`, `VOICE_MODEL`, `VOICE_PORT`
 
-## Bloqueio atual
+**Modelo correto:** `gemini-3.8-live` (o nome `gemini-live-2.5-flash-native-audio`
+não existe neste projeto). O SDK exige também `httpOptions.apiVersion = "v1beta"`
+explícito para WebSocket — sem isso o `live.connect` retorna 404 mesmo com a chave válida.
 
-O Gemini Live retorna **404** com a chave atual:
+Validado com áudio: `OPEN gemini-3.8-live` → transcrição "Olá, teste de voz." →
+vários blocos `inlineData` de áudio 24 kHz → `TURN_COMPLETE`.
 
-```
-Live connection failed before setup completed: Unexpected server response: 404
-```
-
-A mesma chave funciona em `generateContent`, mas o `models.list` não expõe nenhum
-modelo com `bidiGenerateContent`. Na prática: **o projeto está sem o plano pago
-(Tier 1)**, e o Live API exige billing habilitado.
-
-### Para destravar
-
-1. Google AI Studio → **Settings → Billing** → ativar faturamento (Tier 1).
-2. Confirmar que a chave usada é do mesmo projeto.
-3. Verificar se `models.list` passa a mostrar `gemini-live-2.5-flash-native-audio`.
-4. Ajustar `VOICE_MODEL` em `voice.env` se necessário e reiniciar `uana-voice`.
-5. Ligar para o DID `(51) 5123-4700` e validar a conversa.
 
 ## Pendências
 

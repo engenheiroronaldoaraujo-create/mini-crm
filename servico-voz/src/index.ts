@@ -18,7 +18,10 @@ if (!API_KEY) {
 }
 
 fs.mkdirSync(RECORDINGS_DIR, { recursive: true });
-const ai = new GoogleGenAI({ apiKey: API_KEY });
+const ai = new GoogleGenAI({
+  apiKey: API_KEY,
+  httpOptions: { apiVersion: process.env.GEMINI_API_VERSION || "v1beta" },
+});
 
 function toInt16(buffer: Buffer): number[] {
   const amostras: number[] = [];
@@ -208,6 +211,9 @@ const servidor = net.createServer((socket) => {
         model: MODEL,
         config: {
           responseModalities: [Modality.AUDIO],
+          speechConfig: {
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } },
+          },
           systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
           inputAudioTranscription: {},
           outputAudioTranscription: {},
