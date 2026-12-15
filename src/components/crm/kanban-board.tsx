@@ -28,7 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Search, X, Plus, Download, Copy, Wallet, TrendingUp, Target, Clock3, PhoneCall } from "lucide-react"
+import { Search, X, Plus, Download, Copy, Wallet, TrendingUp, Target, Clock3, PhoneCall, Trash2, CheckSquare } from "lucide-react"
 import { formatBRL, normalizar } from "@/lib/utils"
 import { STATUS_LABELS } from "@/lib/labels"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -115,6 +115,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const [selecionados, setSelecionados] = useState<string[]>([])
   const [statusLote, setStatusLote] = useState<LeadStatus>("contacted")
   const [enviandoIA, setEnviandoIA] = useState(false)
+  const [confirmarExclusaoLote, setConfirmarExclusaoLote] = useState(false)
   const [novoPipeline, setNovoPipeline] = useState("")
   const [dialogoPipeline, setDialogoPipeline] = useState(false)
   const [leadDetalhesId, setLeadDetalhesId] = useState<string | null>(null)
@@ -311,6 +312,38 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       }),
   })
 
+  const excluirLoteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { error: erroAgenda } = await (supabase as any)
+        .from("appointments")
+        .delete()
+        .in("lead_id", ids)
+      if (erroAgenda) throw erroAgenda
+
+      const { error } = await (supabase as any)
+        .from("leads")
+        .delete()
+        .in("id", ids)
+      if (error) throw error
+    },
+    onSuccess: (_dados, ids) => {
+      toast({ title: `${ids.length} lead(s) apagado(s).` })
+      setSelecionados([])
+      setConfirmarExclusaoLote(false)
+      queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["stage-history"] })
+      queryClient.invalidateQueries({ queryKey: ["interactions"] })
+      queryClient.invalidateQueries({ queryKey: ["agendamentos"] })
+      queryClient.invalidateQueries({ queryKey: ["lead-tags"] })
+    },
+    onError: (error: any) =>
+      toast({
+        title: "Erro ao apagar leads",
+        description: error.message || "Tente novamente.",
+        variant: "destructive",
+      }),
+  })
+
   async function ligarComIA() {
     if (!selecionados.length || enviandoIA) return
     setEnviandoIA(true)
@@ -372,11 +405,13 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const { ultimoPorLead } = useStageHistory()
   const { pipelines, criar: criarPipeline } = usePipelines()
   const { usuario, podeEditar } = useEquipe()
+  const podeExcluir = podeEditar
 
   const pipelineAtivo =
     pipelineParam && pipelineParam !== "todos"
       ? pipelineParam
       : (pipelines[0]?.id ?? "")
+  const pipelineFiltro = pipelineParam === "todos" ? "" : pipelineParam || pipelineAtivo
 
   const idsPorLead = useMemo(() => {
     const mapa: Record<string, string[]> = {}
@@ -400,7 +435,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
 
     const filtrados = leads.filter((lead) => {
       if (soMeus && lead.assigned_to !== usuario?.id) return false
-      if (pipelineAtivo && lead.pipeline_id && lead.pipeline_id !== pipelineAtivo) {
+      if (pipelineFiltro && lead.pipeline_id && lead.pipeline_id !== pipelineFiltro) {
         return false
       }
       if (termos.length) {
@@ -435,11 +470,23 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       return [...filtrados].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
     }
     return filtrados
-  }, [leads, buscaDebounced, origem, segmento, contato, tag, idsPorLead, ordem, pipelineAtivo, soMeus, usuario?.id])
+  }, [leads, buscaDebounced, origem, segmento, contato, tag, idsPorLead, ordem, pipelineFiltro, soMeus, usuario?.id])
 
   const filtrando = Boolean(
     buscaDebounced.trim() || origem || segmento || contato || tag || soMeus
   )
+
+  const todosSelecionados =
+    leadsFiltrados.length > 0 &&
+    leadsFiltrados.every((lead) => selecionados.includes(lead.id))
+
+  function alternarSelecionarTodos() {
+    if (todosSelecionados) {
+      setSelecionados([])
+    } else {
+      setSelecionados(leadsFiltrados.map((lead) => lead.id))
+    }
+  }
 
   const kpis = useMemo(() => {
     const emAberto = leadsFiltrados
@@ -694,7 +741,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         )}
       </div>
 
-      <div className="flex items-center gap-3 text-sm text-slate-600">
+      <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
         {filtrando && (
           <p>
             <span className="font-semibold text-slate-900">{leadsFiltrados.length}</span> de{" "}
@@ -703,6 +750,19 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         )}
         {updateStatusMutation.isPending && (
           <span className="text-xs text-amber-600">Salvando...</span>
+        )}
+        {podeEditar && leadsFiltrados.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            onClick={alternarSelecionarTodos}
+          >
+            <CheckSquare className="mr-1 h-4 w-4" />
+            {todosSelecionados
+              ? "Desmarcar todos"
+              : `Selecionar todos (${leadsFiltrados.length})`}
+          </Button>
         )}
       </div>
 
@@ -748,6 +808,17 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
             <Download className="mr-1 h-4 w-4" />
             Exportar
           </Button>
+          {podeExcluir && (
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setConfirmarExclusaoLote(true)}
+              disabled={excluirLoteMutation.isPending}
+            >
+              <Trash2 className="mr-1 h-4 w-4" />
+              Apagar selecionados
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -844,6 +915,44 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
               Cancelar
             </Button>
             <Button onClick={confirmarPerda}>Confirmar perda</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={confirmarExclusaoLote}
+        onOpenChange={(valor) => !valor && setConfirmarExclusaoLote(false)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Apagar {selecionados.length} lead(s)?
+            </DialogTitle>
+            <DialogDescription>
+              Essa ação não pode ser desfeita. Serão removidos também as
+              interações, etiquetas, follow-ups e apresentações vinculadas a
+              esses leads. As ligações e gravações continuam no histórico, mas
+              sem vínculo com o lead.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setConfirmarExclusaoLote(false)}
+              disabled={excluirLoteMutation.isPending}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => excluirLoteMutation.mutate(selecionados)}
+              disabled={excluirLoteMutation.isPending || !selecionados.length}
+            >
+              <Trash2 className="mr-1 h-4 w-4" />
+              {excluirLoteMutation.isPending
+                ? "Apagando..."
+                : "Apagar definitivamente"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
