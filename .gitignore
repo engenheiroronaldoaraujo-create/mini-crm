@@ -38,3 +38,6 @@ next-env.d.ts
 # supabase CLI (estado local do link)
 supabase/.temp
 
+
+# arquivos temporarios locais
+.tmp
