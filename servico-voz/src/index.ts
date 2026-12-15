@@ -16,7 +16,7 @@ const RECORDINGS_DIR = process.env.RECORDINGS_DIR || "/data/recordings";
 const VOICE_NAME = process.env.VOICE_NAME || "Aoede";
 const PREBUFFER_SAMPLES = Math.max(
   800,
-  Math.round((Number(process.env.VOICE_PREBUFFER_MS || 240) / 1000) * 8000)
+  Math.round((Number(process.env.VOICE_PREBUFFER_MS || 320) / 1000) * 8000)
 );
 const BARGEIN_RMS = Number(process.env.VOICE_BARGEIN_RMS || 3000);
 const BARGEIN_FRAMES = Number(process.env.VOICE_BARGEIN_FRAMES || 3);
@@ -315,7 +315,9 @@ const servidor = net.createServer((socket) => {
   let filaSaida: number[] = [];
   let transcricaoEntrada = "";
   let transcricaoSaida = "";
-  let tocando = false;
+  let prebuffering = true;
+  let turnoCompleto = false;
+  let ultimoTick = Date.now();
   let bargeinContador = 0;
   const downsampler = new Downsampler3x();
   const upsampler = new Upsampler2x();
@@ -327,32 +329,40 @@ const servidor = net.createServer((socket) => {
     socket.write(audioSocketFrame(0x10, int16ToBuffer(amostras)));
   };
 
-  const relogio = setInterval(() => {
-    if (encerrado || socket.destroyed) return;
-
-    if (!filaSaida.length) {
-      tocando = false;
-      enviarParaAsterisk(new Array(160).fill(0));
-      return;
-    }
-
-    if (!tocando) {
-      // jitter buffer: só começa a tocar quando houver pré-buffer suficiente
+  const enviarBlocoDe20ms = () => {
+    if (prebuffering) {
       if (filaSaida.length < PREBUFFER_SAMPLES) {
         enviarParaAsterisk(new Array(160).fill(0));
         return;
       }
-      tocando = true;
+      prebuffering = false;
     }
 
     const bloco = filaSaida.splice(0, 160);
-    while (bloco.length < 160) {
-      bloco.push(filaSaida.length ? (filaSaida.shift() as number) : 0);
-    }
+    while (bloco.length < 160) bloco.push(0);
     enviarParaAsterisk(bloco);
 
-    if (filaSaida.length === 0) tocando = false;
-  }, 20);
+    if (filaSaida.length === 0 && turnoCompleto) {
+      turnoCompleto = false;
+      prebuffering = true;
+    }
+  };
+
+  // Relógio com catch-up: se o event loop atrasar, envia os blocos atrasados
+  // para não abrir buracos no RTP.
+  const relogio = setInterval(() => {
+    if (encerrado || socket.destroyed) return;
+    const agora = Date.now();
+    let blocos = Math.floor((agora - ultimoTick) / 20);
+    if (blocos < 1) return;
+    if (blocos > 6) {
+      blocos = 1;
+      ultimoTick = agora;
+    } else {
+      ultimoTick += blocos * 20;
+    }
+    for (let i = 0; i < blocos; i++) enviarBlocoDe20ms();
+  }, 10);
 
   const finalizar = () => {
     if (encerrado) return;
@@ -429,7 +439,8 @@ const servidor = net.createServer((socket) => {
           bargeinContador++;
           if (bargeinContador >= BARGEIN_FRAMES && filaSaida.length) {
             filaSaida = [];
-            tocando = false;
+            prebuffering = true;
+            turnoCompleto = false;
           }
         } else {
           bargeinContador = 0;
@@ -478,8 +489,10 @@ const servidor = net.createServer((socket) => {
             const conteudo = mensagem?.serverContent;
             if (conteudo?.interrupted) {
               filaSaida = [];
-              tocando = false;
+              prebuffering = true;
+              turnoCompleto = false;
             }
+            if (conteudo?.turnComplete) turnoCompleto = true;
             if (conteudo?.inputTranscription?.text) {
               transcricaoEntrada += conteudo.inputTranscription.text;
             }
