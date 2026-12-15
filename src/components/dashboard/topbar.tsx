@@ -8,6 +8,7 @@ import { MobileNav } from "./mobile-nav"
 const TITULOS: Record<string, string> = {
   "/dashboard": "Pipeline de vendas",
   "/conversas": "Central de conversas",
+  "/ligacoes": "Ligações",
   "/calendario": "Calendário",
   "/agentes": "Agentes de IA",
   "/relatorios": "Relatórios",
