@@ -139,19 +139,16 @@ export function useMensagens(conversationId: string | null, workspaceId: string)
   const enviar = useMutation({
     mutationFn: async (texto: string) => {
       if (!conversationId) throw new Error("Conversa não selecionada")
-      const { error } = await (supabase.from("conversation_messages") as any).insert({
-        workspace_id: workspaceId,
-        conversation_id: conversationId,
-        message_id: crypto.randomUUID(),
-        direcao: "saida",
-        tipo: "texto",
-        conteudo: texto,
+      const resposta = await fetch("/api/whatsapp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversationId, texto }),
       })
-      if (error) throw error
 
-      await (supabase.from("conversations") as any)
-        .update({ updated_at: new Date().toISOString() })
-        .eq("id", conversationId)
+      if (!resposta.ok) {
+        const dados = await resposta.json().catch(() => null)
+        throw new Error(dados?.erro || "Falha ao enviar a mensagem.")
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mensagens", conversationId] })
