@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, FileBarChart, Users, LogOut, MessagesSquare } from "lucide-react"
+import { LayoutDashboard, FileBarChart, Users, LogOut, MessagesSquare, Bot } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 const navItems = [
   { href: "/dashboard", label: "Pipeline", icon: LayoutDashboard },
   { href: "/conversas", label: "Conversas", icon: MessagesSquare },
+  { href: "/agentes", label: "Agentes IA", icon: Bot },
   { href: "/relatorios", label: "Relatórios", icon: FileBarChart },
   { href: "/equipe", label: "Equipe", icon: Users },
 ]
