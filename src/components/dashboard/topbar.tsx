@@ -10,6 +10,7 @@ const TITULOS: Record<string, string> = {
   "/conversas": "Central de conversas",
   "/agentes": "Agentes de IA",
   "/relatorios": "Relatórios",
+  "/uso": "Uso e auditoria",
   "/equipe": "Equipe",
 }
 

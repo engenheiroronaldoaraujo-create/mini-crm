@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, FileBarChart, Users, LogOut, Menu, MessagesSquare, Bot } from "lucide-react"
+import { LayoutDashboard, FileBarChart, Users, LogOut, Menu, MessagesSquare, Bot, Gauge } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import {
@@ -88,6 +88,18 @@ export function MobileNav() {
               >
                 <Bot className="mr-2 h-4 w-4" />
                 Agentes IA
+              </Button>
+            </Link>
+            <Link href="/uso" onClick={() => setOpen(false)}>
+              <Button
+                variant={pathname === "/uso" ? "default" : "ghost"}
+                className={cn(
+                  "w-full justify-start",
+                  pathname === "/uso" && "bg-primary text-primary-foreground"
+                )}
+              >
+                <Gauge className="mr-2 h-4 w-4" />
+                Uso e auditoria
               </Button>
             </Link>
             <Link href="/relatorios" onClick={() => setOpen(false)}>
