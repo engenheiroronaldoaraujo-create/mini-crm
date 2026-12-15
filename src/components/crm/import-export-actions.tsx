@@ -36,19 +36,34 @@ function extrairTelefones(texto: string): string[] {
 // Campos extras (segmento, cidade, site, aderência, verificação) vão para observação.
 function mapearProspectSul(row: any) {
   const texto = (v: any) => (v ?? "").toString().trim()
-  const pessoa = texto(row.pessoas_chave)
-  const cargo = texto(row.cargos_publicos)
   const semInfo = (v: string) => !v || v === SEM_INFO
+  const listaPessoas = texto(row.pessoas_chave)
+  const listaCargos = texto(row.cargos_publicos)
+  // O lead é uma pessoa; as demais pessoas-chave ficam na observação.
+  const pessoa = listaPessoas.split(/[;|]/)[0].trim() || listaPessoas
+  const cargo = listaCargos.split(/[;|]/)[0].trim() || listaCargos
   const emails = extrairEmails(texto(row.email_publico))
   const telefones = extrairTelefones(texto(row.telefone_publico))
   const partes = [
+    texto(row.prioridade) && `Prioridade: ${texto(row.prioridade)}`,
+    texto(row.qtd_pessoas) && `Qtd. pessoas-chave: ${texto(row.qtd_pessoas)}`,
+    listaPessoas && `Pessoas-chave: ${listaPessoas}`,
+    listaCargos && `Cargos: ${listaCargos}`,
+    texto(row.confianca_pessoa) &&
+      `Confiança do contato: ${texto(row.confianca_pessoa)}`,
+    texto(row.status_pessoa) && `Status do contato: ${texto(row.status_pessoa)}`,
+    texto(row.evidencia_pessoa) &&
+      `Evidência: ${texto(row.evidencia_pessoa)}`,
+    texto(row.estado) && `Estado: ${texto(row.estado)}`,
     texto(row.segmento) && `Segmento: ${texto(row.segmento)}`,
     texto(row.cidade_uf) && `Local: ${texto(row.cidade_uf)}`,
     texto(row.site) && `Site: ${texto(row.site)}`,
     texto(row.sinal_de_aderencia) && `Aderência: ${texto(row.sinal_de_aderencia)}`,
     texto(row.fonte) && `Fonte: ${texto(row.fonte)}`,
     texto(row.nota_verificacao) && `Verificação: ${texto(row.nota_verificacao)}`,
-    texto(row.fontes_pessoas_chave) && texto(row.fontes_pessoas_chave) !== SEM_INFO && `Fontes (pessoas): ${texto(row.fontes_pessoas_chave)}`,
+    texto(row.fontes_pessoas_chave) &&
+      texto(row.fontes_pessoas_chave) !== SEM_INFO &&
+      `Fontes (pessoas): ${texto(row.fontes_pessoas_chave)}`,
     telefones.length > 1 && `Outros telefones: ${telefones.slice(1).join("; ")}`,
     emails.length > 1 && `Outros e-mails: ${emails.slice(1).join("; ")}`,
   ].filter(Boolean)
@@ -58,12 +73,12 @@ function mapearProspectSul(row: any) {
     phone: telefones[0] ?? "",
     company: texto(row.empresa),
     role: semInfo(cargo) ? "Não identificado" : cargo,
-    source: texto(row.fonte) || "Importação CSV",
+    source: texto(row.fonte) || "Prospecção CSV",
     status: "new",
     cidade: texto(row.cidade_uf) || null,
     segmento: texto(row.segmento) || null,
     site: texto(row.site) || null,
-    observacao: partes.join("\n"),
+    observacao: partes.join("\n").slice(0, 2000),
   }
 }
 

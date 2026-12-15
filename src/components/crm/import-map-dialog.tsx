@@ -131,6 +131,9 @@ export function ImportMapButton() {
         existentes.map((item) => chaveTelefone(item.phone)).filter(Boolean)
       )
 
+      const colunasMapeadas = new Set(
+        Object.values(mapeamento).filter(Boolean) as string[]
+      )
       const registros: Record<string, unknown>[] = []
       for (const linha of linhas) {
         const registro: Record<string, unknown> = { user_id: user.id, status: "new" }
@@ -143,6 +146,23 @@ export function ImportMapButton() {
           else if (chave === "value") registro.value = parseValor(bruto)
           else registro[chave] = bruto || null
         }
+
+        // Preserva colunas do modelo que não têm campo próprio (prioridade,
+        // quantidade de pessoas, confiança, evidência, fontes etc.).
+        const extras: string[] = []
+        for (const cabecalho of cabecalhos) {
+          if (colunasMapeadas.has(cabecalho)) continue
+          const valor = texto(linha[cabecalho])
+          if (valor) extras.push(`${cabecalho}: ${valor}`)
+        }
+        const observacaoAtual = texto(registro.observacao)
+        if (extras.length) {
+          registro.observacao = [observacaoAtual, ...extras]
+            .filter(Boolean)
+            .join("\n")
+            .slice(0, 2000)
+        }
+        registro.source = registro.source || "Importação CSV"
 
         if (!registro.name || !registro.company) continue
 
