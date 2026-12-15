@@ -157,6 +157,14 @@ function normalizarTelefone(valor: string | null | undefined): string {
   return digitos;
 }
 
+// A SoBreIP disca no formato nacional (DDD + número), sem o código 55 do Brasil.
+function numeroDiscagem(valor: string | null | undefined): string {
+  let digitos = somenteDigitos(valor);
+  if (digitos.startsWith("55") && digitos.length > 11) digitos = digitos.slice(2);
+  if (digitos.startsWith("0") && digitos.length > 10) digitos = digitos.slice(1);
+  return digitos;
+}
+
 function telefonesIguais(a: string | null | undefined, b: string | null | undefined): boolean {
   const norm = (valor: string | null | undefined) => {
     let d = somenteDigitos(valor);
@@ -232,7 +240,8 @@ const metaServer = http.createServer(async (req, res) => {
     try {
       const corpo = await lerJson(req);
       const telefone = normalizarTelefone(corpo.telefone);
-      if (telefone.length < 12 || telefone.length > 13) {
+      const discagem = numeroDiscagem(corpo.telefone);
+      if (telefone.length < 12 || telefone.length > 13 || discagem.length < 10 || discagem.length > 11) {
         responder(400, { erro: "telefone inválido" });
         return;
       }
@@ -252,21 +261,41 @@ const metaServer = http.createServer(async (req, res) => {
       });
 
       fs.mkdirSync(OUTGOING_DIR, { recursive: true });
+      const agora = Date.now();
+      for (const nomeArquivo of fs.readdirSync(OUTGOING_DIR)) {
+        if (!nomeArquivo.endsWith(".call")) continue;
+        const caminhoArquivo = path.join(OUTGOING_DIR, nomeArquivo);
+        try {
+          const info = fs.statSync(caminhoArquivo);
+          if (agora - info.mtimeMs > 120_000) {
+            fs.unlinkSync(caminhoArquivo);
+            console.log(`VOZ: call file antigo removido ${nomeArquivo}`);
+          }
+        } catch {
+          // ignore
+        }
+      }
       const conteudo = [
-        `Channel: PJSIP/${telefone}@${SIP_ENDPOINT}`,
+        `Channel: PJSIP/${discagem}@${SIP_ENDPOINT}`,
         "WaitTime: 40",
         "MaxRetries: 0",
         "Application: AudioSocket",
         `Data: ${callId},127.0.0.1:${PORT}`,
-        "Archive: yes",
         "",
       ].join("\n");
       const temporario = path.join(OUTGOING_DIR, `.${callId}.tmp`);
       const destino = path.join(OUTGOING_DIR, `${callId}.call`);
       fs.writeFileSync(temporario, conteudo, { mode: 0o644 });
       fs.renameSync(temporario, destino);
+      setTimeout(() => {
+        try {
+          fs.unlinkSync(destino);
+        } catch {
+          // já removido pelo Asterisk
+        }
+      }, 60_000);
 
-      console.log(`VOZ: ligação ativa enfileirada ${callId} -> ${telefone}`);
+      console.log(`VOZ: ligação ativa enfileirada ${callId} -> ${discagem}`);
       responder(200, { ok: true, callId, telefone });
     } catch (erro) {
       console.error("VOZ: falha ao enfileirar ligação", erro);
@@ -637,10 +666,15 @@ async function analisarChamada(
     const resultado = resultadosValidos.includes(parsed.resultado)
       ? parsed.resultado
       : "outro";
-    const dados =
+    const dadosBrutos =
       parsed.dados && typeof parsed.dados === "object" && !Array.isArray(parsed.dados)
         ? parsed.dados
         : {};
+    const dados = Object.fromEntries(
+      Object.entries(dadosBrutos).filter(
+        ([, valor]) => valor !== null && valor !== undefined && valor !== ""
+      )
+    );
     const pedido = parsed?.agendamento?.inicio;
     const slot = pedido ? slots.find((item) => item.inicio === pedido) || null : null;
     return {
@@ -796,8 +830,14 @@ async function registrarNoCrm(dados: {
         }
       }
 
+      const resultadoTexto: Record<string, string> = {
+        agendada: "Apresentação agendada",
+        qualificada: "Qualificada",
+        sem_interesse: "Sem interesse",
+        outro: "Concluída",
+      };
       const linhasResumo = [
-        `Ligação IA (${dados.duracaoS}s)${analise?.resultado ? ` — ${analise.resultado}` : ""}`,
+        `Ligação IA (${dados.duracaoS}s)${analise?.resultado ? ` — ${resultadoTexto[analise.resultado] || analise.resultado}` : ""}`,
       ];
       if (analise?.resumo) {
         linhasResumo.push(analise.resumo);
@@ -953,6 +993,30 @@ const servidor = net.createServer((socket) => {
     console.log(`VOZ: chamada ${uuid} encerrada`);
   };
 
+  let falaInicialEnviada = false;
+  const enviarFalaInicial = () => {
+    if (falaInicialEnviada || encerrado || !session) return;
+    falaInicialEnviada = true;
+    try {
+      session.sendClientContent({
+        turns: [
+          {
+            role: "user",
+            parts: [
+              {
+                text: "A ligação foi atendida. Inicie a conversa agora, seguindo as instruções.",
+              },
+            ],
+          },
+        ],
+        turnComplete: true,
+      });
+      console.log("VOZ: instrução inicial enviada");
+    } catch (erro) {
+      console.error("VOZ: falha ao iniciar fala", erro);
+    }
+  };
+
   const iniciarGemini = async () => {
     if (geminiIniciado || encerrado) return;
     geminiIniciado = true;
@@ -977,23 +1041,9 @@ const servidor = net.createServer((socket) => {
         callbacks: {
           onopen: () => {
             console.log(`VOZ: Gemini conectado (${MODEL})`);
-            try {
-              session?.sendClientContent({
-                turns: [
-                  {
-                    role: "user",
-                    parts: [
-                      {
-                        text: "A ligação foi atendida. Inicie a conversa agora, seguindo as instruções.",
-                      },
-                    ],
-                  },
-                ],
-                turnComplete: true,
-              });
-            } catch (erro) {
-              console.error("VOZ: falha ao iniciar fala", erro);
-            }
+            // onopen dispara antes de `session` receber o retorno do connect;
+            // agenda para depois da atribuição.
+            setTimeout(enviarFalaInicial, 150);
           },
           onmessage: (mensagem: any) => {
             const conteudo = mensagem?.serverContent;
@@ -1021,6 +1071,7 @@ const servidor = net.createServer((socket) => {
           onclose: () => finalizar(),
         },
       });
+      setTimeout(enviarFalaInicial, 150);
       if (encerrado || socket.destroyed) {
         try {
           session?.close();
@@ -1035,7 +1086,13 @@ const servidor = net.createServer((socket) => {
     }
   };
 
-  const timerFallback = setTimeout(() => void iniciarGemini(), 1200);
+  // Só conexões do Asterisk enviam o frame UUID. Sem ele, encerra para não
+  // deixar scanners/outros clientes acionarem o Gemini.
+  const timerFallback = setTimeout(() => {
+    if (geminiIniciado || encerrado) return;
+    console.error("VOZ: conexão sem frame UUID; encerrando");
+    socket.destroy();
+  }, 3000);
 
   socket.on("data", (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
@@ -1056,6 +1113,7 @@ const servidor = net.createServer((socket) => {
         uuid = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
         callId = uuid;
         clearTimeout(timerFallback);
+        console.log(`VOZ: AudioSocket UUID ${uuid}`);
         void iniciarGemini();
         continue;
       }
