@@ -176,6 +176,10 @@ function audioSocketFrame(tipo: number, payload: Buffer): Buffer {
   return Buffer.concat([cabecalho, payload]);
 }
 
+function audioSocketDTMF(digito: string): Buffer {
+  return audioSocketFrame(0x03, Buffer.from(digito, "ascii"));
+}
+
 function wavEstereo(cliente: number[], agente: number[]): Buffer {
   const quadros = Math.max(cliente.length, agente.length);
   const dados = Buffer.alloc(quadros * 4);
@@ -685,6 +689,9 @@ async function montarPrompt(
     );
   }
   linhas.push(
+    `\nURA, SETORES E RESPONSÁVEL:\n- Se a ligação for atendida por URA/atendimento eletrônico, ouça as opções com atenção e use a função "enviar_dtmf" para digitar a opção mais adequada. Priorize setores como Comercial, Diretoria, Administrativo, Operações, Manutenção ou Gestão. Use apenas opções que você ouviu; se não houver opção clara, tente "0" para falar com um atendente.\n- Se quem atender não for o responsável pelo assunto, pergunte o nome e o telefone de quem é o responsável, além do setor que cuida disso. Use a função "salvar_contato_responsavel" para gravar no card do lead. Não invente nome, telefone ou setor.\n- Se conseguir ser transferida, continue a conversa normalmente com o responsável.`
+  );
+  linhas.push(
     `\nOBJETIVO:\n1) Entender o segmento da empresa, tamanho da equipe e principal desafio na gestão.\n2) Apresentar brevemente a AtendaTop e propor uma apresentação/demonstração.\n3) Se o lead tiver interesse, ofereça no máximo 2 horários disponíveis por mensagem e só confirme um horário se o lead aceitar explicitamente. Quando confirmar, repita o dia e a hora para validar.\n4) Quando o assunto terminar, o lead se despedir ou disser que não precisa mais, dê uma despedida curta e chame a função "encerrar_ligacao" para desligar. Se o lead pedir humano, diga que vai transferir e chame a função "encerrar_ligacao".`
   );
   if (slots.length) {
@@ -1008,6 +1015,81 @@ async function registrarNoCrm(dados: {
   }
 }
 
+async function salvarContatoResponsavel(
+  dados: {
+    nome?: string;
+    telefone?: string;
+    cargo?: string;
+    setor?: string;
+    observacao?: string;
+  },
+  workspaceId: string,
+  meta: MetaChamada | undefined
+): Promise<{ ok: boolean; leadId?: string; erro?: string }> {
+  if (!SUPABASE_URL || !SERVICE_KEY || !workspaceId) {
+    return { ok: false, erro: "Supabase não configurado" };
+  }
+  try {
+    let lead = meta?.leadId ? await buscarLeadPorId(workspaceId, meta.leadId) : null;
+    if (!lead && meta?.telefone) {
+      lead = await buscarLeadPorTelefone(workspaceId, meta.telefone);
+    }
+    if (!lead) {
+      return { ok: false, erro: "Lead não encontrado para salvar o contato" };
+    }
+    const nome = (dados.nome || "").trim();
+    const telefone = normalizarTelefone(dados.telefone || "");
+    if (!nome && !telefone) {
+      return { ok: false, erro: "Nome e telefone do responsável não informados" };
+    }
+    const cargo = (dados.cargo || "").trim();
+    const setor = (dados.setor || "").trim();
+    const observacao = (dados.observacao || "").trim();
+    const proximaAcao = `Ligar para ${nome || "responsável"}${
+      telefone ? ` (${telefone})` : ""
+    }`;
+
+    await sbFetch(`leads?id=eq.${lead.id}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        contact_name: nome || null,
+        contact_phone: telefone || null,
+        contact_role: cargo || null,
+        contact_sector: setor || null,
+        contact_notes: observacao || null,
+        contact_saved_at: new Date().toISOString(),
+        ai_next_action: proximaAcao,
+      }),
+    });
+
+    await sbFetch("interactions", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        lead_id: lead.id,
+        type: "note",
+        content: [
+          "Contato do responsável salvo pela ligação IA.",
+          nome ? `Nome: ${nome}` : "",
+          telefone ? `Telefone: ${telefone}` : "",
+          cargo ? `Cargo: ${cargo}` : "",
+          setor ? `Setor: ${setor}` : "",
+          observacao ? `Observação: ${observacao}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      }),
+    });
+
+    console.log(`VOZ: contato do responsável salvo no lead ${lead.id}`);
+    return { ok: true, leadId: lead.id };
+  } catch (erro) {
+    console.error("VOZ: falha ao salvar contato do responsável", erro);
+    return { ok: false, erro: "Falha ao salvar contato" };
+  }
+}
+
 const servidor = net.createServer((socket) => {
   let callId = randomUUID();
   let buffer = Buffer.alloc(0);
@@ -1034,6 +1116,20 @@ const servidor = net.createServer((socket) => {
   const enviarParaAsterisk = (amostras: number[]) => {
     if (socket.destroyed) return;
     socket.write(audioSocketFrame(0x10, int16ToBuffer(amostras)));
+  };
+
+  const enviarDTMF = (digitos: string) => {
+    const limpos = String(digitos || "")
+      .replace(/[^0-9*#A-Da-d]/g, "")
+      .slice(0, 12);
+    if (!limpos) return;
+    console.log(`VOZ: enviando DTMF ${limpos}`);
+    limpos.split("").forEach((digito, indice) => {
+      setTimeout(() => {
+        if (encerrado || socket.destroyed) return;
+        socket.write(audioSocketDTMF(digito.toUpperCase()));
+      }, indice * 350);
+    });
   };
 
   const enviarBlocoDe20ms = () => {
@@ -1228,6 +1324,53 @@ const servidor = net.createServer((socket) => {
                     },
                   },
                 },
+                {
+                  name: "enviar_dtmf",
+                  description:
+                    "Envia dígitos DTMF para navegar em URA/atendimento eletrônico. Use apenas depois de ouvir as opções do menu.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      digitos: {
+                        type: Type.STRING,
+                        description:
+                          "Dígitos a digitar, por exemplo 1, 2, 0 ou 123",
+                      },
+                    },
+                    required: ["digitos"],
+                  },
+                },
+                {
+                  name: "salvar_contato_responsavel",
+                  description:
+                    "Salva no card do lead o nome e o telefone do responsável pelo assunto quando quem atendeu não era o responsável. Use também para registrar o setor.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      nome: {
+                        type: Type.STRING,
+                        description: "Nome do responsável",
+                      },
+                      telefone: {
+                        type: Type.STRING,
+                        description: "Telefone do responsável",
+                      },
+                      cargo: {
+                        type: Type.STRING,
+                        description: "Cargo do responsável, se informado",
+                      },
+                      setor: {
+                        type: Type.STRING,
+                        description: "Setor que cuida do assunto",
+                      },
+                      observacao: {
+                        type: Type.STRING,
+                        description: "Observação útil para o retorno",
+                      },
+                    },
+                    required: ["nome", "telefone"],
+                  },
+                },
               ],
             },
           ],
@@ -1241,24 +1384,52 @@ const servidor = net.createServer((socket) => {
             setTimeout(enviarFalaInicial, 150);
           },
           onmessage: (mensagem: any) => {
-            const chamadasFerramenta = mensagem?.toolCall?.functionCalls || [];
-            for (const chamada of chamadasFerramenta) {
-              if (chamada?.name !== "encerrar_ligacao") continue;
-              console.log("VOZ: ferramenta encerrar_ligacao chamada");
+            const responderFerramenta = (
+              chamada: any,
+              response: Record<string, unknown>
+            ) => {
               try {
                 session?.sendToolResponse({
                   functionResponses: [
                     {
                       id: chamada.id,
                       name: chamada.name,
-                      response: { output: "ligacao_encerrada" },
+                      response,
                     },
                   ],
                 });
               } catch (erro) {
                 console.error("VOZ: falha ao responder ferramenta", erro);
               }
-              agendarEncerramento("cliente encerrou a conversa", 2200);
+            };
+
+            const chamadasFerramenta = mensagem?.toolCall?.functionCalls || [];
+            for (const chamada of chamadasFerramenta) {
+              const argumentos = chamada?.args || {};
+              if (chamada?.name === "encerrar_ligacao") {
+                console.log("VOZ: ferramenta encerrar_ligacao chamada");
+                responderFerramenta(chamada, { output: "ligacao_encerrada" });
+                agendarEncerramento("cliente encerrou a conversa", 2200);
+                continue;
+              }
+              if (chamada?.name === "enviar_dtmf") {
+                enviarDTMF(String(argumentos.digitos || ""));
+                responderFerramenta(chamada, {
+                  output: "dtmf_enviado",
+                  digitos: String(argumentos.digitos || ""),
+                });
+                continue;
+              }
+              if (chamada?.name === "salvar_contato_responsavel") {
+                void (async () => {
+                  const resultado = await salvarContatoResponsavel(
+                    argumentos,
+                    workspaceId,
+                    meta
+                  );
+                  responderFerramenta(chamada, resultado);
+                })();
+              }
             }
 
             const conteudo = mensagem?.serverContent;

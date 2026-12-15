@@ -50,7 +50,7 @@ import {
   type LeadFormData,
 } from "@/lib/validations/lead"
 import { STATUS_LABELS } from "@/lib/labels"
-import { formatBRL } from "@/lib/utils"
+import { formatBRL, formatPhone } from "@/lib/utils"
 import { TagPicker } from "@/components/crm/tag-picker"
 import { useTagsDosLeads } from "@/hooks/use-tags"
 import { FollowUpsDoLead } from "@/components/crm/follow-ups"
@@ -802,6 +802,50 @@ export function LeadDetailsSheet({
                       ))}
                     </dl>
                   )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Contato do responsável */}
+            {(lead.contact_name ||
+              lead.contact_phone ||
+              lead.contact_role ||
+              lead.contact_notes) && (
+              <Card className="border-amber-200 bg-amber-50/40">
+                <CardContent className="space-y-2 pt-6">
+                  <h4 className="font-semibold text-amber-900">
+                    Contato do responsável
+                  </h4>
+                  <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                    <div>
+                      <p className="text-xs text-slate-500">Nome</p>
+                      <p className="font-medium">{lead.contact_name || "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">Telefone</p>
+                      <p className="font-medium">
+                        {lead.contact_phone
+                          ? formatPhone(lead.contact_phone)
+                          : "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">Cargo</p>
+                      <p className="font-medium">{lead.contact_role || "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">Setor</p>
+                      <p className="font-medium">{lead.contact_sector || "—"}</p>
+                    </div>
+                    {lead.contact_notes && (
+                      <div className="sm:col-span-2">
+                        <p className="text-xs text-slate-500">Observação</p>
+                        <p className="whitespace-pre-line font-medium">
+                          {lead.contact_notes}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             )}

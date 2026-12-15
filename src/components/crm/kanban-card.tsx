@@ -126,6 +126,12 @@ export function KanbanCard({
               IA: {lead.ai_summary}
             </p>
           )}
+          {(lead.contact_name || lead.contact_phone) && (
+            <p className="mt-1 line-clamp-2 rounded-md bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-800">
+              Responsável: {lead.contact_name || "—"}
+              {lead.contact_phone ? ` · ${formatPhone(lead.contact_phone)}` : ""}
+            </p>
+          )}
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className="text-base font-extrabold tracking-tight text-primary">

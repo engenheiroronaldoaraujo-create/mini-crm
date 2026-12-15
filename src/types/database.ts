@@ -23,6 +23,12 @@ export interface Lead {
   ai_data?: Record<string, unknown> | null;
   ai_next_action?: string | null;
   ai_contacted_at?: string | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  contact_role?: string | null;
+  contact_sector?: string | null;
+  contact_notes?: string | null;
+  contact_saved_at?: string | null;
   observacao: string | null;
   created_at: string;
 }

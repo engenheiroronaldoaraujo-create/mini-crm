@@ -50,6 +50,20 @@ agendamento no calendário).
    - cria `appointments` quando o lead confirmou um horário disponível;
    - insere `interactions` (tipo `call`) e `usage_records` (`recurso = voz_live`).
 
+## URA, setores e contato do responsável
+
+- `enviar_dtmf` — a Sofia envia dígitos pela AudioSocket (frame `0x03`) para
+  navegar em URA/atendimento eletrônico. O prompt orienta priorizar Comercial,
+  Diretoria, Administrativo, Operações/Manutenção/Gestão e tentar `0` quando não
+  houver opção clara.
+- `salvar_contato_responsavel` — quando quem atende não é o responsável, a Sofia
+  coleta nome, telefone, cargo/setor e grava em `leads`:
+  `contact_name`, `contact_phone`, `contact_role`, `contact_sector`,
+  `contact_notes`, `contact_saved_at`, além de uma interação no histórico e
+  `ai_next_action`.
+- Esses dados aparecem no card do lead e na seção **Contato do responsável** do
+  painel de detalhes.
+
 ## Endpoints do serviço de voz
 
 | Método | Rota | Uso |
