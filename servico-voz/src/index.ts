@@ -140,6 +140,46 @@ function normalizarTexto(texto: string): string {
     .trim();
 }
 
+function detectarUraTexto(texto: string): boolean {
+  const normalizado = normalizarTexto(texto);
+  const termos = [
+    "digite",
+    "tecle",
+    "pressione",
+    "menu",
+    "opcao",
+    "opcoes",
+    "atendimento eletronico",
+    "bem vindo",
+    "para falar com",
+    "ramal",
+    "setor",
+    "escolha",
+    "aguarde",
+    "caixa postal",
+    "deixe seu recado",
+    "sinal",
+    "ura",
+  ];
+  return termos.some((termo) => normalizado.includes(termo));
+}
+
+function detectarPessoaTexto(texto: string): boolean {
+  const normalizado = normalizarTexto(texto);
+  const termos = [
+    "alo",
+    "alguem",
+    "quem fala",
+    "com quem",
+    "pois nao",
+    "oi",
+    "bom dia",
+    "boa tarde",
+    "boa noite",
+  ];
+  return termos.some((termo) => normalizado.includes(termo));
+}
+
 function detectarDespedida(texto: string): boolean {
   const normalizado = normalizarTexto(texto);
   const frases = [
@@ -276,6 +316,10 @@ const MAX_TENTATIVAS = Math.max(
 const RETRY_DELAY_MS = Number(process.env.VOICE_RETRY_DELAY_MS || 30_000);
 const IDLE_TIMEOUT_MS =
   Number(process.env.VOICE_IDLE_SECONDS || 75) * 1000;
+const LISTEN_INITIAL_MS = Number(process.env.VOICE_LISTEN_MS || 6000);
+const URA_FALLBACK_MS = Number(
+  process.env.VOICE_URA_FALLBACK_MS || 60_000
+);
 
 function prepararSpool() {
   fs.mkdirSync(OUTGOING_DIR, { recursive: true });
@@ -1243,6 +1287,12 @@ const servidor = net.createServer((socket) => {
   let ultimoTick = Date.now();
   let ultimaAtividade = Date.now();
   let bargeinContador = 0;
+  let escutaInicial = false;
+  let liberadoParaFalar = false;
+  let uraDetectada = false;
+  let instrucaoUraEnviada = false;
+  let inicioFalaContinua: number | null = null;
+  let ultimaFalaAudio = 0;
   let slotsDaChamada: Slot[] = [];
   const downsampler = new Downsampler3x();
   const upsampler = new Upsampler2x();
@@ -1269,6 +1319,10 @@ const servidor = net.createServer((socket) => {
   };
 
   const enviarBlocoDe20ms = () => {
+    if (!liberadoParaFalar) {
+      enviarParaAsterisk(new Array(160).fill(0));
+      return;
+    }
     if (prebuffering) {
       if (filaSaida.length < PREBUFFER_SAMPLES) {
         enviarParaAsterisk(new Array(160).fill(0));
@@ -1308,6 +1362,9 @@ const servidor = net.createServer((socket) => {
   let timerEncerramento: NodeJS.Timeout | null = null;
   let timerDuracaoMaxima: NodeJS.Timeout | null = null;
   let timerInatividade: NodeJS.Timeout | null = null;
+  let timerEscutaInicial: NodeJS.Timeout | null = null;
+  let timerUraFallback: NodeJS.Timeout | null = null;
+  let timerHumano: NodeJS.Timeout | null = null;
 
   const encerrarLigacao = (motivo: string) => {
     if (encerrado) return;
@@ -1358,6 +1415,9 @@ const servidor = net.createServer((socket) => {
     if (timerInatividade) clearInterval(timerInatividade);
     if (timerEncerramento) clearTimeout(timerEncerramento);
     if (timerDuracaoMaxima) clearTimeout(timerDuracaoMaxima);
+    if (timerEscutaInicial) clearTimeout(timerEscutaInicial);
+    if (timerUraFallback) clearTimeout(timerUraFallback);
+    if (timerHumano) clearTimeout(timerHumano);
     try {
       session?.close();
     } catch {
@@ -1407,7 +1467,7 @@ const servidor = net.createServer((socket) => {
   };
 
   let falaInicialEnviada = false;
-  const enviarFalaInicial = () => {
+  const enviarFalaInicial = (instrucao?: string) => {
     if (falaInicialEnviada || encerrado || !session) return;
     falaInicialEnviada = true;
     try {
@@ -1417,7 +1477,9 @@ const servidor = net.createServer((socket) => {
             role: "user",
             parts: [
               {
-                text: "A ligação foi atendida. Inicie a conversa agora, seguindo as instruções.",
+                text:
+                  instrucao ||
+                  "A ligação foi atendida. Inicie a conversa agora, seguindo as instruções.",
               },
             ],
           },
@@ -1427,6 +1489,81 @@ const servidor = net.createServer((socket) => {
       console.log("VOZ: instrução inicial enviada");
     } catch (erro) {
       console.error("VOZ: falha ao iniciar fala", erro);
+    }
+  };
+
+  const enviarInstrucaoUra = () => {
+    if (instrucaoUraEnviada || !session || encerrado) return;
+    instrucaoUraEnviada = true;
+    try {
+      session.sendClientContent({
+        turns: [
+          {
+            role: "user",
+            parts: [
+              {
+                text: "Você está ouvindo uma URA/atendimento eletrônico. NÃO fale. Ouça o menu e use a função enviar_dtmf para escolher o setor adequado. Quando uma pessoa atender, faça a abertura perguntando com quem fala e confirmando a empresa.",
+              },
+            ],
+          },
+        ],
+        turnComplete: true,
+      });
+      console.log("VOZ: instrução de URA enviada");
+    } catch (erro) {
+      console.error("VOZ: falha ao instruir URA", erro);
+    }
+  };
+
+  const iniciarConversa = (motivo: string) => {
+    if (liberadoParaFalar || encerrado) return;
+    liberadoParaFalar = true;
+    if (timerEscutaInicial) {
+      clearTimeout(timerEscutaInicial);
+      timerEscutaInicial = null;
+    }
+    if (timerUraFallback) {
+      clearTimeout(timerUraFallback);
+      timerUraFallback = null;
+    }
+    if (timerHumano) {
+      clearTimeout(timerHumano);
+      timerHumano = null;
+    }
+    filaSaida = [];
+    prebuffering = true;
+    turnoCompleto = false;
+    console.log(`VOZ: liberando fala (${motivo})`);
+    const instrucao = uraDetectada
+      ? "Uma pessoa atendeu após a URA. Faça a abertura: pergunte com quem fala e confirme a empresa antes de se apresentar e pedir permissão para conversar."
+      : "A ligação foi atendida. Inicie a conversa agora, seguindo as instruções.";
+    setTimeout(() => enviarFalaInicial(instrucao), 120);
+  };
+
+  const agendarInicioHumano = (motivo: string) => {
+    if (liberadoParaFalar || timerHumano) return;
+    timerHumano = setTimeout(() => iniciarConversa(motivo), 500);
+  };
+
+  const marcarUra = (motivo: string) => {
+    if (uraDetectada || liberadoParaFalar) return;
+    uraDetectada = true;
+    if (timerEscutaInicial) {
+      clearTimeout(timerEscutaInicial);
+      timerEscutaInicial = null;
+    }
+    if (timerHumano) {
+      clearTimeout(timerHumano);
+      timerHumano = null;
+    }
+    console.log(`VOZ: URA detectada (${motivo}); mantendo escuta silenciosa`);
+    enviarInstrucaoUra();
+    if (!timerUraFallback) {
+      timerUraFallback = setTimeout(() => {
+        if (!liberadoParaFalar) {
+          encerrarLigacao("URA sem atendimento humano");
+        }
+      }, URA_FALLBACK_MS);
     }
   };
 
@@ -1444,6 +1581,11 @@ const servidor = net.createServer((socket) => {
         : MODEL;
     console.log(
       `VOZ: agente ${agente?.nome || VOICE_AGENT_NAME} (${modeloVoz})`
+    );
+    escutaInicial = meta?.direcao !== "receptiva";
+    liberadoParaFalar = !escutaInicial;
+    console.log(
+      `VOZ: direcao=${meta?.direcao || "nao-informada"} escutaInicial=${escutaInicial}`
     );
     if (encerrado || socket.destroyed) return;
 
@@ -1530,9 +1672,17 @@ const servidor = net.createServer((socket) => {
         callbacks: {
           onopen: () => {
             console.log(`VOZ: Gemini conectado (${MODEL})`);
-            // onopen dispara antes de `session` receber o retorno do connect;
-            // agenda para depois da atribuição.
-            setTimeout(enviarFalaInicial, 150);
+            if (!escutaInicial) {
+              setTimeout(() => enviarFalaInicial(), 150);
+              return;
+            }
+            if (uraDetectada) {
+              enviarInstrucaoUra();
+              return;
+            }
+            timerEscutaInicial = setTimeout(() => {
+              if (!uraDetectada) iniciarConversa("janela inicial sem URA");
+            }, LISTEN_INITIAL_MS);
           },
           onmessage: (mensagem: any) => {
             const responderFerramenta = (
@@ -1598,10 +1748,20 @@ const servidor = net.createServer((socket) => {
             }
             if (conteudo?.turnComplete) turnoCompleto = true;
             if (conteudo?.inputTranscription?.text) {
+              const trechoEntrada = conteudo.inputTranscription.text;
               transcricaoEntrada = juntarTranscricao(
                 transcricaoEntrada,
-                conteudo.inputTranscription.text
+                trechoEntrada
               );
+              if (!liberadoParaFalar) {
+                if (!uraDetectada && detectarUraTexto(trechoEntrada)) {
+                  marcarUra("termos de URA na transcrição");
+                } else if (detectarPessoaTexto(trechoEntrada)) {
+                  agendarInicioHumano(
+                    uraDetectada ? "pessoa atendeu após URA" : "pessoa atendeu"
+                  );
+                }
+              }
             }
             if (conteudo?.outputTranscription?.text) {
               transcricaoSaida = juntarTranscricao(
@@ -1620,6 +1780,7 @@ const servidor = net.createServer((socket) => {
             }
             const partes = conteudo?.modelTurn?.parts ?? [];
             for (const parte of partes) {
+              if (!liberadoParaFalar) break;
               const dados = parte?.inlineData?.data;
               if (!dados) continue;
               const amostras24k = toInt16(Buffer.from(dados, "base64"));
@@ -1630,7 +1791,6 @@ const servidor = net.createServer((socket) => {
           onclose: () => finalizar(),
         },
       });
-      setTimeout(enviarFalaInicial, 150);
       timerDuracaoMaxima = setTimeout(
         () => encerrarLigacao("duração máxima atingida"),
         MAX_CALL_SECONDS * 1000
@@ -1687,7 +1847,29 @@ const servidor = net.createServer((socket) => {
         gravacao.push(...amostras);
         bufferAudio.push(...amostras);
         const nivelAudio = rms(amostras);
-        if (nivelAudio > 350) ultimaAtividade = Date.now();
+        const agoraAudio = Date.now();
+        if (nivelAudio > 350) {
+          ultimaAtividade = agoraAudio;
+          if (
+            inicioFalaContinua === null ||
+            agoraAudio - ultimaFalaAudio > 800
+          ) {
+            inicioFalaContinua = agoraAudio;
+          }
+          ultimaFalaAudio = agoraAudio;
+          if (
+            !liberadoParaFalar &&
+            !uraDetectada &&
+            agoraAudio - inicioFalaContinua > 3500
+          ) {
+            marcarUra("fala contínua de gravação/menu");
+          }
+        } else if (
+          ultimaFalaAudio &&
+          agoraAudio - ultimaFalaAudio > 1000
+        ) {
+          inicioFalaContinua = null;
+        }
 
         if (nivelAudio > BARGEIN_RMS) {
           bargeinContador++;
@@ -1702,6 +1884,9 @@ const servidor = net.createServer((socket) => {
 
         if (bufferAudio.length >= 320) {
           const bloco = bufferAudio.splice(0, 320);
+          // Enquanto a IA fala, não envia o áudio de entrada ao Gemini.
+          // Isso evita que ela ouça o próprio eco e repita a fala.
+          if (liberadoParaFalar && filaSaida.length > 20) continue;
           const ampliado = upsampler.process(bloco);
           try {
             session?.sendRealtimeInput({

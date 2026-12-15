@@ -54,6 +54,22 @@ agendamento no calendário).
    - cria `appointments` quando o lead confirmou um horário disponível;
    - insere `interactions` (tipo `call`) e `usage_records` (`recurso = voz_live`).
 
+## Escuta inicial, eco e URA
+
+- Em ligações ativas a IA **não fala no primeiro instante**. Há uma janela de
+  escuta (`VOICE_LISTEN_MS`, padrão 6 s) para identificar URA/menu, gravação ou
+  uma pessoa.
+- URA é detectada por termos do menu na transcrição e por fala contínua. Nesse
+  modo a IA fica **muda**, envia a instrução de navegação e usa `enviar_dtmf`.
+  Se não houver atendente humano em `VOICE_URA_FALLBACK_MS` (60 s), encerra.
+- Quando uma pessoa atende, a IA só então faz a abertura: pergunta com quem fala
+  e confirma a empresa antes do pitch.
+- Enquanto a IA está falando, o áudio de entrada não é enviado ao Gemini. Isso
+  evita que ela ouça o próprio eco e repita a saudação.
+- Abertura testada: `Alô, boa tarde. Com quem eu falo?` — uma única vez.
+- Teste com gravação real de URA: IA permaneceu muda, detectou o menu da
+  TeleAlarme e enviou o DTMF `2`.
+
 ## URA, setores e contato do responsável
 
 - `enviar_dtmf` — a Sofia envia dígitos pela AudioSocket (frame `0x03`) para
