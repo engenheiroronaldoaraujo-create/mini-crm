@@ -57,8 +57,10 @@ agendamento no calendário).
 ## Escuta inicial, eco e URA
 
 - Em ligações ativas a IA **não fala no primeiro instante**. Há uma janela de
-  escuta (`VOICE_LISTEN_MS`, padrão 6 s) para identificar URA/menu, gravação ou
+  escuta (`VOICE_LISTEN_MS`, padrão 5 s) para identificar URA/menu, gravação ou
   uma pessoa.
+- Fala curta seguida de pausa (até ~3,2 s) libera a abertura como pessoa; fala
+  contínua por mais de ~3,5 s ou termos de menu marcam URA.
 - URA é detectada por termos do menu na transcrição e por fala contínua. Nesse
   modo a IA fica **muda**, envia a instrução de navegação e usa `enviar_dtmf`.
   Se não houver atendente humano em `VOICE_URA_FALLBACK_MS` (60 s), encerra.
@@ -69,6 +71,8 @@ agendamento no calendário).
 - Abertura testada: `Alô, boa tarde. Com quem eu falo?` — uma única vez.
 - Teste com gravação real de URA: IA permaneceu muda, detectou o menu da
   TeleAlarme e enviou o DTMF `2`.
+- Teste com fala curta (“Ouvidoria …, boa tarde”): a IA liberou a fala ~1,6 s
+  após conectar, sem ficar muda.
 
 ## URA, setores e contato do responsável
 

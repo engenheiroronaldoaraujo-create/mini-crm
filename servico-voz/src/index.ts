@@ -20,6 +20,10 @@ const ASTERISK_UID = Number(process.env.ASTERISK_UID || 1000);
 const ASTERISK_GID = Number(process.env.ASTERISK_GID || 1000);
 const SIP_ENDPOINT = process.env.SIP_ENDPOINT || "sobreip-endpoint";
 const VOICE_API_TOKEN = process.env.VOICE_API_TOKEN || "";
+const AMI_HOST = process.env.ASTERISK_AMI_HOST || "";
+const AMI_PORT = Number(process.env.ASTERISK_AMI_PORT || 5038);
+const AMI_USER = process.env.ASTERISK_AMI_USER || "";
+const AMI_SECRET = process.env.ASTERISK_AMI_SECRET || "";
 const VOICE_NAME = process.env.VOICE_NAME || "Aoede";
 const PREBUFFER_SAMPLES = Math.max(
   800,
@@ -176,6 +180,7 @@ function detectarPessoaTexto(texto: string): boolean {
     "bom dia",
     "boa tarde",
     "boa noite",
+    "fala ai",
   ];
   return termos.some((termo) => normalizado.includes(termo));
 }
@@ -214,10 +219,6 @@ function audioSocketFrame(tipo: number, payload: Buffer): Buffer {
   cabecalho.writeUInt8(tipo, 0);
   cabecalho.writeUInt16BE(payload.length, 1);
   return Buffer.concat([cabecalho, payload]);
-}
-
-function audioSocketDTMF(digito: string): Buffer {
-  return audioSocketFrame(0x03, Buffer.from(digito, "ascii"));
 }
 
 function wavEstereo(cliente: number[], agente: number[]): Buffer {
@@ -316,7 +317,7 @@ const MAX_TENTATIVAS = Math.max(
 const RETRY_DELAY_MS = Number(process.env.VOICE_RETRY_DELAY_MS || 30_000);
 const IDLE_TIMEOUT_MS =
   Number(process.env.VOICE_IDLE_SECONDS || 75) * 1000;
-const LISTEN_INITIAL_MS = Number(process.env.VOICE_LISTEN_MS || 6000);
+const LISTEN_INITIAL_MS = Number(process.env.VOICE_LISTEN_MS || 5000);
 const URA_FALLBACK_MS = Number(
   process.env.VOICE_URA_FALLBACK_MS || 60_000
 );
@@ -1269,6 +1270,110 @@ async function salvarContatoResponsavel(
   }
 }
 
+function enviarDtmfViaAmi(uuid: string, digitos: string): Promise<void> {
+  if (!AMI_HOST || !AMI_USER || !AMI_SECRET) {
+    console.error("VOZ: AMI não configurado; DTMF não enviado");
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    let finalizado = false;
+    let fase: "login" | "listar" | "dtmf" = "login";
+    let buffer = "";
+    let canal: string | null = null;
+    const conexao = net.createConnection({ host: AMI_HOST, port: AMI_PORT });
+    const actionIdLogin = `login-${uuid}`;
+    const actionIdLista = `list-${uuid}`;
+    const actionIdDtmf = `dtmf-${uuid}`;
+
+    const finalizar = (motivo?: string) => {
+      if (finalizado) return;
+      finalizado = true;
+      clearTimeout(limite);
+      if (motivo) console.error(`VOZ: AMI ${motivo}`);
+      try {
+        conexao.write("Action: Logoff\r\n\r\n");
+      } catch {
+        // ignore
+      }
+      conexao.end();
+      setTimeout(() => conexao.destroy(), 200);
+      resolve();
+    };
+
+    const limite = setTimeout(() => finalizar("timeout ao enviar DTMF"), 6000);
+
+    const enviar = (texto: string) => {
+      if (!finalizado) conexao.write(texto);
+    };
+
+    const processarMensagem = (mensagem: string) => {
+      const campos: Record<string, string> = {};
+      for (const linha of mensagem.split(/\r?\n/)) {
+        const indice = linha.indexOf(":");
+        if (indice <= 0) continue;
+        campos[linha.slice(0, indice).trim()] = linha.slice(indice + 1).trim();
+      }
+      if (fase === "login") {
+        if (campos.Response === "Success") {
+          fase = "listar";
+          enviar(`Action: CoreShowChannels\r\nActionID: ${actionIdLista}\r\n\r\n`);
+        } else if (campos.Response === "Error") {
+          finalizar(`login falhou: ${campos.Message || "sem detalhe"}`);
+        }
+        return;
+      }
+      if (fase === "listar") {
+        if (campos.Event === "CoreShowChannel") {
+          const dados = campos.ApplicationData || campos.AppData || "";
+          if (dados.includes(uuid)) canal = campos.Channel || null;
+        } else if (campos.Event === "CoreShowChannelsComplete") {
+          if (!canal) {
+            finalizar(`canal não encontrado para ${uuid}`);
+            return;
+          }
+          fase = "dtmf";
+          enviar(
+            `Action: PlayDTMF\r\nActionID: ${actionIdDtmf}\r\nChannel: ${canal}\r\nDigit: ${digitos}\r\n\r\n`
+          );
+        }
+        return;
+      }
+      if (fase === "dtmf") {
+        if (campos.Response === "Success") {
+          console.log(`VOZ: DTMF ${digitos} enviado via AMI no canal ${canal}`);
+          finalizar();
+        } else if (campos.Response === "Error") {
+          finalizar(`PlayDTMF falhou: ${campos.Message || "sem detalhe"}`);
+        }
+      }
+    };
+
+    conexao.on("connect", () => {
+      enviar(
+        `Action: Login\r\nActionID: ${actionIdLogin}\r\nUsername: ${AMI_USER}\r\nSecret: ${AMI_SECRET}\r\nEvents: off\r\n\r\n`
+      );
+    });
+    conexao.on("data", (parte) => {
+      buffer += parte.toString("utf8");
+      let fim = buffer.indexOf("\r\n\r\n");
+      while (fim >= 0) {
+        const mensagem = buffer.slice(0, fim);
+        buffer = buffer.slice(fim + 4);
+        processarMensagem(mensagem);
+        fim = buffer.indexOf("\r\n\r\n");
+      }
+    });
+    conexao.on("error", (erro) => finalizar(`conexão falhou: ${erro.message}`));
+    conexao.on("close", () => {
+      if (!finalizado) {
+        finalizado = true;
+        clearTimeout(limite);
+        resolve();
+      }
+    });
+  });
+}
+
 const servidor = net.createServer((socket) => {
   let callId = randomUUID();
   let buffer = Buffer.alloc(0);
@@ -1309,13 +1414,8 @@ const servidor = net.createServer((socket) => {
       .replace(/[^0-9*#A-Da-d]/g, "")
       .slice(0, 12);
     if (!limpos) return;
-    console.log(`VOZ: enviando DTMF ${limpos}`);
-    limpos.split("").forEach((digito, indice) => {
-      setTimeout(() => {
-        if (encerrado || socket.destroyed) return;
-        socket.write(audioSocketDTMF(digito.toUpperCase()));
-      }, indice * 350);
-    });
+    console.log(`VOZ: enviando DTMF ${limpos} via AMI`);
+    void enviarDtmfViaAmi(uuid, limpos);
   };
 
   const enviarBlocoDe20ms = () => {
@@ -1542,7 +1642,11 @@ const servidor = net.createServer((socket) => {
 
   const agendarInicioHumano = (motivo: string) => {
     if (liberadoParaFalar || timerHumano) return;
-    timerHumano = setTimeout(() => iniciarConversa(motivo), 500);
+    timerHumano = setTimeout(() => {
+      timerHumano = null;
+      if (detectarUraTexto(transcricaoEntrada.slice(-400))) return;
+      iniciarConversa(motivo);
+    }, 800);
   };
 
   const marcarUra = (motivo: string) => {
@@ -1866,9 +1970,20 @@ const servidor = net.createServer((socket) => {
           }
         } else if (
           ultimaFalaAudio &&
-          agoraAudio - ultimaFalaAudio > 1000
+          agoraAudio - ultimaFalaAudio > 800
         ) {
-          inicioFalaContinua = null;
+          if (inicioFalaContinua !== null) {
+            const duracaoFala = ultimaFalaAudio - inicioFalaContinua;
+            if (
+              !liberadoParaFalar &&
+              !uraDetectada &&
+              duracaoFala > 120 &&
+              duracaoFala < 3200
+            ) {
+              agendarInicioHumano("fala curta de pessoa");
+            }
+            inicioFalaContinua = null;
+          }
         }
 
         if (nivelAudio > BARGEIN_RMS) {
