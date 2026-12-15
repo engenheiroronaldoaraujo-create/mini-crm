@@ -23,13 +23,28 @@ O servidor compartilha a rede `uana_default` com n8n.
 
 ## Ferramentas disponíveis
 
+**Leitura (sem confirmação):**
+
 - `listar_conversas` — filtros status/canal/limite
 - `consultar_conversa` — mensagens da conversa
 - `consultar_lead` — por id ou telefone
 - `consultar_indicadores` — total, em aberto, ganhos, conversão, perdas por motivo
 - `consultar_prompts` — agentes e versões de prompt
+- `comparar_prompts` — diff de duas versões
 
-Todas registram em `audit_log` (`acao = mcp_consulta`).
+**Escrita (confirmação obrigatória):**
+
+- `criar_versao_prompt` — cria rascunho; não ativa
+- `ativar_versao_prompt` — exige `ATIVAR v{n} {nome do agente}`
+- `pausar_agente` — exige `PAUSAR {nome}`
+- `retomar_agente` — exige `RETOMAR {nome}`
+- `atualizar_base_conhecimento` — adiciona; remover exige `REMOVER {item_id}`
+- `criar_followup` — cria tarefa no CRM
+- `atualizar_status_lead` — exige `STATUS {lead_id} {status}`
+
+Todas registram em `audit_log` (`acao = mcp_consulta` ou `mcp_*`),
+incluindo a confirmação usada nas ações de escrita.
+
 
 ## Conectar no ChatGPT
 

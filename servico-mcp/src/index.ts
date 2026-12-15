@@ -51,7 +51,33 @@ async function sbGet(caminho: string) {
   return resposta.json();
 }
 
-async function auditar(ferramenta: string, args: unknown) {
+async function sbWrite(
+  caminho: string,
+  metodo: "POST" | "PATCH" | "DELETE",
+  corpo?: unknown,
+  prefer = "return=representation"
+) {
+  const resposta = await fetch(`${SUPABASE_URL}/rest/v1/${caminho}`, {
+    method: metodo,
+    headers: {
+      apikey: SERVICE_KEY,
+      Authorization: `Bearer ${SERVICE_KEY}`,
+      "Content-Type": "application/json",
+      Prefer: prefer,
+    },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  });
+  if (!resposta.ok) throw new Error(await resposta.text());
+  const textoResposta = await resposta.text();
+  return textoResposta ? JSON.parse(textoResposta) : null;
+}
+
+async function auditar(
+  ferramenta: string,
+  args: unknown,
+  acao = "mcp_consulta",
+  aprovacao?: string
+) {
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/audit_log`, {
       method: "POST",
@@ -63,10 +89,10 @@ async function auditar(ferramenta: string, args: unknown) {
       },
       body: JSON.stringify({
         workspace_id: WORKSPACE_ID,
-        acao: "mcp_consulta",
+        acao,
         entidade: "mcp",
         entidade_id: ferramenta,
-        detalhe: { ferramenta, argumentos: args },
+        detalhe: { ferramenta, argumentos: args, aprovacao: aprovacao ?? null },
       }),
     });
   } catch {
@@ -79,9 +105,70 @@ function texto(dados: unknown) {
 }
 
 function criarServidor() {
-  const server = new McpServer({ name: "uana", version: "0.1.0" });
+  const server = new McpServer({ name: "uana", version: "0.2.0" });
 
-  server.tool(
+  const read = (
+    name: string,
+    description: string,
+    schema: Record<string, z.ZodTypeAny>,
+    handler: (args: any) => Promise<{ content: Array<{ type: "text"; text: string }> }>
+  ) =>
+    server.registerTool(
+      name,
+      {
+        description,
+        inputSchema: schema,
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      handler
+    );
+
+  const write = (
+    name: string,
+    description: string,
+    schema: Record<string, z.ZodTypeAny>,
+    handler: (args: any) => Promise<{ content: Array<{ type: "text"; text: string }> }>,
+    destructive = false
+  ) =>
+    server.registerTool(
+      name,
+      {
+        description,
+        inputSchema: schema,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: destructive,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
+      },
+      handler
+    );
+
+  async function buscarAgente(agentId: string) {
+    const linhas = (await sbGet(
+      `ai_agents?select=*&workspace_id=eq.${WORKSPACE_ID}&id=eq.${agentId}&limit=1`
+    )) as Array<Record<string, any>>;
+    if (!linhas.length) throw new Error("Agente não encontrado");
+    return linhas[0];
+  }
+
+  async function buscarVersao(agentId: string, versao: number) {
+    const linhas = (await sbGet(
+      `ai_agent_versions?select=*&agent_id=eq.${agentId}&versao=eq.${versao}&limit=1`
+    )) as Array<Record<string, any>>;
+    if (!linhas.length) throw new Error(`Versão v${versao} não encontrada`);
+    return linhas[0];
+  }
+
+  async function donoDoWorkspace() {
+    const linhas = (await sbGet(
+      `workspaces?select=owner_id&id=eq.${WORKSPACE_ID}&limit=1`
+    )) as Array<{ owner_id: string }>;
+    return linhas[0]?.owner_id;
+  }
+
+  read(
     "listar_conversas",
     "Lista conversas do workspace com filtros opcionais.",
     {
@@ -90,7 +177,11 @@ function criarServidor() {
       limite: z.number().int().min(1).max(100).optional(),
     },
     async (args) => {
-      const filtros = [`workspace_id=eq.${WORKSPACE_ID}`, "order=updated_at.desc", `limit=${args.limite ?? 20}`];
+      const filtros = [
+        `workspace_id=eq.${WORKSPACE_ID}`,
+        "order=updated_at.desc",
+        `limit=${args.limite ?? 20}`,
+      ];
       if (args.status) filtros.push(`status=eq.${args.status}`);
       if (args.canal) filtros.push(`canal=eq.${args.canal}`);
       const dados = await sbGet(
@@ -101,7 +192,7 @@ function criarServidor() {
     }
   );
 
-  server.tool(
+  read(
     "consultar_conversa",
     "Retorna as mensagens de uma conversa.",
     {
@@ -117,7 +208,7 @@ function criarServidor() {
     }
   );
 
-  server.tool(
+  read(
     "consultar_lead",
     "Consulta um lead por id ou telefone.",
     {
@@ -137,7 +228,7 @@ function criarServidor() {
     }
   );
 
-  server.tool(
+  read(
     "consultar_indicadores",
     "Resumo comercial: total, em aberto, ganhos, conversão e perdas.",
     {
@@ -148,11 +239,9 @@ function criarServidor() {
       const filtros = [`workspace_id=eq.${WORKSPACE_ID}`];
       if (args.de) filtros.push(`created_at=gte.${args.de}`);
       if (args.ate) filtros.push(`created_at=lte.${args.ate}`);
-      const leads = (await sbGet(`leads?select=status,value,lost_reason,source,segmento&${filtros.join("&")}`)) as Array<{
-        status: string;
-        value: number | string;
-        lost_reason: string | null;
-      }>;
+      const leads = (await sbGet(
+        `leads?select=status,value,lost_reason,source,segmento&${filtros.join("&")}`
+      )) as Array<{ status: string; value: number | string; lost_reason: string | null }>;
       const total = leads.length;
       const emAberto = leads
         .filter((l) => !["closed", "lost"].includes(l.status))
@@ -183,14 +272,16 @@ function criarServidor() {
     }
   );
 
-  server.tool(
+  read(
     "consultar_prompts",
     "Lista agentes e versões de prompt configuradas.",
     {
       agent_id: z.string().uuid().optional(),
     },
     async (args) => {
-      const filtro = args.agent_id ? `id=eq.${args.agent_id}` : `workspace_id=eq.${WORKSPACE_ID}`;
+      const filtro = args.agent_id
+        ? `id=eq.${args.agent_id}`
+        : `workspace_id=eq.${WORKSPACE_ID}`;
       const agentes = await sbGet(
         `ai_agents?select=id,nome,tipo,modelo,ativo,versao_ativa,system_prompt&${filtro}`
       );
@@ -200,6 +291,216 @@ function criarServidor() {
       await auditar("consultar_prompts", args);
       return texto({ agentes, versoes });
     }
+  );
+
+  read(
+    "comparar_prompts",
+    "Compara duas versões de prompt de um agente.",
+    {
+      agent_id: z.string().uuid(),
+      versao_a: z.number().int().min(1),
+      versao_b: z.number().int().min(1),
+    },
+    async (args) => {
+      const a = await buscarVersao(args.agent_id, args.versao_a);
+      const b = await buscarVersao(args.agent_id, args.versao_b);
+      await auditar("comparar_prompts", args);
+      return texto({
+        versao_a: { versao: a.versao, prompt: a.system_prompt, motivo: a.motivo },
+        versao_b: { versao: b.versao, prompt: b.system_prompt, motivo: b.motivo },
+      });
+    }
+  );
+
+  write(
+    "criar_versao_prompt",
+    "Cria uma versão RASCUNHO do prompt (não ativa).",
+    {
+      agent_id: z.string().uuid(),
+      system_prompt: z.string().min(20),
+      motivo: z.string().min(3),
+    },
+    async (args) => {
+      const agente = await buscarAgente(args.agent_id);
+      const ultimas = (await sbGet(
+        `ai_agent_versions?select=versao&agent_id=eq.${args.agent_id}&order=versao.desc&limit=1`
+      )) as Array<{ versao: number }>;
+      const proxima = Math.max(Number(agente.versao_ativa) || 1, ultimas[0]?.versao ?? 0) + 1;
+      const criada = await sbWrite("ai_agent_versions", "POST", {
+        workspace_id: WORKSPACE_ID,
+        agent_id: args.agent_id,
+        versao: proxima,
+        system_prompt: args.system_prompt,
+        parametros: { modelo: agente.modelo, temperatura: agente.temperatura },
+        motivo: args.motivo,
+      });
+      await auditar("criar_versao_prompt", args, "mcp_criar_versao");
+      return texto({ ok: true, versao: proxima, registro: criada });
+    }
+  );
+
+  write(
+    "ativar_versao_prompt",
+    "Ativa uma versão existente. Exige confirmação textual exata do operador.",
+    {
+      agent_id: z.string().uuid(),
+      versao: z.number().int().min(1),
+      confirmacao: z.string().min(5),
+    },
+    async (args) => {
+      const agente = await buscarAgente(args.agent_id);
+      const versao = await buscarVersao(args.agent_id, args.versao);
+      const esperado = `ATIVAR v${args.versao} ${agente.nome}`;
+      if (args.confirmacao.trim() !== esperado) {
+        throw new Error(
+          `Confirmação inválida. Para aplicar, peça ao operador digitar exatamente: ${esperado}`
+        );
+      }
+      await sbWrite(`ai_agents?id=eq.${args.agent_id}`, "PATCH", {
+        system_prompt: versao.system_prompt,
+        versao_ativa: args.versao,
+      });
+      await auditar("ativar_versao_prompt", args, "mcp_ativar_versao", args.confirmacao);
+      return texto({ ok: true, agente: agente.nome, versao_ativa: args.versao });
+    },
+    true
+  );
+
+  write(
+    "pausar_agente",
+    "Pausa um agente. Exige confirmação textual exata.",
+    {
+      agent_id: z.string().uuid(),
+      confirmacao: z.string().min(5),
+    },
+    async (args) => {
+      const agente = await buscarAgente(args.agent_id);
+      const esperado = `PAUSAR ${agente.nome}`;
+      if (args.confirmacao.trim() !== esperado) {
+        throw new Error(`Confirmação inválida. Digite exatamente: ${esperado}`);
+      }
+      await sbWrite(`ai_agents?id=eq.${args.agent_id}`, "PATCH", { ativo: false });
+      await auditar("pausar_agente", args, "mcp_pausar_agente", args.confirmacao);
+      return texto({ ok: true, agente: agente.nome, ativo: false });
+    },
+    true
+  );
+
+  write(
+    "retomar_agente",
+    "Retoma um agente pausado. Exige confirmação textual exata.",
+    {
+      agent_id: z.string().uuid(),
+      confirmacao: z.string().min(5),
+    },
+    async (args) => {
+      const agente = await buscarAgente(args.agent_id);
+      const esperado = `RETOMAR ${agente.nome}`;
+      if (args.confirmacao.trim() !== esperado) {
+        throw new Error(`Confirmação inválida. Digite exatamente: ${esperado}`);
+      }
+      await sbWrite(`ai_agents?id=eq.${args.agent_id}`, "PATCH", { ativo: true });
+      await auditar("retomar_agente", args, "mcp_retomar_agente", args.confirmacao);
+      return texto({ ok: true, agente: agente.nome, ativo: true });
+    }
+  );
+
+  write(
+    "atualizar_base_conhecimento",
+    "Adiciona ou remove um item da base de conhecimento do agente.",
+    {
+      agent_id: z.string().uuid(),
+      operacao: z.enum(["add", "remove"]),
+      titulo: z.string().optional(),
+      conteudo: z.string().optional(),
+      item_id: z.string().uuid().optional(),
+      confirmacao: z.string().optional(),
+    },
+    async (args) => {
+      if (args.operacao === "add") {
+        if (!args.titulo || !args.conteudo) {
+          throw new Error("Para adicionar, informe título e conteúdo");
+        }
+        const item = await sbWrite("ai_agent_knowledge", "POST", {
+          workspace_id: WORKSPACE_ID,
+          agent_id: args.agent_id,
+          titulo: args.titulo,
+          conteudo: args.conteudo,
+          origem: "mcp",
+        });
+        await auditar("atualizar_base_conhecimento", args, "mcp_add_conhecimento");
+        return texto({ ok: true, item });
+      }
+
+      if (!args.item_id) throw new Error("Para remover, informe item_id");
+      const esperado = `REMOVER ${args.item_id}`;
+      if ((args.confirmacao || "").trim() !== esperado) {
+        throw new Error(`Confirmação inválida. Digite exatamente: ${esperado}`);
+      }
+      await sbWrite(`ai_agent_knowledge?id=eq.${args.item_id}`, "DELETE", undefined, "return=minimal");
+      await auditar("atualizar_base_conhecimento", args, "mcp_remove_conhecimento", args.confirmacao);
+      return texto({ ok: true, removido: args.item_id });
+    },
+    true
+  );
+
+  write(
+    "criar_followup",
+    "Cria um follow-up para um lead.",
+    {
+      lead_id: z.string().uuid(),
+      descricao: z.string().min(3),
+      due_date: z.string().min(10),
+    },
+    async (args) => {
+      const dono = await donoDoWorkspace();
+      if (!dono) throw new Error("Workspace sem owner");
+      const criado = await sbWrite("follow_ups", "POST", {
+        workspace_id: WORKSPACE_ID,
+        user_id: dono,
+        lead_id: args.lead_id,
+        descricao: args.descricao,
+        due_date: args.due_date,
+      });
+      await auditar("criar_followup", args, "mcp_criar_followup");
+      return texto({ ok: true, followup: criado });
+    }
+  );
+
+  write(
+    "atualizar_status_lead",
+    "Move um lead de estágio. Exige confirmação textual exata.",
+    {
+      lead_id: z.string().uuid(),
+      status: z.enum(["new", "contacted", "negotiation", "closed", "lost"]),
+      motivo: z.string().optional(),
+      confirmacao: z.string().min(5),
+    },
+    async (args) => {
+      const leads = (await sbGet(
+        `leads?select=id,name,status&workspace_id=eq.${WORKSPACE_ID}&id=eq.${args.lead_id}&limit=1`
+      )) as Array<{ id: string; name: string; status: string }>;
+      if (!leads.length) throw new Error("Lead não encontrado");
+      const lead = leads[0];
+      const esperado = `STATUS ${args.lead_id} ${args.status}`;
+      if (args.confirmacao.trim() !== esperado) {
+        throw new Error(`Confirmação inválida. Digite exatamente: ${esperado}`);
+      }
+      const dono = await donoDoWorkspace();
+      const patch: Record<string, unknown> = { status: args.status };
+      if (args.status === "lost" && args.motivo) patch.lost_reason = args.motivo;
+      await sbWrite(`leads?id=eq.${args.lead_id}`, "PATCH", patch);
+      await sbWrite("stage_history", "POST", {
+        workspace_id: WORKSPACE_ID,
+        user_id: dono,
+        lead_id: args.lead_id,
+        de: lead.status,
+        para: args.status,
+      });
+      await auditar("atualizar_status_lead", args, "mcp_status_lead", args.confirmacao);
+      return texto({ ok: true, lead: lead.name, de: lead.status, para: args.status });
+    },
+    true
   );
 
   return server;
