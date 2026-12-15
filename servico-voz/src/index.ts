@@ -15,6 +15,9 @@ const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || "gemini-3.1-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY || "";
 const RECORDINGS_DIR = process.env.RECORDINGS_DIR || "/data/recordings";
 const OUTGOING_DIR = process.env.OUTGOING_DIR || "/var/spool/asterisk/outgoing";
+const OUTGOING_STAGING = path.join(OUTGOING_DIR, ".staging");
+const ASTERISK_UID = Number(process.env.ASTERISK_UID || 1000);
+const ASTERISK_GID = Number(process.env.ASTERISK_GID || 1000);
 const SIP_ENDPOINT = process.env.SIP_ENDPOINT || "sobreip-endpoint";
 const VOICE_API_TOKEN = process.env.VOICE_API_TOKEN || "";
 const VOICE_NAME = process.env.VOICE_NAME || "Aoede";
@@ -173,8 +176,15 @@ function audioSocketFrame(tipo: number, payload: Buffer): Buffer {
   return Buffer.concat([cabecalho, payload]);
 }
 
-function wavDeAmostras(amostras: number[]): Buffer {
-  const dados = int16ToBuffer(amostras);
+function wavEstereo(cliente: number[], agente: number[]): Buffer {
+  const quadros = Math.max(cliente.length, agente.length);
+  const dados = Buffer.alloc(quadros * 4);
+  for (let i = 0; i < quadros; i++) {
+    const esquerda = Math.max(-32768, Math.min(32767, Math.round(cliente[i] || 0)));
+    const direita = Math.max(-32768, Math.min(32767, Math.round(agente[i] || 0)));
+    dados.writeInt16LE(esquerda, i * 4);
+    dados.writeInt16LE(direita, i * 4 + 2);
+  }
   const cabecalho = Buffer.alloc(44);
   cabecalho.write("RIFF", 0);
   cabecalho.writeUInt32LE(36 + dados.length, 4);
@@ -182,18 +192,18 @@ function wavDeAmostras(amostras: number[]): Buffer {
   cabecalho.write("fmt ", 12);
   cabecalho.writeUInt32LE(16, 16);
   cabecalho.writeUInt16LE(1, 20);
-  cabecalho.writeUInt16LE(1, 22);
+  cabecalho.writeUInt16LE(2, 22);
   cabecalho.writeUInt32LE(8000, 24);
-  cabecalho.writeUInt32LE(16000, 28);
-  cabecalho.writeUInt16LE(2, 32);
+  cabecalho.writeUInt32LE(32000, 28);
+  cabecalho.writeUInt16LE(4, 32);
   cabecalho.writeUInt16LE(16, 34);
   cabecalho.write("data", 36);
   cabecalho.writeUInt32LE(dados.length, 40);
   return Buffer.concat([cabecalho, dados]);
 }
 
-function salvarWav(caminho: string, amostras: number[]) {
-  fs.writeFileSync(caminho, wavDeAmostras(amostras));
+function salvarWav(caminho: string, cliente: number[], agente: number[]) {
+  fs.writeFileSync(caminho, wavEstereo(cliente, agente));
 }
 
 function somenteDigitos(valor: string | null | undefined): string {
@@ -310,6 +320,15 @@ const metaServer = http.createServer(async (req, res) => {
       });
 
       fs.mkdirSync(OUTGOING_DIR, { recursive: true });
+      fs.mkdirSync(OUTGOING_STAGING, { recursive: true });
+      try {
+        fs.chownSync(OUTGOING_DIR, ASTERISK_UID, ASTERISK_GID);
+        fs.chmodSync(OUTGOING_DIR, 0o770);
+        fs.chownSync(OUTGOING_STAGING, ASTERISK_UID, ASTERISK_GID);
+        fs.chmodSync(OUTGOING_STAGING, 0o770);
+      } catch (erro) {
+        console.error("VOZ: não foi possível ajustar permissões do spool", erro);
+      }
       const agora = Date.now();
       for (const nomeArquivo of fs.readdirSync(OUTGOING_DIR)) {
         if (!nomeArquivo.endsWith(".call")) continue;
@@ -332,10 +351,22 @@ const metaServer = http.createServer(async (req, res) => {
         `Data: ${callId},127.0.0.1:${PORT}`,
         "",
       ].join("\n");
-      const temporario = path.join(OUTGOING_DIR, `.${callId}.tmp`);
+      // Grava primeiro fora do diretório vigiado pelo Asterisk e move pronto.
+      // Isso evita o Asterisk ler o arquivo temporário e disparar 2 chamadas.
+      const temporario = path.join(OUTGOING_STAGING, `${callId}.call`);
       const destino = path.join(OUTGOING_DIR, `${callId}.call`);
-      fs.writeFileSync(temporario, conteudo, { mode: 0o644 });
+      fs.writeFileSync(temporario, conteudo, { mode: 0o660 });
+      try {
+        fs.chownSync(temporario, ASTERISK_UID, ASTERISK_GID);
+      } catch {
+        // ignore
+      }
       fs.renameSync(temporario, destino);
+      try {
+        fs.chownSync(destino, ASTERISK_UID, ASTERISK_GID);
+      } catch {
+        // ignore
+      }
       setTimeout(() => {
         try {
           fs.unlinkSync(destino);
@@ -984,6 +1015,7 @@ const servidor = net.createServer((socket) => {
   let geminiIniciado = false;
   let bufferAudio: number[] = [];
   let gravacao: number[] = [];
+  let gravacaoAgente: number[] = [];
   let filaSaida: number[] = [];
   let transcricaoEntrada = "";
   let transcricaoSaida = "";
@@ -1013,6 +1045,8 @@ const servidor = net.createServer((socket) => {
 
     const bloco = filaSaida.splice(0, 160);
     while (bloco.length < 160) bloco.push(0);
+    // canal direito da gravação: áudio da IA (inclui silêncio de pré-buffer)
+    gravacaoAgente.push(...bloco);
     enviarParaAsterisk(bloco);
 
     if (filaSaida.length === 0 && turnoCompleto) {
@@ -1082,16 +1116,18 @@ const servidor = net.createServer((socket) => {
       // ignore
     }
     let wav = Buffer.alloc(0);
+    const duracaoAmostras = Math.max(gravacao.length, gravacaoAgente.length);
     try {
       const base = path.join(RECORDINGS_DIR, uuid);
-      salvarWav(`${base}.wav`, gravacao);
+      salvarWav(`${base}.wav`, gravacao, gravacaoAgente);
       wav = fs.readFileSync(`${base}.wav`);
       fs.writeFileSync(
         `${base}.json`,
         JSON.stringify(
           {
             call_id: uuid,
-            duracao_amostras_8k: gravacao.length,
+            duracao_amostras_8k: duracaoAmostras,
+            canais: "esquerda=cliente, direita=agente",
             entrada: transcricaoEntrada,
             saida: transcricaoSaida,
             encerrada_em: new Date().toISOString(),
@@ -1104,12 +1140,14 @@ const servidor = net.createServer((socket) => {
       console.error("VOZ: falha ao salvar gravação", erro);
     }
     const meta = chamadasMeta.get(uuid.toLowerCase());
-    chamadasMeta.delete(uuid.toLowerCase());
-    if (gravacao.length > 8000) {
+    // Mantém a metadata por alguns minutos para o caso de o Asterisk abrir
+    // uma segunda conexão com o mesmo UUID (evita perder lead/telefone).
+    setTimeout(() => chamadasMeta.delete(uuid.toLowerCase()), 10 * 60 * 1000);
+    if (duracaoAmostras > 8000) {
       void registrarNoCrm({
         callId: uuid,
         meta,
-        duracaoS: Math.round(gravacao.length / 8000),
+        duracaoS: Math.round(duracaoAmostras / 8000),
         entrada: transcricaoEntrada,
         saida: transcricaoSaida,
         wav,

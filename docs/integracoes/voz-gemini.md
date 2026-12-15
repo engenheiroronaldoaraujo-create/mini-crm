@@ -19,8 +19,11 @@ agendamento no calendário).
   - `127.0.0.1:9090` e `127.0.0.1:9091` no host; **não expor publicamente**.
   - O domínio `https://voice.212.47.78.236.nip.io` é publicado pelo Caddy e só deve
     ser usado pela API autenticada do CRM.
-  - Grava WAV + JSON em `/data/recordings` e envia o WAV ao bucket privado
-    `recordings/<workspace_id>/<call_id>.wav`.
+  - Grava WAV **estéreo** + JSON em `/data/recordings` e envia o WAV ao bucket
+    privado `recordings/<workspace_id>/<call_id>.wav`.
+    Canal esquerdo = cliente; canal direito = IA.
+  - Mantém a metadata da chamada por 10 min após o término para tolerar uma
+    eventual segunda conexão do Asterisk com o mesmo UUID.
 
 ## Fluxo de ligação ativa (CRM → lead)
 
