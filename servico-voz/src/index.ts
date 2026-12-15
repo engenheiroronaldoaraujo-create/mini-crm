@@ -258,14 +258,24 @@ type ItemFilaChamada = {
   callId: string;
   telefone: string;
   discagem: string;
+  tentativas: number;
+  conectada?: boolean;
 };
 
 const filaChamadas: ItemFilaChamada[] = [];
 let chamadaEmAndamento: string | null = null;
+let itemEmAndamento: ItemFilaChamada | null = null;
 let timerChamadaEmAndamento: NodeJS.Timeout | null = null;
 const ESPERA_ATENDIMENTO_MS = Number(
   process.env.VOICE_CALL_TIMEOUT_MS || 50_000
 );
+const MAX_TENTATIVAS = Math.max(
+  1,
+  Number(process.env.VOICE_MAX_ATTEMPTS || 2)
+);
+const RETRY_DELAY_MS = Number(process.env.VOICE_RETRY_DELAY_MS || 30_000);
+const IDLE_TIMEOUT_MS =
+  Number(process.env.VOICE_IDLE_SECONDS || 75) * 1000;
 
 function prepararSpool() {
   fs.mkdirSync(OUTGOING_DIR, { recursive: true });
@@ -333,12 +343,34 @@ function liberarFila(callId: string, motivo: string) {
   const id = callId.toLowerCase();
   if (chamadaEmAndamento !== id) return;
   chamadaEmAndamento = null;
+  const item = itemEmAndamento;
+  itemEmAndamento = null;
   if (timerChamadaEmAndamento) {
     clearTimeout(timerChamadaEmAndamento);
     timerChamadaEmAndamento = null;
   }
+
+  const deveRetentar =
+    item &&
+    !item.conectada &&
+    item.tentativas < MAX_TENTATIVAS;
+
+  if (deveRetentar && item) {
+    console.log(
+      `VOZ: reagendando ${item.discagem} para nova tentativa em ${Math.round(
+        RETRY_DELAY_MS / 1000
+      )}s (${item.tentativas + 1}/${MAX_TENTATIVAS})`
+    );
+    setTimeout(() => {
+      filaChamadas.push({ ...item, conectada: false });
+      processarFila();
+    }, RETRY_DELAY_MS);
+  }
+
   console.log(
-    `VOZ: fila liberada (${motivo}); pendentes=${filaChamadas.length}`
+    `VOZ: fila liberada (${motivo}); pendentes=${filaChamadas.length}${
+      deveRetentar ? " + retry agendado" : ""
+    }`
   );
   setTimeout(processarFila, 1000);
 }
@@ -346,6 +378,7 @@ function liberarFila(callId: string, motivo: string) {
 function marcarChamadaConectada(callId: string) {
   const id = callId.toLowerCase();
   if (chamadaEmAndamento !== id) return;
+  if (itemEmAndamento) itemEmAndamento.conectada = true;
   if (timerChamadaEmAndamento) {
     clearTimeout(timerChamadaEmAndamento);
     timerChamadaEmAndamento = null;
@@ -356,6 +389,9 @@ function processarFila() {
   if (chamadaEmAndamento || !filaChamadas.length) return;
   const item = filaChamadas.shift();
   if (!item) return;
+  item.tentativas += 1;
+  item.conectada = false;
+  itemEmAndamento = item;
   chamadaEmAndamento = item.callId;
   // Limpa metadata de chamadas que nunca chegaram a conectar.
   setTimeout(
@@ -365,11 +401,12 @@ function processarFila() {
   try {
     escreverCallFile(item);
     console.log(
-      `VOZ: ligação ativa ${item.callId} -> ${item.discagem} (restantes=${filaChamadas.length})`
+      `VOZ: ligação ativa ${item.callId} -> ${item.discagem} (tentativa ${item.tentativas}/${MAX_TENTATIVAS}, restantes=${filaChamadas.length})`
     );
   } catch (erro) {
     console.error("VOZ: falha ao escrever call file", erro);
     chamadaEmAndamento = null;
+    itemEmAndamento = null;
     setTimeout(processarFila, 1000);
     return;
   }
@@ -454,7 +491,13 @@ const metaServer = http.createServer(async (req, res) => {
         empresa: corpo.empresa ? String(corpo.empresa) : undefined,
       });
 
-      filaChamadas.push({ callId, telefone, discagem });
+      filaChamadas.push({
+        callId,
+        telefone,
+        discagem,
+        tentativas: 0,
+        conectada: false,
+      });
       console.log(
         `VOZ: ligação ${callId} na fila -> ${discagem} (pendentes=${filaChamadas.length})`
       );
@@ -1193,6 +1236,7 @@ const servidor = net.createServer((socket) => {
   let prebuffering = true;
   let turnoCompleto = false;
   let ultimoTick = Date.now();
+  let ultimaAtividade = Date.now();
   let bargeinContador = 0;
   let slotsDaChamada: Slot[] = [];
   const downsampler = new Downsampler3x();
@@ -1258,6 +1302,7 @@ const servidor = net.createServer((socket) => {
 
   let timerEncerramento: NodeJS.Timeout | null = null;
   let timerDuracaoMaxima: NodeJS.Timeout | null = null;
+  let timerInatividade: NodeJS.Timeout | null = null;
 
   const encerrarLigacao = (motivo: string) => {
     if (encerrado) return;
@@ -1289,10 +1334,23 @@ const servidor = net.createServer((socket) => {
     timerEncerramento = setTimeout(tentar, atrasoMs);
   };
 
+  timerInatividade = setInterval(() => {
+    if (encerrado) return;
+    if (Date.now() - ultimaAtividade > IDLE_TIMEOUT_MS) {
+      console.log(
+        `VOZ: inatividade de ${Math.round(
+          IDLE_TIMEOUT_MS / 1000
+        )}s; encerrando ${uuid}`
+      );
+      encerrarLigacao("inatividade");
+    }
+  }, 5000);
+
   const finalizar = () => {
     if (encerrado) return;
     encerrado = true;
     clearInterval(relogio);
+    if (timerInatividade) clearInterval(timerInatividade);
     if (timerEncerramento) clearTimeout(timerEncerramento);
     if (timerDuracaoMaxima) clearTimeout(timerDuracaoMaxima);
     try {
@@ -1521,6 +1579,13 @@ const servidor = net.createServer((socket) => {
             }
 
             const conteudo = mensagem?.serverContent;
+            if (
+              conteudo?.modelTurn ||
+              conteudo?.inputTranscription ||
+              conteudo?.outputTranscription
+            ) {
+              ultimaAtividade = Date.now();
+            }
             if (conteudo?.interrupted) {
               filaSaida = [];
               prebuffering = true;
@@ -1616,8 +1681,10 @@ const servidor = net.createServer((socket) => {
         if (!amostras.length) continue;
         gravacao.push(...amostras);
         bufferAudio.push(...amostras);
+        const nivelAudio = rms(amostras);
+        if (nivelAudio > 350) ultimaAtividade = Date.now();
 
-        if (rms(amostras) > BARGEIN_RMS) {
+        if (nivelAudio > BARGEIN_RMS) {
           bargeinContador++;
           if (bargeinContador >= BARGEIN_FRAMES && filaSaida.length) {
             filaSaida = [];

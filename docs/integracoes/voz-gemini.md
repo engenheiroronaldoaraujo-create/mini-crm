@@ -37,13 +37,13 @@ agendamento no calendário).
 4. O serviço de voz grava um call file em `/var/spool/asterisk/outgoing` com:
    - `Channel: PJSIP/<DDD+número>@sobreip-endpoint`
    - `Application: AudioSocket(<call_id>,127.0.0.1:9090)`
-4. O Asterisk disca pelo tronco SobreIP. A SoBreIP aceita o formato **nacional**
+5. O Asterisk disca pelo tronco SobreIP. A SoBreIP aceita o formato **nacional**
    (`15996575288`), sem o código `55`; o serviço remove `55`/`0` antes de discar.
-5. Ao atender, o Asterisk envia o frame UUID ao AudioSocket. O serviço busca a
+6. Ao atender, o Asterisk envia o frame UUID ao AudioSocket. O serviço busca a
    metadata da chamada (lead, workspace, nome, empresa), monta o prompt com os
    horários disponíveis e conecta no Gemini Live.
-6. A Sofia inicia a conversa sozinha (`sendClientContent` após o `onopen`).
-7. Ao encerrar, o serviço:
+7. A Sofia inicia a conversa sozinha (`sendClientContent` após o `onopen`).
+8. Ao encerrar, o serviço:
    - salva o WAV local e envia a gravação ao bucket `recordings`;
    - cria `call_records` com duração, direção, telefone, resultado e custo;
    - grava `call_transcriptions` (cliente/agente);
