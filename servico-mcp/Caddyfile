@@ -1,0 +1,8 @@
+mcp.212.47.78.236.nip.io {
+  encode gzip
+  header {
+    Strict-Transport-Security "max-age=31536000"
+    X-Content-Type-Options "nosniff"
+  }
+  reverse_proxy mcp:3100
+}
