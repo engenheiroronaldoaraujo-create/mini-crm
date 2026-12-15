@@ -1,38 +1,107 @@
 # Voz — Asterisk + AudioSocket + Gemini Live (F5)
 
-Status: **infraestrutura no ar e áudio Gemini validado** (falta teste de chamada atendida).
+Status: **ligações receptivas e ativas funcionando**, com registro completo no CRM
+(`call_records`, transcrição, gravação no Storage, resumo/qualificação no lead e
+agendamento no calendário).
 
 ## Componentes
 
 - `uana-asterisk` — Asterisk 20 em `network_mode: host`, registrado no tronco SobreIP.
   - Registro verificado: `sobreip-reg` → `Registered`.
-  - Dialplan `uana-in`: atende, abre `AudioSocket(uuid,127.0.0.1:9090)`.
+  - Dialplan `uana-in`: atende, registra metadados no serviço de voz e abre
+    `AudioSocket(uuid,127.0.0.1:9090)`.
+  - Dialplan `uana-out`: chamadas manuais de saída.
+  - Spool de chamadas ativas montado em `/root/uana/asterisk/outgoing`.
   - Portas liberadas no UFW: `5060/udp` e `10000:10100/udp`.
-- `uana-voice` — serviço Node em `:9090`:
-  - Recebe PCM 8 kHz do Asterisk (AudioSocket tipo `0x10`).
-  - Reamostra 8k→16k e envia ao Gemini Live.
-  - Recebe áudio 24k, reamostra para 8k e devolve em blocos de 20 ms.
-  - Barge-in local por RMS + `interrupted` do Gemini.
-  - Grava WAV + transcrição em `/data/recordings` (volume `uana-voz_voice_data`).
+- `uana-voice` — serviço Node:
+  - `:9090` — AudioSocket (recebe PCM 8 kHz, envia áudio de volta em blocos de 20 ms).
+  - `:9091` — API interna de metadados e disparo de ligação ativa.
+  - `127.0.0.1:9090` e `127.0.0.1:9091` no host; **não expor publicamente**.
+  - O domínio `https://voice.212.47.78.236.nip.io` é publicado pelo Caddy e só deve
+    ser usado pela API autenticada do CRM.
+  - Grava WAV + JSON em `/data/recordings` e envia o WAV ao bucket privado
+    `recordings/<workspace_id>/<call_id>.wav`.
 
-## Configuração
+## Fluxo de ligação ativa (CRM → lead)
 
-Segredos (chmod 600, fora do repo):
+1. No funil ou no card do lead, o usuário clica em **Ligar com IA**.
+2. `POST /api/voice/outreach` (Vercel) autentica o usuário, valida o papel e envia
+   `POST https://voice.212.47.78.236.nip.io/call` com `Authorization: Bearer $VOICE_API_TOKEN`.
+3. O serviço de voz grava um call file em `/var/spool/asterisk/outgoing` com:
+   - `Channel: PJSIP/<DDD+número>@sobreip-endpoint`
+   - `Application: AudioSocket(<call_id>,127.0.0.1:9090)`
+4. O Asterisk disca pelo tronco SobreIP. A SoBreIP aceita o formato **nacional**
+   (`15996575288`), sem o código `55`; o serviço remove `55`/`0` antes de discar.
+5. Ao atender, o Asterisk envia o frame UUID ao AudioSocket. O serviço busca a
+   metadata da chamada (lead, workspace, nome, empresa), monta o prompt com os
+   horários disponíveis e conecta no Gemini Live.
+6. A Sofia inicia a conversa sozinha (`sendClientContent` após o `onopen`).
+7. Ao encerrar, o serviço:
+   - salva o WAV local e envia a gravação ao bucket `recordings`;
+   - cria `call_records` com duração, direção, telefone, resultado e custo;
+   - grava `call_transcriptions` (cliente/agente);
+   - analisa a transcrição com Gemini `gemini-3.1-flash-lite` e extrai
+     `resumo`, `dados` e eventual `agendamento`;
+   - atualiza `leads.ai_summary`, `leads.ai_data`, `leads.ai_next_action` e
+     `leads.ai_contacted_at`; move `new` → `contacted` quando aplicável;
+   - cria `appointments` quando o lead confirmou um horário disponível;
+   - insere `interactions` (tipo `call`) e `usage_records` (`recurso = voz_live`).
 
-- `/root/uana/secrets/sip.env` — host/porta/usuário/senha/DID SobreIP
-- `/root/uana/secrets/voice.env` — `GEMINI_API_KEY`, `VOICE_MODEL`, `VOICE_PORT`
+## Endpoints do serviço de voz
 
-**Modelo correto:** `gemini-3.8-live` (o nome `gemini-live-2.5-flash-native-audio`
-não existe neste projeto). O SDK exige também `httpOptions.apiVersion = "v1beta"`
-explícito para WebSocket — sem isso o `live.connect` retorna 404 mesmo com a chave válida.
+| Método | Rota | Uso |
+|---|---|---|
+| `GET` | `/health` | Healthcheck (modelo de voz e de texto). |
+| `GET` | `/register?uuid=&telefone=&lead_id=&workspace_id=&nome=&empresa=&direcao=` | Metadados da chamada; usado pelo dialplan e antes de ligações ativas. |
+| `POST` | `/call` | Enfileira ligação ativa. Exige `Authorization: Bearer $VOICE_API_TOKEN`. Body: `{telefone, lead_id, workspace_id, nome, empresa}`. |
 
-Validado com áudio: `OPEN gemini-3.8-live` → transcrição "Olá, teste de voz." →
-vários blocos `inlineData` de áudio 24 kHz → `TURN_COMPLETE`.
+## Variáveis
 
+`/root/uana/secrets/voice.env` (chmod 600):
+
+```env
+GEMINI_API_KEY=...
+VOICE_MODEL=gemini-3.8-live
+GEMINI_TEXT_MODEL=gemini-3.1-flash-lite
+VOICE_PORT=9090
+CALL_META_PORT=9091
+RECORDINGS_DIR=/data/recordings
+OUTGOING_DIR=/var/spool/asterisk/outgoing
+SIP_ENDPOINT=sobreip-endpoint
+VOICE_API_TOKEN=...
+SUPABASE_URL=https://wfcuwrceyrxygdxjpvwj.supabase.co
+SUPABASE_SERVICE_KEY=...
+UANA_WORKSPACE_ID=950c910e-73a6-417d-a023-816a64b32cac
+VOICE_NAME=Charon
+VOICE_PREBUFFER_MS=320
+VOICE_BARGEIN_RMS=3000
+VOICE_BARGEIN_FRAMES=3
+```
+
+Vercel (produção/preview/development):
+
+- `VOICE_API_URL=https://voice.212.47.78.236.nip.io`
+- `VOICE_API_TOKEN=<mesmo token do voice.env>`
+
+## Modelo e SDK
+
+**Modelo correto:** `gemini-3.8-live`. O SDK exige
+`httpOptions.apiVersion = "v1beta"` explícito para WebSocket; sem isso o
+`live.connect` retorna 404 mesmo com a chave válida.
+
+## Cuidados
+
+- O frame UUID é obrigatório: conexões sem UUID são encerradas em 3 s para evitar
+  que scanners na porta 9090 acionem o Gemini.
+- O call file é criado como arquivo temporário e renomeado para `.call`; o serviço
+  remove arquivos antigos do spool após 2 min e agenda limpeza do próprio arquivo.
+- A SoBreIP retorna `404 Not Found` se o número for discado com `55`; use o formato
+  nacional.
+- A gravação é privada; o CRM gera URL assinada por workspace em
+  `/api/voice/recording?callId=...`.
 
 ## Pendências
 
-- Chamadas **ativas** (originate via AMI/ARI) ainda não implementadas.
-- Transferência de chamada para humano.
-- Vínculo da gravação/transcrição ao `call_records`/`lead` (hoje fica no volume).
+- Transferência de chamada ao vivo para humano.
+- Discagem em lote com controle de concorrência por tronco.
 - Rotacionar credenciais SIP/Gemini expostas em chat.
