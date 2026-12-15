@@ -731,6 +731,39 @@ export function LeadDetailsSheet({
               </CardContent>
             </Card>
 
+            {/* Resumo da IA */}
+            {(lead.ai_summary || (lead.ai_data && Object.keys(lead.ai_data).length > 0)) && (
+              <Card className="border-emerald-200 bg-emerald-50/40">
+                <CardContent className="space-y-2 pt-6">
+                  <h4 className="font-semibold text-emerald-900">Resumo da IA</h4>
+                  {lead.ai_summary && (
+                    <p className="text-sm text-slate-700 whitespace-pre-line">
+                      {lead.ai_summary}
+                    </p>
+                  )}
+                  {lead.ai_data && Object.keys(lead.ai_data).length > 0 && (
+                    <dl className="grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
+                      {Object.entries(lead.ai_data).map(([chave, valor]) => (
+                        <div
+                          key={chave}
+                          className="flex gap-2 rounded-md bg-white/70 px-2 py-1"
+                        >
+                          <dt className="font-semibold capitalize text-slate-500">
+                            {chave.replace(/_/g, " ")}:
+                          </dt>
+                          <dd className="min-w-0 break-words text-slate-800">
+                            {typeof valor === "object"
+                              ? JSON.stringify(valor)
+                              : String(valor)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
             {/* Follow-ups */}
             <Card>
               <CardContent className="pt-6 space-y-3">

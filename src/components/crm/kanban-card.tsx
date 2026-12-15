@@ -121,6 +121,11 @@ export function KanbanCard({
               {diasNoEstagio} dias neste estágio
             </p>
           )}
+          {lead.ai_summary && (
+            <p className="mt-1 line-clamp-2 rounded-md bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700">
+              IA: {lead.ai_summary}
+            </p>
+          )}
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className="text-base font-extrabold tracking-tight text-primary">

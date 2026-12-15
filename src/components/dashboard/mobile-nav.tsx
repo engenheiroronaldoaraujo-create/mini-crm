@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, FileBarChart, Users, LogOut, Menu, MessagesSquare, Bot, Gauge } from "lucide-react"
+import { LayoutDashboard, FileBarChart, Users, LogOut, Menu, MessagesSquare, Bot, Gauge, CalendarDays } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import {
@@ -76,6 +76,18 @@ export function MobileNav() {
               >
                 <MessagesSquare className="mr-2 h-4 w-4" />
                 Conversas
+              </Button>
+            </Link>
+            <Link href="/calendario" onClick={() => setOpen(false)}>
+              <Button
+                variant={pathname === "/calendario" ? "default" : "ghost"}
+                className={cn(
+                  "w-full justify-start",
+                  pathname === "/calendario" && "bg-primary text-primary-foreground"
+                )}
+              >
+                <CalendarDays className="mr-2 h-4 w-4" />
+                Calendário
               </Button>
             </Link>
             <Link href="/agentes" onClick={() => setOpen(false)}>

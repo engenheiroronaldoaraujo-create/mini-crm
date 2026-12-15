@@ -19,6 +19,10 @@ export interface Lead {
   expected_close_date: string | null;
   pipeline_id?: string | null;
   assigned_to?: string | null;
+  ai_summary?: string | null;
+  ai_data?: Record<string, unknown> | null;
+  ai_next_action?: string | null;
+  ai_contacted_at?: string | null;
   observacao: string | null;
   created_at: string;
 }
