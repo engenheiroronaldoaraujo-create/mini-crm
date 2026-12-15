@@ -27,6 +27,18 @@ Nome: `Uana - Evolution inbound + IA` (IDs antigos desativados; ativo: `apeWW3GM
 
 O trigger `ao_inserir_mensagem_conversa` atualiza `conversations.updated_at`.
 
+## Transferência e opt-out (automáticos)
+
+O trigger `detectar_handoff_optout` roda em toda mensagem de entrada:
+
+- **Handoff:** se o texto contém “falar com humano/atendente/pessoa/vendedor/consultor/suporte”,
+  a conversa vira `pendente`, registra em `conversation_assignments` e a IA deixa de responder
+  nas próximas mensagens (a resposta desta mensagem ainda sai, com a despedida da Sofia).
+- **Opt-out:** se o texto contém “sair/parar/descadastrar/remover/não quero receber”,
+  grava em `opt_outs` e encerra a conversa.
+- A checagem também existe no n8n para não responder opt-out.
+
+
 ## Segredos na VPS
 
 - `/root/uana/secrets/supabase.env` — service_role
@@ -61,4 +73,4 @@ POST /webhook/set/{instancia}
 - Rotacionar as chaves expostas em ferramentas de auditoria (service_role, Evolution e Gemini)
 - Restringir a porta 8080 e colocar HTTPS na Evolution/n8n
 - Migrar para WhatsApp Cloud API oficial antes de produção
-- Transferência para humano e opt-out ainda não gravam registro próprio
+- Mapear contatos `@lid` para o telefone real (hoje viram conversa separada)
