@@ -891,7 +891,7 @@ async function registrarNoCrm(dados: {
     }
 
     let agendamentoCriado = false;
-    if (lead && leadId && analise?.agendamento) {
+    if (analise?.agendamento) {
       try {
         await sbFetch("appointments", {
           method: "POST",
@@ -899,7 +899,9 @@ async function registrarNoCrm(dados: {
           body: JSON.stringify({
             workspace_id: workspaceId,
             lead_id: leadId,
-            title: `Apresentação — ${lead.name}`,
+            title: `Apresentação — ${
+              lead?.name || dados.meta?.nome || dados.meta?.telefone || "Lead"
+            }`,
             start_at: analise.agendamento.inicio,
             end_at: analise.agendamento.fim,
             status: "agendado",

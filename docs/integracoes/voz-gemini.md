@@ -96,8 +96,11 @@ Vercel (produção/preview/development):
 
 - O frame UUID é obrigatório: conexões sem UUID são encerradas em 3 s para evitar
   que scanners na porta 9090 acionem o Gemini.
-- O call file é criado como arquivo temporário e renomeado para `.call`; o serviço
-  remove arquivos antigos do spool após 2 min e agenda limpeza do próprio arquivo.
+- O call file é criado em `outgoing/.staging` e só depois movido para
+  `outgoing/*.call`. O usuário do Asterisk (`uid 1000`) precisa ser dono do
+  diretório e dos arquivos; sem isso ele não remove o call file e a mesma chamada
+  pode ser disparada duas vezes. O serviço ajusta dono/permissões e remove
+  arquivos antigos após 2 min.
 - A SoBreIP retorna `404 Not Found` se o número for discado com `55`; use o formato
   nacional.
 - A gravação é privada; o CRM gera URL assinada por workspace em
