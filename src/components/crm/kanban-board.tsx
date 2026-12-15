@@ -314,17 +314,26 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
 
   const excluirLoteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      const { error: erroAgenda } = await (supabase as any)
-        .from("appointments")
-        .delete()
-        .in("lead_id", ids)
-      if (erroAgenda) throw erroAgenda
+      // Evita URL/headers gigantes no PostgREST quando há centenas de leads.
+      const tamanhoLote = 50
+      const lotes: string[][] = []
+      for (let i = 0; i < ids.length; i += tamanhoLote) {
+        lotes.push(ids.slice(i, i + tamanhoLote))
+      }
 
-      const { error } = await (supabase as any)
-        .from("leads")
-        .delete()
-        .in("id", ids)
-      if (error) throw error
+      for (const lote of lotes) {
+        const { error: erroAgenda } = await (supabase as any)
+          .from("appointments")
+          .delete()
+          .in("lead_id", lote)
+        if (erroAgenda) throw erroAgenda
+
+        const { error } = await (supabase as any)
+          .from("leads")
+          .delete()
+          .in("id", lote)
+        if (error) throw error
+      }
     },
     onSuccess: (_dados, ids) => {
       toast({ title: `${ids.length} lead(s) apagado(s).` })
