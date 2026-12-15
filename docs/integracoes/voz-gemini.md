@@ -30,7 +30,11 @@ agendamento no calendário).
 1. No funil ou no card do lead, o usuário clica em **Ligar com IA**.
 2. `POST /api/voice/outreach` (Vercel) autentica o usuário, valida o papel e envia
    `POST https://voice.212.47.78.236.nip.io/call` com `Authorization: Bearer $VOICE_API_TOKEN`.
-3. O serviço de voz grava um call file em `/var/spool/asterisk/outgoing` com:
+3. As ligações entram em uma **fila sequencial** no serviço de voz: apenas uma
+   é enviada ao Asterisk por vez. A próxima só é liberada quando a atual termina,
+   falha ou fica 50 s sem atendimento (`VOICE_CALL_TIMEOUT_MS`). O endpoint
+   `/health` mostra `queued` e `active`.
+4. O serviço de voz grava um call file em `/var/spool/asterisk/outgoing` com:
    - `Channel: PJSIP/<DDD+número>@sobreip-endpoint`
    - `Application: AudioSocket(<call_id>,127.0.0.1:9090)`
 4. O Asterisk disca pelo tronco SobreIP. A SoBreIP aceita o formato **nacional**

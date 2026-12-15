@@ -253,6 +253,131 @@ async function lerJson(req: http.IncomingMessage): Promise<any> {
   return texto ? JSON.parse(texto) : {};
 }
 
+// Fila sequencial: apenas uma ligação é escrita no spool por vez.
+type ItemFilaChamada = {
+  callId: string;
+  telefone: string;
+  discagem: string;
+};
+
+const filaChamadas: ItemFilaChamada[] = [];
+let chamadaEmAndamento: string | null = null;
+let timerChamadaEmAndamento: NodeJS.Timeout | null = null;
+const ESPERA_ATENDIMENTO_MS = Number(
+  process.env.VOICE_CALL_TIMEOUT_MS || 50_000
+);
+
+function prepararSpool() {
+  fs.mkdirSync(OUTGOING_DIR, { recursive: true });
+  fs.mkdirSync(OUTGOING_STAGING, { recursive: true });
+  try {
+    fs.chownSync(OUTGOING_DIR, ASTERISK_UID, ASTERISK_GID);
+    fs.chmodSync(OUTGOING_DIR, 0o770);
+    fs.chownSync(OUTGOING_STAGING, ASTERISK_UID, ASTERISK_GID);
+    fs.chmodSync(OUTGOING_STAGING, 0o770);
+  } catch (erro) {
+    console.error("VOZ: não foi possível ajustar permissões do spool", erro);
+  }
+  const agora = Date.now();
+  for (const nomeArquivo of fs.readdirSync(OUTGOING_DIR)) {
+    if (!nomeArquivo.endsWith(".call")) continue;
+    const caminhoArquivo = path.join(OUTGOING_DIR, nomeArquivo);
+    try {
+      const info = fs.statSync(caminhoArquivo);
+      if (agora - info.mtimeMs > 120_000) {
+        fs.unlinkSync(caminhoArquivo);
+        console.log(`VOZ: call file antigo removido ${nomeArquivo}`);
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function escreverCallFile(item: ItemFilaChamada) {
+  prepararSpool();
+  const conteudo = [
+    `Channel: PJSIP/${item.discagem}@${SIP_ENDPOINT}`,
+    "WaitTime: 40",
+    "MaxRetries: 0",
+    "Application: AudioSocket",
+    `Data: ${item.callId},127.0.0.1:${PORT}`,
+    "",
+  ].join("\n");
+  // Grava primeiro fora do diretório vigiado pelo Asterisk e move pronto.
+  // Isso evita o Asterisk ler o arquivo temporário e disparar 2 chamadas.
+  const temporario = path.join(OUTGOING_STAGING, `${item.callId}.call`);
+  const destino = path.join(OUTGOING_DIR, `${item.callId}.call`);
+  fs.writeFileSync(temporario, conteudo, { mode: 0o660 });
+  try {
+    fs.chownSync(temporario, ASTERISK_UID, ASTERISK_GID);
+  } catch {
+    // ignore
+  }
+  fs.renameSync(temporario, destino);
+  try {
+    fs.chownSync(destino, ASTERISK_UID, ASTERISK_GID);
+  } catch {
+    // ignore
+  }
+  setTimeout(() => {
+    try {
+      fs.unlinkSync(destino);
+    } catch {
+      // já removido pelo Asterisk
+    }
+  }, 60_000);
+}
+
+function liberarFila(callId: string, motivo: string) {
+  const id = callId.toLowerCase();
+  if (chamadaEmAndamento !== id) return;
+  chamadaEmAndamento = null;
+  if (timerChamadaEmAndamento) {
+    clearTimeout(timerChamadaEmAndamento);
+    timerChamadaEmAndamento = null;
+  }
+  console.log(
+    `VOZ: fila liberada (${motivo}); pendentes=${filaChamadas.length}`
+  );
+  setTimeout(processarFila, 1000);
+}
+
+function marcarChamadaConectada(callId: string) {
+  const id = callId.toLowerCase();
+  if (chamadaEmAndamento !== id) return;
+  if (timerChamadaEmAndamento) {
+    clearTimeout(timerChamadaEmAndamento);
+    timerChamadaEmAndamento = null;
+  }
+}
+
+function processarFila() {
+  if (chamadaEmAndamento || !filaChamadas.length) return;
+  const item = filaChamadas.shift();
+  if (!item) return;
+  chamadaEmAndamento = item.callId;
+  // Limpa metadata de chamadas que nunca chegaram a conectar.
+  setTimeout(
+    () => chamadasMeta.delete(item.callId.toLowerCase()),
+    15 * 60 * 1000
+  );
+  try {
+    escreverCallFile(item);
+    console.log(
+      `VOZ: ligação ativa ${item.callId} -> ${item.discagem} (restantes=${filaChamadas.length})`
+    );
+  } catch (erro) {
+    console.error("VOZ: falha ao escrever call file", erro);
+    chamadaEmAndamento = null;
+    setTimeout(processarFila, 1000);
+    return;
+  }
+  timerChamadaEmAndamento = setTimeout(() => {
+    liberarFila(item.callId, "sem atendimento/timeout");
+  }, ESPERA_ATENDIMENTO_MS);
+}
+
 const metaServer = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", "http://localhost");
 
@@ -262,7 +387,13 @@ const metaServer = http.createServer(async (req, res) => {
   };
 
   if (url.pathname === "/health") {
-    responder(200, { ok: true, model: MODEL, textModel: TEXT_MODEL });
+    responder(200, {
+      ok: true,
+      model: MODEL,
+      textModel: TEXT_MODEL,
+      queued: filaChamadas.length,
+      active: chamadaEmAndamento,
+    });
     return;
   }
 
@@ -323,64 +454,20 @@ const metaServer = http.createServer(async (req, res) => {
         empresa: corpo.empresa ? String(corpo.empresa) : undefined,
       });
 
-      fs.mkdirSync(OUTGOING_DIR, { recursive: true });
-      fs.mkdirSync(OUTGOING_STAGING, { recursive: true });
-      try {
-        fs.chownSync(OUTGOING_DIR, ASTERISK_UID, ASTERISK_GID);
-        fs.chmodSync(OUTGOING_DIR, 0o770);
-        fs.chownSync(OUTGOING_STAGING, ASTERISK_UID, ASTERISK_GID);
-        fs.chmodSync(OUTGOING_STAGING, 0o770);
-      } catch (erro) {
-        console.error("VOZ: não foi possível ajustar permissões do spool", erro);
-      }
-      const agora = Date.now();
-      for (const nomeArquivo of fs.readdirSync(OUTGOING_DIR)) {
-        if (!nomeArquivo.endsWith(".call")) continue;
-        const caminhoArquivo = path.join(OUTGOING_DIR, nomeArquivo);
-        try {
-          const info = fs.statSync(caminhoArquivo);
-          if (agora - info.mtimeMs > 120_000) {
-            fs.unlinkSync(caminhoArquivo);
-            console.log(`VOZ: call file antigo removido ${nomeArquivo}`);
-          }
-        } catch {
-          // ignore
-        }
-      }
-      const conteudo = [
-        `Channel: PJSIP/${discagem}@${SIP_ENDPOINT}`,
-        "WaitTime: 40",
-        "MaxRetries: 0",
-        "Application: AudioSocket",
-        `Data: ${callId},127.0.0.1:${PORT}`,
-        "",
-      ].join("\n");
-      // Grava primeiro fora do diretório vigiado pelo Asterisk e move pronto.
-      // Isso evita o Asterisk ler o arquivo temporário e disparar 2 chamadas.
-      const temporario = path.join(OUTGOING_STAGING, `${callId}.call`);
-      const destino = path.join(OUTGOING_DIR, `${callId}.call`);
-      fs.writeFileSync(temporario, conteudo, { mode: 0o660 });
-      try {
-        fs.chownSync(temporario, ASTERISK_UID, ASTERISK_GID);
-      } catch {
-        // ignore
-      }
-      fs.renameSync(temporario, destino);
-      try {
-        fs.chownSync(destino, ASTERISK_UID, ASTERISK_GID);
-      } catch {
-        // ignore
-      }
-      setTimeout(() => {
-        try {
-          fs.unlinkSync(destino);
-        } catch {
-          // já removido pelo Asterisk
-        }
-      }, 60_000);
-
-      console.log(`VOZ: ligação ativa enfileirada ${callId} -> ${discagem}`);
-      responder(200, { ok: true, callId, telefone });
+      filaChamadas.push({ callId, telefone, discagem });
+      console.log(
+        `VOZ: ligação ${callId} na fila -> ${discagem} (pendentes=${filaChamadas.length})`
+      );
+      processarFila();
+      responder(200, {
+        ok: true,
+        callId,
+        telefone,
+        posicao:
+          chamadaEmAndamento === callId
+            ? 0
+            : filaChamadas.findIndex((item) => item.callId === callId) + 1,
+      });
     } catch (erro) {
       console.error("VOZ: falha ao enfileirar ligação", erro);
       responder(500, {
@@ -1253,6 +1340,7 @@ const servidor = net.createServer((socket) => {
       });
     }
     console.log(`VOZ: chamada ${uuid} encerrada`);
+    liberarFila(uuid, "chamada encerrada");
   };
 
   let falaInicialEnviada = false;
@@ -1519,6 +1607,7 @@ const servidor = net.createServer((socket) => {
         callId = uuid;
         clearTimeout(timerFallback);
         console.log(`VOZ: AudioSocket UUID ${uuid}`);
+        marcarChamadaConectada(uuid);
         void iniciarGemini();
         continue;
       }
