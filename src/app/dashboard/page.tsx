@@ -12,9 +12,11 @@ import type { LeadStatus } from "@/types/database"
 export default function DashboardPage() {
   const [isNewLeadOpen, setIsNewLeadOpen] = useState(false)
   const [statusInicial, setStatusInicial] = useState<LeadStatus>("new")
+  const [pipelineInicial, setPipelineInicial] = useState("")
 
-  function abrirNovoLead(status: LeadStatus = "new") {
+  function abrirNovoLead(status: LeadStatus = "new", pipelineId?: string) {
     setStatusInicial(status)
+    setPipelineInicial(pipelineId ?? "")
     setIsNewLeadOpen(true)
   }
 
@@ -42,7 +44,12 @@ export default function DashboardPage() {
       <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-slate-100" />}>
         <KanbanBoard onNovoLead={abrirNovoLead} />
       </Suspense>
-      <NewLeadDialog open={isNewLeadOpen} onOpenChange={setIsNewLeadOpen} statusInicial={statusInicial} />
+      <NewLeadDialog
+        open={isNewLeadOpen}
+        onOpenChange={setIsNewLeadOpen}
+        statusInicial={statusInicial}
+        pipelineId={pipelineInicial}
+      />
     </div>
   )
 }

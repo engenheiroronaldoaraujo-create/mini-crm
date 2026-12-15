@@ -29,17 +29,25 @@ import { formatPhone, maskBRLInput, brlMaskToNumber } from "@/lib/utils"
 import { TagPicker } from "@/components/crm/tag-picker"
 import { useEffect, useState } from "react"
 import type { LeadStatus } from "@/types/database"
+import { useEquipe } from "@/hooks/use-equipe"
 
 interface NewLeadDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   statusInicial?: LeadStatus
+  pipelineId?: string
 }
 
-export function NewLeadDialog({ open, onOpenChange, statusInicial = "new" }: NewLeadDialogProps) {
+export function NewLeadDialog({
+  open,
+  onOpenChange,
+  statusInicial = "new",
+  pipelineId,
+}: NewLeadDialogProps) {
   const { toast } = useToast()
   const queryClient = useQueryClient()
   const supabase = createClient()
+  const { workspaceId } = useEquipe()
   const [phoneValue, setPhoneValue] = useState("")
   const [valueMask, setValueMask] = useState("")
   const [tagsSelecionadas, setTagsSelecionadas] = useState<string[]>([])
@@ -82,6 +90,8 @@ export function NewLeadDialog({ open, onOpenChange, statusInicial = "new" }: New
         .insert({
           ...data,
           user_id: user.id,
+          workspace_id: workspaceId || undefined,
+          pipeline_id: pipelineId || undefined,
         })
         .select("id")
         .single()

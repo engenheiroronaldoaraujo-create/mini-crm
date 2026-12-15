@@ -2,10 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createClient } from "@/lib/supabase/client"
+import { useEquipe } from "@/hooks/use-equipe"
 
 export interface Pipeline {
   id: string
   user_id: string
+  workspace_id: string | null
   nome: string
   ordem: number
   created_at: string
@@ -14,17 +16,21 @@ export interface Pipeline {
 export function usePipelines() {
   const supabase = createClient()
   const queryClient = useQueryClient()
+  const { workspaceId } = useEquipe()
 
   const { data: pipelines = [] } = useQuery({
-    queryKey: ["pipelines"],
+    queryKey: ["pipelines", workspaceId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("pipelines")
         .select("*")
+        .eq("workspace_id" as any, workspaceId as any)
         .order("ordem", { ascending: true })
+        .order("created_at", { ascending: true })
       if (error) throw error
       return (data || []) as Pipeline[]
     },
+    enabled: !!workspaceId,
   })
 
   const criar = useMutation({
@@ -36,6 +42,7 @@ export function usePipelines() {
 
       const { error } = await (supabase.from("pipelines") as any).insert({
         user_id: user.id,
+        workspace_id: workspaceId,
         nome: nome.trim(),
         ordem: pipelines.length,
       })
