@@ -813,13 +813,18 @@ async function montarPrompt(
   if (lead?.ai_data && Object.keys(lead.ai_data).length) {
     linhas.push(`- Dados já qualificados: ${JSON.stringify(lead.ai_data)}`);
   }
+  const empresaTexto = empresa || "sua empresa";
   if (ativa) {
     linhas.push(
-      `- Abra a ligação cumprimentando${primeiroNome ? ` ${primeiroNome}` : ""}, diga que é ${nomeAgente}, da AtendaTop, e pergunte se pode falar por alguns minutos.`
+      `\nABERTURA OBRIGATÓRIA (ligação ativa):\n- Comece com uma saudação neutra e UMA única pergunta: "Alô, bom dia/boa tarde. Com quem eu falo?"\n- NÃO presuma o nome da pessoa, NÃO diga o nome do lead, NÃO mencione a AtendaTop e NÃO faça o pitch antes de confirmar com quem está falando.\n- Depois da resposta, pergunte: "Você fala da ${empresaTexto}?"\n- Se a pessoa confirmar que é da empresa, apresente-se como ${nomeAgente}, da AtendaTop, e só então pergunte se pode conversar por alguns minutos.\n- Se a pessoa não for da empresa ou não for o responsável pelo assunto, pergunte o nome e o telefone de quem cuida disso; use a função "salvar_contato_responsavel".\n- Fale devagar, deixe a pessoa responder e faça uma pergunta por vez. Não atropele a conversa.`
+    );
+  } else {
+    linhas.push(
+      `\nABERTURA OBRIGATÓRIA (ligação receptiva):\n- Comece com: "Olá, aqui é ${nomeAgente}, da AtendaTop. Com quem eu falo?"\n- Depois confirme: "Você fala da ${empresaTexto}?" Só siga para a qualificação depois da confirmação.\n- Fale devagar e faça uma pergunta por vez.`
     );
   }
   linhas.push(
-    `\nURA, SETORES E RESPONSÁVEL:\n- Se a ligação for atendida por URA/atendimento eletrônico, ouça as opções com atenção e use a função "enviar_dtmf" para digitar a opção mais adequada. Priorize setores como Comercial, Diretoria, Administrativo, Operações, Manutenção ou Gestão. Use apenas opções que você ouviu; se não houver opção clara, tente "0" para falar com um atendente.\n- Se quem atender não for o responsável pelo assunto, pergunte o nome e o telefone de quem é o responsável, além do setor que cuida disso. Use a função "salvar_contato_responsavel" para gravar no card do lead. Não invente nome, telefone ou setor.\n- Se conseguir ser transferida, continue a conversa normalmente com o responsável.`
+    `\nURA, SETORES E RESPONSÁVEL:\n- Se a ligação for atendida por URA/atendimento eletrônico, ouça as opções com atenção e use a função "enviar_dtmf" para digitar a opção mais adequada. Priorize setores como Comercial, Diretoria, Administrativo, Operações, Manutenção ou Gestão. Use apenas opções que você ouviu; se não houver opção clara, tente "0" para falar com um atendente. A abertura acima deve ser usada quando uma pessoa atender.\n- Se quem atender não for o responsável pelo assunto, pergunte o nome e o telefone de quem é o responsável, além do setor que cuida disso. Use a função "salvar_contato_responsavel" para gravar no card do lead. Não invente nome, telefone ou setor.\n- Se conseguir ser transferida, continue a conversa normalmente com o responsável.`
   );
   linhas.push(
     `\nOBJETIVO:\n1) Entender o segmento da empresa, tamanho da equipe e principal desafio na gestão.\n2) Apresentar brevemente a AtendaTop e propor uma apresentação/demonstração.\n3) Se o lead tiver interesse, ofereça no máximo 2 horários disponíveis por mensagem e só confirme um horário se o lead aceitar explicitamente. Quando confirmar, repita o dia e a hora para validar.\n4) Quando o assunto terminar, o lead se despedir ou disser que não precisa mais, dê uma despedida curta e chame a função "encerrar_ligacao" para desligar. Se o lead pedir humano, diga que vai transferir e chame a função "encerrar_ligacao".`
