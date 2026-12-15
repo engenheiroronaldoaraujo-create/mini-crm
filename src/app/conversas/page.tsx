@@ -1,0 +1,541 @@
+"use client"
+
+import { useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { formatDistanceToNow } from "date-fns"
+import { ptBR } from "date-fns/locale"
+import {
+  ArrowLeft,
+  Bot,
+  MessageSquarePlus,
+  Search,
+  Send,
+  UserRound,
+} from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
+import { useEquipe } from "@/hooks/use-equipe"
+import { useConversas, useMensagens } from "@/hooks/use-conversas"
+import {
+  CANAL_LABEL,
+  STATUS_CONVERSA_LABEL,
+  type CanalConversa,
+  type StatusConversa,
+} from "@/types/conversas"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { useToast } from "@/hooks/use-toast"
+import { formatBRL } from "@/lib/utils"
+
+type FiltroResponsavel = "todos" | "meus" | "ia"
+
+export default function ConversasPage() {
+  const { toast } = useToast()
+  const { workspaceId, usuario, podeEditar } = useEquipe()
+  const { conversas, isLoading, criar, assumir, alterarStatus } = useConversas()
+  const [selecionadaId, setSelecionadaId] = useState<string | null>(null)
+  const [busca, setBusca] = useState("")
+  const [canalFiltro, setCanalFiltro] = useState<string>("todos")
+  const [statusFiltro, setStatusFiltro] = useState<string>("todas")
+  const [responsavelFiltro, setResponsavelFiltro] =
+    useState<FiltroResponsavel>("todos")
+  const [novaAberta, setNovaAberta] = useState(false)
+  const [novaCanal, setNovaCanal] = useState<CanalConversa>("whatsapp")
+  const [novaContato, setNovaContato] = useState("")
+  const [novaLead, setNovaLead] = useState("nenhum")
+
+  const { mensagens, enviar } = useMensagens(selecionadaId, workspaceId)
+  const [texto, setTexto] = useState("")
+
+  const supabase = createClient()
+  const { data: leads = [] } = useQuery({
+    queryKey: ["leads-opcoes-conversa"],
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("leads") as any)
+        .select("id, name, company, phone")
+        .order("name")
+        .limit(500)
+      if (error) throw error
+      return (data || []) as { id: string; name: string; company: string; phone: string }[]
+    },
+  })
+
+  const filtradas = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
+    return conversas.filter((conversa) => {
+      const nome = conversa.leads?.name ?? conversa.contato
+      if (termo && !`${nome} ${conversa.contato} ${conversa.leads?.company ?? ""}`
+        .toLowerCase()
+        .includes(termo)) {
+        return false
+      }
+      if (canalFiltro !== "todos" && conversa.canal !== canalFiltro) return false
+      if (statusFiltro !== "todas" && conversa.status !== statusFiltro) return false
+      if (responsavelFiltro === "meus" && conversa.responsavel !== usuario?.id) return false
+      if (responsavelFiltro === "ia" && conversa.responsavel !== "ai") return false
+      return true
+    })
+  }, [conversas, busca, canalFiltro, statusFiltro, responsavelFiltro, usuario?.id])
+
+  const selecionada = conversas.find((conversa) => conversa.id === selecionadaId) ?? null
+  const minhaConversa = selecionada?.responsavel === usuario?.id
+  const daIa = selecionada?.responsavel === "ai"
+
+  function abrirNova() {
+    setNovaCanal("whatsapp")
+    setNovaContato("")
+    setNovaLead("nenhum")
+    setNovaAberta(true)
+  }
+
+  function confirmarNova() {
+    const lead = leads.find((item) => item.id === novaLead)
+    const contato = novaContato.trim() || lead?.phone || ""
+    if (!contato) {
+      toast({ title: "Informe o contato", variant: "destructive" })
+      return
+    }
+    criar.mutate(
+      {
+        leadId: novaLead === "nenhum" ? undefined : novaLead,
+        canal: novaCanal,
+        contato,
+      },
+      {
+        onSuccess: (conversa) => {
+          setSelecionadaId(conversa.id)
+          setNovaAberta(false)
+        },
+        onError: (erro: any) =>
+          toast({
+            title: "Erro ao criar conversa",
+            description: erro.message,
+            variant: "destructive",
+          }),
+      }
+    )
+  }
+
+  return (
+    <div className="grid h-full min-h-0 grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)_300px]">
+      {/* COLUNA 1 — lista */}
+      <section
+        className={`surface flex min-h-0 flex-col ${selecionada ? "hidden lg:flex" : "flex"}`}
+      >
+        <div className="space-y-3 border-b border-slate-100 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-sm font-bold text-slate-900">Conversas</h1>
+            {podeEditar && (
+              <Button size="sm" onClick={abrirNova}>
+                <MessageSquarePlus className="mr-1 h-4 w-4" />
+                Nova
+              </Button>
+            )}
+          </div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={busca}
+              onChange={(evento) => setBusca(evento.target.value)}
+              placeholder="Buscar contato ou empresa"
+              className="h-9 pl-8 text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <Select value={canalFiltro} onValueChange={setCanalFiltro}>
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Canal</SelectItem>
+                <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                <SelectItem value="telefone">Telefone</SelectItem>
+                <SelectItem value="manual">Manual</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={statusFiltro} onValueChange={setStatusFiltro}>
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todas">Status</SelectItem>
+                <SelectItem value="aberta">Aberta</SelectItem>
+                <SelectItem value="pendente">Pendente</SelectItem>
+                <SelectItem value="encerrada">Encerrada</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
+              value={responsavelFiltro}
+              onValueChange={(valor) => setResponsavelFiltro(valor as FiltroResponsavel)}
+            >
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos</SelectItem>
+                <SelectItem value="meus">Meus</SelectItem>
+                <SelectItem value="ia">IA</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {isLoading && (
+            <div className="space-y-2 p-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-16 animate-pulse rounded-lg bg-slate-100" />
+              ))}
+            </div>
+          )}
+          {!isLoading && filtradas.length === 0 && (
+            <p className="p-6 text-center text-sm text-slate-500">
+              Nenhuma conversa. Crie a primeira em “Nova”.
+            </p>
+          )}
+          {filtradas.map((conversa) => {
+            const nome = conversa.leads?.name ?? conversa.contato
+            const ativa = conversa.id === selecionadaId
+            const esperando = conversa.status === "pendente"
+            return (
+              <button
+                key={conversa.id}
+                type="button"
+                onClick={() => setSelecionadaId(conversa.id)}
+                className={`flex w-full flex-col gap-1 border-b border-slate-100 px-3 py-3 text-left transition ${
+                  ativa ? "bg-primary/5" : "hover:bg-slate-50"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-sm font-semibold text-slate-900">
+                    {nome}
+                  </span>
+                  <span className="ml-auto shrink-0 text-[10px] text-slate-400">
+                    {formatDistanceToNow(new Date(conversa.updated_at), {
+                      addSuffix: true,
+                      locale: ptBR,
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                  <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                    {CANAL_LABEL[conversa.canal]}
+                  </Badge>
+                  <span className="truncate">{conversa.contato}</span>
+                  {esperando && (
+                    <span className="ml-auto shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                      Aguardando
+                    </span>
+                  )}
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* COLUNA 2 — mensagens */}
+      <section
+        className={`surface flex min-h-0 flex-col ${selecionada ? "flex" : "hidden lg:flex"}`}
+      >
+        {!selecionada ? (
+          <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+            <Bot className="h-10 w-10 text-slate-300" />
+            <p className="text-sm font-semibold text-slate-700">
+              Selecione uma conversa
+            </p>
+            <p className="max-w-sm text-xs text-slate-500">
+              Histórico de WhatsApp, telefone e atendimento manual em um só lugar.
+            </p>
+          </div>
+        ) : (
+          <>
+            <header className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:hidden"
+                onClick={() => setSelecionadaId(null)}
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold text-slate-900">
+                  {selecionada.leads?.name ?? selecionada.contato}
+                </p>
+                <p className="truncate text-xs text-slate-500">
+                  {selecionada.contato} · {CANAL_LABEL[selecionada.canal]}
+                </p>
+              </div>
+              <Select
+                value={selecionada.status}
+                onValueChange={(valor) =>
+                  alterarStatus.mutate({
+                    id: selecionada.id,
+                    status: valor as StatusConversa,
+                  })
+                }
+              >
+                <SelectTrigger className="h-8 w-[120px] text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="aberta">Aberta</SelectItem>
+                  <SelectItem value="pendente">Pendente</SelectItem>
+                  <SelectItem value="encerrada">Encerrada</SelectItem>
+                </SelectContent>
+              </Select>
+              {podeEditar && (
+                <Button
+                  size="sm"
+                  variant={daIa ? "default" : "outline"}
+                  onClick={() =>
+                    assumir.mutate({
+                      id: selecionada.id,
+                      para: daIa ? "humano" : "ai",
+                    })
+                  }
+                >
+                  {daIa ? (
+                    <>
+                      <UserRound className="mr-1 h-4 w-4" />
+                      Assumir
+                    </>
+                  ) : (
+                    <>
+                      <Bot className="mr-1 h-4 w-4" />
+                      Devolver à IA
+                    </>
+                  )}
+                </Button>
+              )}
+            </header>
+
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/60 p-4">
+              {mensagens.length === 0 && (
+                <p className="py-10 text-center text-xs text-slate-500">
+                  Nenhuma mensagem ainda. O histórico do WhatsApp aparecerá aqui após
+                  a integração (Fase 3).
+                </p>
+              )}
+              {mensagens.map((mensagem) => {
+                const minha = mensagem.direcao === "saida"
+                return (
+                  <div
+                    key={mensagem.id}
+                    className={`flex ${minha ? "justify-end" : "justify-start"}`}
+                  >
+                    <div
+                      className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm shadow-sm ${
+                        minha
+                          ? "rounded-br-md bg-primary text-white"
+                          : "rounded-bl-md border border-slate-200 bg-white text-slate-800"
+                      }`}
+                    >
+                      <p className="whitespace-pre-line break-words">
+                        {mensagem.conteudo ?? mensagem.transcricao ?? `[${mensagem.tipo}]`}
+                      </p>
+                      <span
+                        className={`mt-1 block text-right text-[10px] ${
+                          minha ? "text-white/70" : "text-slate-400"
+                        }`}
+                      >
+                        {new Date(mensagem.created_at).toLocaleTimeString("pt-BR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <form
+              className="flex items-center gap-2 border-t border-slate-100 p-3"
+              onSubmit={(evento) => {
+                evento.preventDefault()
+                if (!texto.trim()) return
+                enviar.mutate(texto.trim(), {
+                  onSuccess: () => setTexto(""),
+                  onError: (erro: any) =>
+                    toast({
+                      title: "Erro ao enviar",
+                      description: erro.message,
+                      variant: "destructive",
+                    }),
+                })
+              }}
+            >
+              <Input
+                value={texto}
+                onChange={(evento) => setTexto(evento.target.value)}
+                placeholder="Escreva uma mensagem..."
+                disabled={!podeEditar || selecionada.status === "encerrada"}
+              />
+              <Button
+                type="submit"
+                disabled={!podeEditar || !texto.trim() || enviar.isPending}
+              >
+                <Send className="h-4 w-4" />
+              </Button>
+            </form>
+          </>
+        )}
+      </section>
+
+      {/* COLUNA 3 — contexto do lead */}
+      <section className="surface hidden min-h-0 flex-col overflow-y-auto p-4 xl:flex">
+        {!selecionada ? (
+          <p className="text-xs text-slate-500">Selecione uma conversa.</p>
+        ) : (
+          <div className="space-y-4">
+            <div>
+              <p className="eyebrow">CONTEXTO</p>
+              <h2 className="mt-1 text-base font-bold text-slate-900">
+                {selecionada.leads?.name ?? selecionada.contato}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {selecionada.leads?.company ?? "Sem empresa"}
+              </p>
+            </div>
+
+            <div className="space-y-2 text-sm">
+              <Linha rotulo="Telefone" valor={selecionada.contato} />
+              <Linha
+                rotulo="Canal"
+                valor={CANAL_LABEL[selecionada.canal]}
+              />
+              <Linha
+                rotulo="Status"
+                valor={STATUS_CONVERSA_LABEL[selecionada.status]}
+              />
+              <Linha
+                rotulo="Responsável"
+                valor={
+                  selecionada.responsavel === "ai"
+                    ? "Agente IA"
+                    : selecionada.responsavel === usuario?.id
+                      ? "Você"
+                      : "Outro humano"
+                }
+              />
+              {selecionada.leads && (
+                <>
+                  <Linha
+                    rotulo="Valor"
+                    valor={formatBRL(Number(selecionada.leads.value) || 0)}
+                  />
+                  <Linha rotulo="Etapa" valor={selecionada.leads.status} />
+                </>
+              )}
+            </div>
+
+            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Resumo inteligente
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Disponível na Fase 3.5 (supervisor IA). Necessidades, objeções e
+                próxima ação aparecerão aqui.
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <Dialog open={novaAberta} onOpenChange={setNovaAberta}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Nova conversa</DialogTitle>
+            <DialogDescription>
+              O histórico do WhatsApp entra pela Evolution na Fase 3.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label className="text-xs">Lead</Label>
+              <Select
+                value={novaLead}
+                onValueChange={(valor) => {
+                  setNovaLead(valor)
+                  const lead = leads.find((item) => item.id === valor)
+                  if (lead?.phone) setNovaContato(lead.phone)
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Sem lead" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="nenhum">Sem lead</SelectItem>
+                  {leads.map((lead) => (
+                    <SelectItem key={lead.id} value={lead.id}>
+                      {lead.name} {lead.company ? `· ${lead.company}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Canal</Label>
+              <Select
+                value={novaCanal}
+                onValueChange={(valor) => setNovaCanal(valor as CanalConversa)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                  <SelectItem value="telefone">Telefone</SelectItem>
+                  <SelectItem value="manual">Manual</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Contato (telefone)</Label>
+              <Input
+                value={novaContato}
+                onChange={(evento) => setNovaContato(evento.target.value)}
+                placeholder="Ex.: 5551999999999"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNovaAberta(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={confirmarNova} disabled={criar.isPending}>
+              Criar conversa
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-1.5">
+      <span className="text-xs text-slate-500">{rotulo}</span>
+      <span className="text-right text-xs font-semibold text-slate-800">{valor}</span>
+    </div>
+  )
+}

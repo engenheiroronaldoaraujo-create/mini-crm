@@ -1,0 +1,163 @@
+"use client"
+
+import { useEffect, useMemo } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { createClient } from "@/lib/supabase/client"
+import { useEquipe } from "@/hooks/use-equipe"
+import type {
+  CanalConversa,
+  Conversa,
+  Mensagem,
+  StatusConversa,
+} from "@/types/conversas"
+
+export function useConversas() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+  const { workspaceId, usuario } = useEquipe()
+
+  const { data: conversas = [], isLoading } = useQuery({
+    queryKey: ["conversas", workspaceId],
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("conversations") as any)
+        .select(
+          "*, leads(id, name, company, phone, status, value, assigned_to)"
+        )
+        .eq("workspace_id", workspaceId)
+        .order("updated_at", { ascending: false })
+      if (error) throw error
+      return (data || []) as Conversa[]
+    },
+    enabled: !!workspaceId,
+    refetchInterval: 30000,
+  })
+
+  const criar = useMutation({
+    mutationFn: async (dados: {
+      leadId?: string
+      canal: CanalConversa
+      contato: string
+      instancia?: string
+    }) => {
+      const { data, error } = await (supabase.from("conversations") as any)
+        .insert({
+          workspace_id: workspaceId,
+          lead_id: dados.leadId || null,
+          canal: dados.canal,
+          contato: dados.contato,
+          instancia: dados.instancia || null,
+          status: "aberta",
+          responsavel: "ai",
+        })
+        .select("*")
+        .single()
+      if (error) throw error
+      return data as Conversa
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["conversas"] }),
+  })
+
+  const assumir = useMutation({
+    mutationFn: async ({ id, para }: { id: string; para: "ai" | "humano" }) => {
+      const { data: conversa } = await (supabase.from("conversations") as any)
+        .select("responsavel")
+        .eq("id", id)
+        .single()
+
+      const responsavel = para === "ai" ? "ai" : (usuario?.id ?? "ai")
+      const { error } = await (supabase.from("conversations") as any)
+        .update({ responsavel })
+        .eq("id", id)
+      if (error) throw error
+
+      await (supabase.from("conversation_assignments") as any).insert({
+        workspace_id: workspaceId,
+        conversation_id: id,
+        de: conversa?.responsavel ?? "ai",
+        para: responsavel,
+        motivo: para === "ai" ? "Devolvido à IA" : "Assumido pelo humano",
+        created_by: usuario?.id,
+      })
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["conversas"] }),
+  })
+
+  const alterarStatus = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: StatusConversa }) => {
+      const { error } = await (supabase.from("conversations") as any)
+        .update({ status })
+        .eq("id", id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["conversas"] }),
+  })
+
+  return { conversas, isLoading, criar, assumir, alterarStatus }
+}
+
+export function useMensagens(conversationId: string | null, workspaceId: string) {
+  const supabase = useMemo(() => createClient(), [])
+  const queryClient = useQueryClient()
+
+  const { data: mensagens = [], isLoading } = useQuery({
+    queryKey: ["mensagens", conversationId],
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("conversation_messages") as any)
+        .select("*")
+        .eq("conversation_id", conversationId)
+        .order("created_at", { ascending: true })
+        .limit(500)
+      if (error) throw error
+      return (data || []) as Mensagem[]
+    },
+    enabled: !!conversationId,
+  })
+
+  useEffect(() => {
+    if (!conversationId || !workspaceId) return
+    const canal = supabase
+      .channel(`mensagens-${conversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "conversation_messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["mensagens", conversationId] })
+        }
+      )
+      .subscribe()
+
+    return () => {
+      void supabase.removeChannel(canal)
+    }
+  }, [conversationId, workspaceId, queryClient, supabase])
+
+  const enviar = useMutation({
+    mutationFn: async (texto: string) => {
+      if (!conversationId) throw new Error("Conversa não selecionada")
+      const { error } = await (supabase.from("conversation_messages") as any).insert({
+        workspace_id: workspaceId,
+        conversation_id: conversationId,
+        message_id: crypto.randomUUID(),
+        direcao: "saida",
+        tipo: "texto",
+        conteudo: texto,
+      })
+      if (error) throw error
+
+      await (supabase.from("conversations") as any)
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", conversationId)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["mensagens", conversationId] })
+      queryClient.invalidateQueries({ queryKey: ["conversas"] })
+    },
+  })
+
+  return { mensagens, isLoading, enviar }
+}

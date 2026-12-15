@@ -1,0 +1,52 @@
+export type CanalConversa = "whatsapp" | "telefone" | "manual"
+export type StatusConversa = "aberta" | "pendente" | "encerrada"
+export type DirecaoMensagem = "entrada" | "saida"
+export type TipoMensagem = "texto" | "audio" | "imagem" | "arquivo" | "sistema"
+
+export interface Conversa {
+  id: string
+  workspace_id: string
+  lead_id: string | null
+  canal: CanalConversa
+  contato: string
+  instancia: string | null
+  status: StatusConversa
+  responsavel: string
+  created_at: string
+  updated_at: string
+  leads?: {
+    id: string
+    name: string
+    company: string | null
+    phone: string | null
+    status: string
+    value: number
+    assigned_to?: string | null
+  } | null
+}
+
+export interface Mensagem {
+  id: string
+  workspace_id: string
+  conversation_id: string
+  message_id: string
+  direcao: DirecaoMensagem
+  tipo: TipoMensagem
+  conteudo: string | null
+  midia_url: string | null
+  transcricao: string | null
+  custo_usd: number
+  created_at: string
+}
+
+export const CANAL_LABEL: Record<CanalConversa, string> = {
+  whatsapp: "WhatsApp",
+  telefone: "Telefone",
+  manual: "Manual",
+}
+
+export const STATUS_CONVERSA_LABEL: Record<StatusConversa, string> = {
+  aberta: "Aberta",
+  pendente: "Pendente",
+  encerrada: "Encerrada",
+}
