@@ -76,10 +76,15 @@ agendamento no calendário).
 
 ## URA, setores e contato do responsável
 
-- `enviar_dtmf` — a Sofia envia dígitos pela AudioSocket (frame `0x03`) para
-  navegar em URA/atendimento eletrônico. O prompt orienta priorizar Comercial,
-  Diretoria, Administrativo, Operações/Manutenção/Gestão e tentar `0` quando não
-  houver opção clara.
+- `enviar_dtmf` — a Sofia envia dígitos via **AMI `PlayDTMF`** para navegar em
+  URA/atendimento eletrônico. O Asterisk 20 rejeita o frame `0x03` vindo do
+  servidor AudioSocket e derruba a chamada; por isso o DTMF não usa mais a
+  AudioSocket. O prompt orienta priorizar Comercial, Diretoria, Administrativo,
+  Operações/Manutenção/Gestão e tentar `0` quando não houver opção clara.
+  - AMI em `/root/uana/asterisk/etc/manager.conf`: usuário `voice`, bind
+    `0.0.0.0:5038`, ACL restrita a `127.0.0.1` e `172.19.0.0/16`.
+  - O serviço lista `CoreShowChannels`, localiza o canal pela UUID em
+    `ApplicationData` e envia `Action: PlayDTMF`.
 - `salvar_contato_responsavel` — quando quem atende não é o responsável, a Sofia
   coleta nome, telefone, cargo/setor e grava em `leads`:
   `contact_name`, `contact_phone`, `contact_role`, `contact_sector`,
@@ -109,6 +114,10 @@ CALL_META_PORT=9091
 RECORDINGS_DIR=/data/recordings
 OUTGOING_DIR=/var/spool/asterisk/outgoing
 SIP_ENDPOINT=sobreip-endpoint
+ASTERISK_AMI_HOST=172.19.0.1
+ASTERISK_AMI_PORT=5038
+ASTERISK_AMI_USER=voice
+ASTERISK_AMI_SECRET=...
 VOICE_API_TOKEN=...
 SUPABASE_URL=https://wfcuwrceyrxygdxjpvwj.supabase.co
 SUPABASE_SERVICE_KEY=...
