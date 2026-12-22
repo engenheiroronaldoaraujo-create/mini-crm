@@ -52,8 +52,10 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   const ehConvite = request.nextUrl.pathname.startsWith("/convite")
+  // O webhook da Evolution não tem sessão: autentica pelo segredo compartilhado na rota.
+  const ehWebhook = request.nextUrl.pathname.startsWith("/api/whatsapp/webhook")
 
-  if (!user && !request.nextUrl.pathname.startsWith("/auth") && !ehConvite) {
+  if (!user && !request.nextUrl.pathname.startsWith("/auth") && !ehConvite && !ehWebhook) {
     return NextResponse.redirect(new URL("/auth/login", request.url))
   }
 

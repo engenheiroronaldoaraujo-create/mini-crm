@@ -27,6 +27,30 @@ Nome: `Uana - Evolution inbound + IA` (IDs antigos desativados; ativo: `apeWW3GM
 
 O trigger `ao_inserir_mensagem_conversa` atualiza `conversations.updated_at`.
 
+## Webhook direto no CRM (alternativa versionada ao n8n)
+
+O endpoint `POST /api/whatsapp/webhook` do CRM faz o mesmo pipeline sem o n8n:
+normaliza o `MESSAGES_UPSERT`, ignora grupos e mensagens próprias, resolve o
+workspace (conversa existente → lead pelo telefone → `UANA_WORKSPACE_ID`),
+cria o lead quando é contato novo, grava a conversa/mensagem (dedupe por
+`message_id`) e responde com IA quando a conversa está com o agente
+(`ai_agents` tipo `sdr_whatsapp` ativo, via OpenRouter, com base de
+conhecimento e últimas 20 mensagens). Handoff vira `pendente` pelo trigger e
+a IA para de responder; opt-out encerra a conversa.
+
+**Origem de anúncios:** quando a mensagem traz `externalAdReply` (clique em
+anúncio de feed/stories), o lead é criado/atualizado com `source = "Meta Ads"`
+e a observação registra título, descrição e id do anúncio; a Central de
+Conversas exibe o selo "Anúncio".
+
+Autenticação: defina `WHATSAPP_WEBHOOK_SECRET` e configure o header
+`x-webhook-secret` no webhook da instância (o header `apikey` da Evolution
+também é aceito). Variáveis: `SUPABASE_SERVICE_KEY` (server-only),
+`UANA_WORKSPACE_ID`, `OPENROUTER_API_KEY` — ver `env.example`.
+
+> Aponte o webhook da instância para **um único destino** (CRM **ou** n8n):
+> os dois respondendo ao mesmo evento geraria duas respostas da IA.
+
 ## Transferência e opt-out (automáticos)
 
 O trigger `detectar_handoff_optout` roda em toda mensagem de entrada:

@@ -21,7 +21,7 @@ export function useConversas() {
     queryFn: async () => {
       const { data, error } = await supabase.from("conversations")
         .select(
-          "*, leads(id, name, company, phone, status, value, assigned_to)"
+          "*, leads(id, name, company, phone, status, value, source, assigned_to)"
         )
         .eq("workspace_id", workspaceId)
         .order("updated_at", { ascending: false })

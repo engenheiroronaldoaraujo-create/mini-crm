@@ -237,6 +237,9 @@ export default function ConversasPage() {
                   <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
                     {CANAL_LABEL[conversa.canal]}
                   </Badge>
+                  {conversa.leads?.source?.includes("Ads") && (
+                    <Badge className="px-1.5 py-0 text-[10px]">Anúncio</Badge>
+                  )}
                   <span className="truncate">{conversa.contato}</span>
                   {esperando && (
                     <span className="ml-auto shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
@@ -443,6 +446,9 @@ export default function ConversasPage() {
                     valor={formatBRL(Number(selecionada.leads.value) || 0)}
                   />
                   <Linha rotulo="Etapa" valor={selecionada.leads.status} />
+                  {selecionada.leads.source && (
+                    <Linha rotulo="Origem" valor={selecionada.leads.source} />
+                  )}
                 </>
               )}
             </div>

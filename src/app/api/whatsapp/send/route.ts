@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import {
+  enviarTextoWhatsApp,
+  evolutionConfigurada,
+} from "@/lib/whatsapp/evolution"
 
-const EVOLUTION_URL = process.env.EVOLUTION_URL
-const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY
 const EVOLUTION_INSTANCE = process.env.EVOLUTION_INSTANCE || "uana"
 
 export async function POST(request: Request) {
-  if (!EVOLUTION_URL || !EVOLUTION_API_KEY) {
+  if (!evolutionConfigurada()) {
     return NextResponse.json(
       { erro: "Integração WhatsApp não configurada no servidor." },
       { status: 503 }
@@ -52,66 +54,37 @@ export async function POST(request: Request) {
 
   const instancia = conversa.instancia || EVOLUTION_INSTANCE
 
+  let messageId: string
   try {
-    const resposta = await fetch(
-      `${EVOLUTION_URL.replace(/\/$/, "")}/message/sendText/${encodeURIComponent(instancia)}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: EVOLUTION_API_KEY,
-        },
-        body: JSON.stringify({
-          number: conversa.contato,
-          text: texto,
-        }),
-        signal: AbortSignal.timeout(15000),
-      }
-    )
-
-    const retorno = await resposta.json().catch(() => null)
-    if (!resposta.ok) {
-      return NextResponse.json(
-        {
-          erro:
-            retorno?.response?.message ||
-            retorno?.message ||
-            "Falha ao enviar pelo WhatsApp.",
-        },
-        { status: 502 }
-      )
-    }
-
-    const messageId =
-      retorno?.key?.id || retorno?.messageId || crypto.randomUUID()
-
-    const { error: erroInsert } = await supabase.from("conversation_messages")
-      .insert({
-        workspace_id: (conversa).workspace_id,
-        conversation_id: conversationId,
-        message_id: messageId,
-        direcao: "saida",
-        tipo: "texto",
-        conteudo: texto,
-      })
-
-    if (erroInsert) {
-      return NextResponse.json(
-        { erro: "Mensagem enviada, mas falhou ao registrar no CRM." },
-        { status: 500 }
-      )
-    }
-
-    return NextResponse.json({ ok: true, messageId })
+    messageId = await enviarTextoWhatsApp(instancia, conversa.contato, texto)
   } catch (erro) {
     return NextResponse.json(
       {
         erro:
-          erro instanceof Error && erro.name === "TimeoutError"
-            ? "WhatsApp demorou demais para responder."
-            : "Não foi possível conectar ao WhatsApp.",
+          erro instanceof Error
+            ? erro.message
+            : "Falha ao enviar pelo WhatsApp.",
       },
       { status: 502 }
     )
   }
+
+  const { error: erroInsert } = await supabase.from("conversation_messages")
+    .insert({
+      workspace_id: conversa.workspace_id,
+      conversation_id: conversationId,
+      message_id: messageId,
+      direcao: "saida",
+      tipo: "texto",
+      conteudo: texto,
+    })
+
+  if (erroInsert) {
+    return NextResponse.json(
+      { erro: "Mensagem enviada, mas falhou ao registrar no CRM." },
+      { status: 500 }
+    )
+  }
+
+  return NextResponse.json({ ok: true, messageId })
 }

@@ -21,6 +21,7 @@ export interface Conversa {
     phone: string | null
     status: string
     value: number
+    source?: string | null
     assigned_to?: string | null
   } | null
 }
