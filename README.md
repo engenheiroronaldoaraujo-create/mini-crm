@@ -1,6 +1,6 @@
 # Mini CRM
 
-Sistema de gerenciamento de leads desenvolvido com Next.js 14+, TypeScript, Supabase e TanStack Query.
+Sistema de gerenciamento de leads desenvolvido com Next.js 14+, TypeScript, Supabase e TanStack Query. Além do CRM web, o repositório inclui dois serviços Node na VPS: `servico-voz/` (ligações com IA via Asterisk + Gemini Live) e `servico-mcp/` (MCP para ChatGPT/agentes externos). Detalhes de integração em `docs/integracoes/`.
 
 ## 🚀 Stack Tecnológica
 
@@ -29,10 +29,10 @@ npm install
 
 2. **Configure as variáveis de ambiente:**
 
-Copie o arquivo `.env.local.example` para `.env.local`:
+Copie o arquivo `env.example` para `.env.local` (o arquivo lista também as variáveis dos serviços de voz e MCP — copie só o bloco do componente que você vai rodar):
 
 ```bash
-cp .env.local.example .env.local
+cp env.example .env.local
 ```
 
 Edite o `.env.local` com suas credenciais do Supabase:
@@ -154,6 +154,12 @@ Acesse [http://localhost:3000](http://localhost:3000) no seu navegador.
 - ✅ **Exportação Excel:** Download de todos os leads filtrados
 - ✅ **Design Responsivo:** Funciona perfeitamente em mobile e desktop
 - ✅ **Proteção de Rotas:** Middleware protegendo rotas autenticadas
+- ✅ **Pipelines, etiquetas e follow-ups:** múltiplos funis, tags coloridas e lembretes de acompanhamento
+- ✅ **Equipe e workspaces:** papéis (owner/admin/vendedor/visualizador), convites por link e responsável por lead
+- ✅ **Relatórios e calendário:** conversão/ganhos por período e agendamento com disponibilidade
+- ✅ **WhatsApp (Evolution):** central de conversas com realtime, handoff para humano e opt-out
+- ✅ **Ligações com IA:** agente de voz (Asterisk + Gemini Live) com gravação, transcrição e qualificação do lead
+- ✅ **Agentes de IA configuráveis** pela tela `/agentes`, expostos também via MCP (`servico-mcp/`)
 
 ## 📱 Responsividade
 
@@ -186,6 +192,10 @@ src/
   types/                  # Tipos TypeScript
   hooks/                  # Custom hooks
   middleware.ts           # Middleware de autenticação
+servico-voz/              # Serviço de voz (Asterisk/AudioSocket + Gemini Live)
+servico-mcp/              # Serviço MCP (ChatGPT/agentes externos)
+supabase/migrations/      # Migrations SQL versionadas (fonte do schema)
+docs/integracoes/         # Evolution/n8n, voz Gemini e MCP
 ```
 
 ## 🚢 Deploy

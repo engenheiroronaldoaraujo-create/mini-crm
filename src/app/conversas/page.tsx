@@ -67,7 +67,7 @@ export default function ConversasPage() {
   const { data: leads = [] } = useQuery({
     queryKey: ["leads-opcoes-conversa"],
     queryFn: async () => {
-      const { data, error } = await (supabase.from("leads") as any)
+      const { data, error } = await supabase.from("leads")
         .select("id, name, company, phone")
         .order("name")
         .limit(500)

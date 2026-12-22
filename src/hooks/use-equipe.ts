@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createClient } from "@/lib/supabase/client"
 
 export type Papel = "owner" | "admin" | "vendedor" | "visualizador"
+export type PapelConvite = Exclude<Papel, "owner">
 
 export const ROTULOS_PAPEL: Record<Papel, string> = {
   owner: "Proprietário",
@@ -92,7 +93,9 @@ export function useEquipe() {
   })
 
   const convidar = useMutation({
-    mutationFn: async ({ email, role }: { email: string; role: Papel }) => {
+    mutationFn: async ({ email, role }: { email: string; role: PapelConvite }) => {
+      const userId = usuario?.id
+      if (!userId) throw new Error("Usuário não autenticado")
       const bytes = new Uint8Array(32)
       crypto.getRandomValues(bytes)
       const token = Array.from(bytes)
@@ -106,12 +109,12 @@ export function useEquipe() {
         .map((byte) => byte.toString(16).padStart(2, "0"))
         .join("")
 
-      const { error } = await (supabase.from("workspace_invites") as any).insert({
+      const { error } = await supabase.from("workspace_invites").insert({
         workspace_id: workspaceId,
         email: email.trim() || null,
         role,
         token_hash: tokenHash,
-        created_by: usuario?.id,
+        created_by: userId,
       })
       if (error) throw error
 
@@ -123,8 +126,7 @@ export function useEquipe() {
 
   const alterarPapel = useMutation({
     mutationFn: async ({ userId, role }: { userId: string; role: Papel }) => {
-      const { error } = await (supabase
-        .from("workspace_members") as any)
+      const { error } = await supabase.from("workspace_members")
         .update({ role })
         .eq("workspace_id", workspaceId)
         .eq("user_id", userId)
@@ -135,8 +137,7 @@ export function useEquipe() {
 
   const desativar = useMutation({
     mutationFn: async (userId: string) => {
-      const { error } = await (supabase
-        .from("workspace_members") as any)
+      const { error } = await supabase.from("workspace_members")
         .update({ active: false })
         .eq("workspace_id", workspaceId)
         .eq("user_id", userId)

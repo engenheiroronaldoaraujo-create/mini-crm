@@ -52,8 +52,7 @@ export function useTags() {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const { data, error } = await (supabase
-        .from("tags") as any)
+      const { data, error } = await supabase.from("tags")
         .insert({ nome: nome.trim(), cor, user_id: user.id })
         .select("*")
         .single()
@@ -66,8 +65,7 @@ export function useTags() {
 
   const renomear = useMutation({
     mutationFn: async ({ id, nome }: { id: string; nome: string }) => {
-      const { error } = await (supabase
-        .from("tags") as any)
+      const { error } = await supabase.from("tags")
         .update({ nome: nome.trim() })
         .eq("id", id)
 
@@ -133,7 +131,7 @@ export function useTagsDosLeads() {
       }
 
       if (adicionar.length) {
-        const { error } = await (supabase.from("lead_tags") as any).insert(
+        const { error } = await supabase.from("lead_tags").insert(
           adicionar.map((tag_id) => ({
             lead_id: leadId,
             tag_id,

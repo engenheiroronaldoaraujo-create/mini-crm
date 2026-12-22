@@ -67,7 +67,7 @@ export default function UsoPage() {
   const { data: usos = [] } = useQuery({
     queryKey: ["uso", workspaceId, periodo],
     queryFn: async () => {
-      const { data, error } = await (supabase.from("usage_records") as any)
+      const { data, error } = await supabase.from("usage_records")
         .select("*")
         .eq("workspace_id", workspaceId)
         .gte("created_at", desde)
@@ -82,7 +82,7 @@ export default function UsoPage() {
   const { data: auditoria = [] } = useQuery({
     queryKey: ["auditoria", workspaceId, periodo],
     queryFn: async () => {
-      const { data, error } = await (supabase.from("audit_log") as any)
+      const { data, error } = await supabase.from("audit_log")
         .select("*")
         .eq("workspace_id", workspaceId)
         .gte("created_at", desde)

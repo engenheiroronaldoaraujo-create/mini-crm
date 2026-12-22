@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useEquipe, ROTULOS_PAPEL, type Papel } from "@/hooks/use-equipe"
+import { useEquipe, ROTULOS_PAPEL, type Papel, type PapelConvite } from "@/hooks/use-equipe"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,7 +27,7 @@ export default function EquipePage() {
     desativar,
   } = useEquipe()
   const [email, setEmail] = useState("")
-  const [role, setRole] = useState<Papel>("vendedor")
+  const [role, setRole] = useState<PapelConvite>("vendedor")
   const [link, setLink] = useState("")
 
   return (
@@ -54,7 +54,7 @@ export default function EquipePage() {
                 placeholder="email@empresa.com (opcional)"
                 className="flex-1"
               />
-              <Select value={role} onValueChange={(valor) => setRole(valor as Papel)}>
+              <Select value={role} onValueChange={(valor) => setRole(valor as PapelConvite)}>
                 <SelectTrigger className="sm:w-[180px]">
                   <SelectValue />
                 </SelectTrigger>

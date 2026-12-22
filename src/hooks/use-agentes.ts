@@ -30,7 +30,7 @@ export function useAgentes() {
   const { data: agentes = [], isLoading } = useQuery({
     queryKey: ["agentes", workspaceId],
     queryFn: async () => {
-      const { data, error } = await (supabase.from("ai_agents") as any)
+      const { data, error } = await supabase.from("ai_agents")
         .select("*")
         .eq("workspace_id", workspaceId)
         .order("created_at", { ascending: true })
@@ -42,7 +42,7 @@ export function useAgentes() {
 
   const criar = useMutation({
     mutationFn: async (dados: NovoAgente) => {
-      const { data: agente, error } = await (supabase.from("ai_agents") as any)
+      const { data: agente, error } = await supabase.from("ai_agents")
         .insert({
           workspace_id: workspaceId,
           nome: dados.nome.trim(),
@@ -61,8 +61,7 @@ export function useAgentes() {
         .single()
       if (error) throw error
 
-      const { error: erroVersao } = await (supabase
-        .from("ai_agent_versions") as any)
+      const { error: erroVersao } = await supabase.from("ai_agent_versions")
         .insert({
           workspace_id: workspaceId,
           agent_id: agente.id,
@@ -89,7 +88,7 @@ export function useAgentes() {
       id: string
       dados: Partial<Agente>
     }) => {
-      const { error } = await (supabase.from("ai_agents") as any)
+      const { error } = await supabase.from("ai_agents")
         .update(dados)
         .eq("id", id)
       if (error) throw error
@@ -107,7 +106,7 @@ export function useAgentes() {
       systemPrompt: string
       motivo: string
     }) => {
-      const { data: ultima } = await (supabase.from("ai_agent_versions") as any)
+      const { data: ultima } = await supabase.from("ai_agent_versions")
         .select("versao")
         .eq("agent_id", agente.id)
         .order("versao", { ascending: false })
@@ -115,7 +114,7 @@ export function useAgentes() {
         .maybeSingle()
 
       const proxima = (ultima?.versao ?? agente.versao_ativa) + 1
-      const { error } = await (supabase.from("ai_agent_versions") as any).insert({
+      const { error } = await supabase.from("ai_agent_versions").insert({
         workspace_id: agente.workspace_id,
         agent_id: agente.id,
         versao: proxima,
@@ -139,7 +138,7 @@ export function useAgentes() {
       agente: Agente
       versao: VersaoAgente
     }) => {
-      const { error } = await (supabase.from("ai_agents") as any)
+      const { error } = await supabase.from("ai_agents")
         .update({
           system_prompt: versao.system_prompt,
           versao_ativa: versao.versao,
@@ -147,7 +146,7 @@ export function useAgentes() {
         .eq("id", agente.id)
       if (error) throw error
 
-      await (supabase.from("audit_log") as any).insert({
+      await supabase.from("audit_log").insert({
         workspace_id: agente.workspace_id,
         ator: usuario?.id,
         acao: "ativar_versao_prompt",
@@ -171,7 +170,8 @@ export function useVersoes(agentId: string | null) {
   const { data: versoes = [] } = useQuery({
     queryKey: ["versoes", agentId],
     queryFn: async () => {
-      const { data, error } = await (supabase.from("ai_agent_versions") as any)
+      if (!agentId) return []
+      const { data, error } = await supabase.from("ai_agent_versions")
         .select("*")
         .eq("agent_id", agentId)
         .order("versao", { ascending: false })
@@ -192,7 +192,8 @@ export function useConhecimento(agentId: string | null) {
   const { data: itens = [] } = useQuery({
     queryKey: ["conhecimento", agentId],
     queryFn: async () => {
-      const { data, error } = await (supabase.from("ai_agent_knowledge") as any)
+      if (!agentId) return []
+      const { data, error } = await supabase.from("ai_agent_knowledge")
         .select("*")
         .eq("agent_id", agentId)
         .order("created_at", { ascending: false })
@@ -210,7 +211,8 @@ export function useConhecimento(agentId: string | null) {
       titulo: string
       conteudo: string
     }) => {
-      const { error } = await (supabase.from("ai_agent_knowledge") as any).insert({
+      if (!agentId) throw new Error("Agente não selecionado")
+      const { error } = await supabase.from("ai_agent_knowledge").insert({
         workspace_id: workspaceId,
         agent_id: agentId,
         titulo: titulo.trim(),

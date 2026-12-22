@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createClient } from "@/lib/supabase/client"
-import { Lead, Interaction, LeadStatus } from "@/types/database"
+import { Lead, Interaction, InteractionType, LeadStatus } from "@/types/database"
 import {
   Sheet,
   SheetContent,
@@ -117,7 +117,7 @@ export function LeadDetailsSheet({
       const { data, error } = await supabase
         .from("leads")
         .select("*")
-        .eq("id" as any, leadId as any)
+        .eq("id", leadId)
         .single()
 
       if (error) throw error
@@ -132,7 +132,7 @@ export function LeadDetailsSheet({
       const { data, error } = await supabase
         .from("interactions")
         .select("*")
-        .eq("lead_id" as any, leadId as any)
+        .eq("lead_id", leadId)
         .order("created_at", { ascending: false })
 
       if (error) throw error
@@ -218,7 +218,7 @@ export function LeadDetailsSheet({
 
   const criarInteracaoMutation = useMutation({
     mutationFn: async (data: InteractionFormData) => {
-      const { error } = await supabase.from("interactions").insert(data as any)
+      const { error } = await supabase.from("interactions").insert(data)
       if (error) throw error
     },
     onSuccess: () => {
@@ -241,8 +241,7 @@ export function LeadDetailsSheet({
 
   const salvarLeadMutation = useMutation({
     mutationFn: async (data: LeadFormData) => {
-      const { error } = await (supabase
-        .from("leads") as any)
+      const { error } = await supabase.from("leads")
         .update({
           ...data,
           value: Number(data.value) || 0,
@@ -274,7 +273,7 @@ export function LeadDetailsSheet({
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const { data: novo, error } = await (supabase.from("leads") as any)
+      const { data: novo, error } = await supabase.from("leads")
         .insert({
           user_id: user.id,
           name: `${lead.name} (cópia)`,
@@ -296,7 +295,7 @@ export function LeadDetailsSheet({
       if (error) throw error
 
       if (idsTagsLead.length) {
-        const { error: erroTags } = await (supabase.from("lead_tags") as any).insert(
+        const { error: erroTags } = await supabase.from("lead_tags").insert(
           idsTagsLead.map((tag_id) => ({
             lead_id: novo.id,
             tag_id,
@@ -928,7 +927,7 @@ export function LeadDetailsSheet({
                     <Select
                       value={interactionType}
                       onValueChange={(value) =>
-                        setInteractionValue("type", value as any)
+                        setInteractionValue("type", value as InteractionType)
                       }
                     >
                       <SelectTrigger>

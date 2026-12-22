@@ -19,7 +19,7 @@ export function useConversas() {
   const { data: conversas = [], isLoading } = useQuery({
     queryKey: ["conversas", workspaceId],
     queryFn: async () => {
-      const { data, error } = await (supabase.from("conversations") as any)
+      const { data, error } = await supabase.from("conversations")
         .select(
           "*, leads(id, name, company, phone, status, value, assigned_to)"
         )
@@ -39,7 +39,7 @@ export function useConversas() {
       contato: string
       instancia?: string
     }) => {
-      const { data, error } = await (supabase.from("conversations") as any)
+      const { data, error } = await supabase.from("conversations")
         .insert({
           workspace_id: workspaceId,
           lead_id: dados.leadId || null,
@@ -59,18 +59,18 @@ export function useConversas() {
 
   const assumir = useMutation({
     mutationFn: async ({ id, para }: { id: string; para: "ai" | "humano" }) => {
-      const { data: conversa } = await (supabase.from("conversations") as any)
+      const { data: conversa } = await supabase.from("conversations")
         .select("responsavel")
         .eq("id", id)
         .single()
 
       const responsavel = para === "ai" ? "ai" : (usuario?.id ?? "ai")
-      const { error } = await (supabase.from("conversations") as any)
+      const { error } = await supabase.from("conversations")
         .update({ responsavel })
         .eq("id", id)
       if (error) throw error
 
-      await (supabase.from("conversation_assignments") as any).insert({
+      await supabase.from("conversation_assignments").insert({
         workspace_id: workspaceId,
         conversation_id: id,
         de: conversa?.responsavel ?? "ai",
@@ -84,7 +84,7 @@ export function useConversas() {
 
   const alterarStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: StatusConversa }) => {
-      const { error } = await (supabase.from("conversations") as any)
+      const { error } = await supabase.from("conversations")
         .update({ status })
         .eq("id", id)
       if (error) throw error
@@ -102,7 +102,8 @@ export function useMensagens(conversationId: string | null, workspaceId: string)
   const { data: mensagens = [], isLoading } = useQuery({
     queryKey: ["mensagens", conversationId],
     queryFn: async () => {
-      const { data, error } = await (supabase.from("conversation_messages") as any)
+      if (!conversationId) return []
+      const { data, error } = await supabase.from("conversation_messages")
         .select("*")
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: true })

@@ -26,6 +26,7 @@ import {
 import { Upload } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { brlMaskToNumber, chaveEmail, chaveTelefone } from "@/lib/utils"
+import type { Database } from "@/lib/supabase/database.types"
 
 type Campo =
   | "name"
@@ -118,8 +119,7 @@ export function ImportMapButton() {
 
       let existentes: { email: string | null; phone: string | null }[] = []
       if (dedupe) {
-        const { data } = await (supabase
-          .from("leads") as any)
+        const { data } = await supabase.from("leads")
           .select("email, phone")
         existentes = data ?? []
       }
@@ -183,8 +183,10 @@ export function ImportMapButton() {
 
       const TAMANHO_LOTE = 200
       for (let i = 0; i < registros.length; i += TAMANHO_LOTE) {
-        const { error } = await (supabase.from("leads") as any)
-          .insert(registros.slice(i, i + TAMANHO_LOTE))
+        const { error } = await supabase.from("leads")
+          .insert(
+            registros.slice(i, i + TAMANHO_LOTE) as unknown as Database["public"]["Tables"]["leads"]["Insert"][]
+          )
         if (error) throw error
       }
       return registros.length

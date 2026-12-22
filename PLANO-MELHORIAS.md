@@ -60,8 +60,10 @@ personalizados, API pública, 2FA, billing.
 
 ## Regras de execução
 1. Cada fase = 1 commit pequeno → push → Vercel faz o deploy
-2. Mudança de banco = 1 bloco SQL commitado em `supabase/migrations-manual/`,
-   rodado no SQL Editor antes do código que depende dele
+2. Mudança de banco = 1 bloco SQL em `supabase/migrations-manual/` (numerado),
+   rodado no SQL Editor antes do código que depende dele, espelhado no mesmo
+   commit em `supabase/migrations/` (timestamp, formato do CLI Supabase).
+   `migrations-manual/00-TODAS.sql` é gerado a partir de `migrations/` — não editar à mão
 3. `npm run build` local passou antes de todo push
 4. pt-BR em toda string visível; nenhuma dependência nova sem motivo
 

@@ -54,7 +54,7 @@ export default function CalendarioPage() {
   const { data: disponibilidades = [] } = useQuery({
     queryKey: ["disponibilidades", workspaceId],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("calendar_availability")
         .select("*")
         .eq("workspace_id", workspaceId)
@@ -69,7 +69,7 @@ export default function CalendarioPage() {
   const { data: agendamentos = [] } = useQuery({
     queryKey: ["agendamentos", workspaceId, diasVisiveis],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("appointments")
         .select("*, leads(id, name, company, phone)")
         .eq("workspace_id", workspaceId)
@@ -85,7 +85,7 @@ export default function CalendarioPage() {
 
   const adicionar = useMutation({
     mutationFn: async () => {
-      const { error } = await (supabase as any).from("calendar_availability").insert({
+      const { error } = await supabase.from("calendar_availability").insert({
         workspace_id: workspaceId,
         weekday: Number(weekday),
         start_time: `${inicio}:00`,
@@ -108,7 +108,7 @@ export default function CalendarioPage() {
 
   const remover = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from("calendar_availability")
         .delete()
         .eq("id", id)
@@ -122,7 +122,7 @@ export default function CalendarioPage() {
 
   const cancelarAgendamento = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from("appointments")
         .update({ status: "cancelado" })
         .eq("id", id)

@@ -15,6 +15,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createClient } from "@/lib/supabase/client"
 import { Lead, LeadStatus } from "@/types/database"
+import type { Database } from "@/lib/supabase/database.types"
 import { KanbanColumn } from "./kanban-column"
 import { KanbanCard } from "./kanban-card"
 import { LeadDetailsSheet } from "./lead-details-sheet"
@@ -172,8 +173,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       } = await supabase.auth.getUser()
       if (!user) return []
 
-      const { data, error } = await (supabase
-        .from("leads") as any)
+      const { data, error } = await supabase.from("leads")
         .select("*")
         .order("created_at", { ascending: false })
 
@@ -216,19 +216,17 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const patch: Record<string, unknown> = { status }
+      const patch: Database["public"]["Tables"]["leads"]["Update"] = { status }
       if (status === "lost" && lostReason) patch.lost_reason = lostReason
       if (status !== "lost") patch.lost_reason = null
 
-      const { error } = await (supabase
-        .from("leads") as any)
+      const { error } = await supabase.from("leads")
         .update(patch)
         .eq("id", id)
 
       if (error) throw error
 
-      const { error: erroHistorico } = await (supabase
-        .from("stage_history") as any)
+      const { error: erroHistorico } = await supabase.from("stage_history")
         .insert({
           user_id: user.id,
           lead_id: id,
@@ -281,8 +279,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const { error } = await (supabase
-        .from("leads") as any)
+      const { error } = await supabase.from("leads")
         .update({ status })
         .in("id", ids)
       if (error) throw error
@@ -293,8 +290,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         de: leads.find((lead) => lead.id === id)?.status ?? null,
         para: status,
       }))
-      const { error: erroHistorico } = await (supabase
-        .from("stage_history") as any)
+      const { error: erroHistorico } = await supabase.from("stage_history")
         .insert(linhas)
       if (erroHistorico) throw erroHistorico
     },
@@ -322,13 +318,13 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       }
 
       for (const lote of lotes) {
-        const { error: erroAgenda } = await (supabase as any)
+        const { error: erroAgenda } = await supabase
           .from("appointments")
           .delete()
           .in("lead_id", lote)
         if (erroAgenda) throw erroAgenda
 
-        const { error } = await (supabase as any)
+        const { error } = await supabase
           .from("leads")
           .delete()
           .in("id", lote)

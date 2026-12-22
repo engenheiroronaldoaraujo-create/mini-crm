@@ -24,7 +24,7 @@ export function usePipelines() {
       const { data, error } = await supabase
         .from("pipelines")
         .select("*")
-        .eq("workspace_id" as any, workspaceId as any)
+        .eq("workspace_id", workspaceId)
         .order("ordem", { ascending: true })
         .order("created_at", { ascending: true })
       if (error) throw error
@@ -40,7 +40,7 @@ export function usePipelines() {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const { error } = await (supabase.from("pipelines") as any).insert({
+      const { error } = await supabase.from("pipelines").insert({
         user_id: user.id,
         workspace_id: workspaceId,
         nome: nome.trim(),

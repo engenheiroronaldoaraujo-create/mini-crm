@@ -1,3 +1,5 @@
+import type { Json } from "@/lib/supabase/database.types"
+
 export type TipoAgente = "sdr_whatsapp" | "voz" | "closer" | "supervisor"
 
 export interface Agente {
@@ -12,7 +14,7 @@ export interface Agente {
   horario_inicio: string | null
   horario_fim: string | null
   limite_min_mes: number | null
-  transfer_rules: Record<string, unknown>
+  transfer_rules: Json
   ativo: boolean
   versao_ativa: number
   created_at: string
@@ -24,7 +26,7 @@ export interface VersaoAgente {
   agent_id: string
   versao: number
   system_prompt: string
-  parametros: Record<string, unknown>
+  parametros: Json
   motivo: string | null
   created_at: string
 }

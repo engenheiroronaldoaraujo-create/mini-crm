@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import type { Database } from "@/lib/supabase/database.types"
 
 const EVOLUTION_URL = process.env.EVOLUTION_URL
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ erro: "Selecione ao menos um lead." }, { status: 400 })
   }
 
-  const { data: vinculos } = await (supabase as any)
+  const { data: vinculos } = await supabase
     .from("workspace_members")
     .select("*")
     .eq("user_id", user.id)
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
 
   for (const leadId of leadIds) {
     try {
-      const { data: lead, error: erroLead } = await (supabase as any)
+      const { data: lead, error: erroLead } = await supabase
         .from("leads")
         .select("id, name, phone, status, workspace_id, ai_contacted_at")
         .eq("id", leadId)
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
       const contato = numeroWhatsApp(lead.phone)
       if (!contato) throw new Error("Lead sem telefone")
 
-      let { data: conversa } = await (supabase as any)
+      let { data: conversa } = await supabase
         .from("conversations")
         .select("id")
         .eq("workspace_id", workspaceId)
@@ -87,7 +88,7 @@ export async function POST(request: Request) {
         .maybeSingle()
 
       if (!conversa) {
-        const { data: criada, error: erroConv } = await (supabase as any)
+        const { data: criada, error: erroConv } = await supabase
           .from("conversations")
           .insert({
             workspace_id: workspaceId,
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
         if (erroConv) throw erroConv
         conversa = criada
       } else {
-        await (supabase as any)
+        await supabase
           .from("conversations")
           .update({ status: "aberta", responsavel: "ai", lead_id: lead.id })
           .eq("id", conversa.id)
@@ -133,7 +134,7 @@ export async function POST(request: Request) {
       }
 
       const messageId = retorno?.key?.id || crypto.randomUUID()
-      await (supabase as any).from("conversation_messages").insert({
+      await supabase.from("conversation_messages").insert({
         workspace_id: workspaceId,
         conversation_id: conversa.id,
         message_id: messageId,
@@ -143,12 +144,12 @@ export async function POST(request: Request) {
       })
 
       const agora = new Date().toISOString()
-      const patch: Record<string, unknown> = { ai_contacted_at: agora }
+      const patch: Database["public"]["Tables"]["leads"]["Update"] = { ai_contacted_at: agora }
       if (lead.status === "new") patch.status = "contacted"
-      await (supabase as any).from("leads").update(patch).eq("id", lead.id)
+      await supabase.from("leads").update(patch).eq("id", lead.id)
 
       if (lead.status === "new") {
-        await (supabase as any).from("stage_history").insert({
+        await supabase.from("stage_history").insert({
           workspace_id: workspaceId,
           user_id: user.id,
           lead_id: lead.id,
@@ -157,7 +158,7 @@ export async function POST(request: Request) {
         })
       }
 
-      await (supabase as any).from("interactions").insert({
+      await supabase.from("interactions").insert({
         lead_id: lead.id,
         type: "note",
         content: "Contato com IA iniciado via WhatsApp.",

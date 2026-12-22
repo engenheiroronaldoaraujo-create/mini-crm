@@ -27,7 +27,7 @@ export default function ConvitePage() {
         return
       }
 
-      const { data, error } = await (supabase as any).rpc("aceitar_convite", {
+      const { data, error } = await supabase.rpc("aceitar_convite", {
         token,
       })
       if (error || !data) {

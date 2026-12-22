@@ -45,7 +45,7 @@ export function LeadCalls({ leadId }: { leadId: string }) {
   const { data } = useQuery({
     queryKey: ["lead-calls", leadId],
     queryFn: async () => {
-      const { data: chamadas, error } = await (supabase as any)
+      const { data: chamadas, error } = await supabase
         .from("call_records")
         .select("*")
         .eq("lead_id", leadId)
@@ -54,7 +54,7 @@ export function LeadCalls({ leadId }: { leadId: string }) {
       const lista = (chamadas || []) as Chamada[]
       let transcricoes: Transcricao[] = []
       if (lista.length) {
-        const { data: linhas, error: erroTranscricao } = await (supabase as any)
+        const { data: linhas, error: erroTranscricao } = await supabase
           .from("call_transcriptions")
           .select("*")
           .in(

@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     )
   }
 
-  const { data: conversa, error: erroConversa } = await (supabase as any)
+  const { data: conversa, error: erroConversa } = await supabase
     .from("conversations")
     .select("id, workspace_id, contato, instancia, status")
     .eq("id", conversationId)
@@ -85,10 +85,9 @@ export async function POST(request: Request) {
     const messageId =
       retorno?.key?.id || retorno?.messageId || crypto.randomUUID()
 
-    const { error: erroInsert } = await (supabase
-      .from("conversation_messages") as any)
+    const { error: erroInsert } = await supabase.from("conversation_messages")
       .insert({
-        workspace_id: (conversa as any).workspace_id,
+        workspace_id: (conversa).workspace_id,
         conversation_id: conversationId,
         message_id: messageId,
         direcao: "saida",

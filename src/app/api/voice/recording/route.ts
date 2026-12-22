@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ erro: "callId obrigatório." }, { status: 400 })
   }
 
-  const { data: chamada, error } = await (supabase as any)
+  const { data: chamada, error } = await supabase
     .from("call_records")
     .select("id, gravacao_url")
     .eq("id", callId)

@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ erro: "Selecione ao menos um lead." }, { status: 400 })
   }
 
-  const { data: vinculos } = await (supabase as any)
+  const { data: vinculos } = await supabase
     .from("workspace_members")
     .select("*")
     .eq("user_id", user.id)
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
 
   for (const leadId of leadIds) {
     try {
-      const { data: lead, error: erroLead } = await (supabase as any)
+      const { data: lead, error: erroLead } = await supabase
         .from("leads")
         .select("id, name, phone, company, workspace_id")
         .eq("id", leadId)

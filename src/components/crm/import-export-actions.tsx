@@ -95,8 +95,7 @@ export function ImportExportActions() {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const { data: existentes } = await (supabase
-        .from("leads") as any)
+      const { data: existentes } = await supabase.from("leads")
         .select("email, phone")
 
       const emails = new Set(
@@ -128,7 +127,7 @@ export function ImportExportActions() {
       const TAMANHO_LOTE = 200
       for (let i = 0; i < novos.length; i += TAMANHO_LOTE) {
         const lote = novos.slice(i, i + TAMANHO_LOTE)
-        const { error } = await supabase.from("leads").insert(lote as any)
+        const { error } = await supabase.from("leads").insert(lote)
         if (error) throw error
       }
       return novos.length
@@ -158,7 +157,7 @@ export function ImportExportActions() {
       skipEmptyLines: true,
       complete: async (results) => {
         try {
-          const parsedData = results.data as any[]
+          const parsedData = results.data as Record<string, string>[]
           
           const headers = Object.keys(parsedData[0] || {})
           const ehProspect = headers.includes("empresa") && headers.includes("email_publico")
@@ -251,8 +250,7 @@ export function ImportExportActions() {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const { data: leads, error } = await (supabase
-        .from("leads") as any)
+      const { data: leads, error } = await supabase.from("leads")
         .select("*")
 
       if (error) throw error

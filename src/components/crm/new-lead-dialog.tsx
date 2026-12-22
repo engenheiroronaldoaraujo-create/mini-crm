@@ -85,8 +85,7 @@ export function NewLeadDialog({
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const { data: lead, error } = await (supabase
-        .from("leads") as any)
+      const { data: lead, error } = await supabase.from("leads")
         .insert({
           ...data,
           user_id: user.id,
@@ -99,7 +98,7 @@ export function NewLeadDialog({
       if (error) throw error
 
       if (tagsSelecionadas.length) {
-        const { error: erroTags } = await (supabase.from("lead_tags") as any).insert(
+        const { error: erroTags } = await supabase.from("lead_tags").insert(
           tagsSelecionadas.map((tag_id) => ({
             lead_id: lead.id,
             tag_id,
@@ -245,7 +244,7 @@ export function NewLeadDialog({
             <Label htmlFor="status">Status</Label>
             <Select
               value={status}
-              onValueChange={(value) => setValue("status", value as any)}
+              onValueChange={(value) => setValue("status", value as LeadStatus)}
             >
               <SelectTrigger>
                 <SelectValue />

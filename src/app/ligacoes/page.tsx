@@ -140,7 +140,7 @@ export default function LigacoesPage() {
   const { data: chamadas = [], isLoading } = useQuery({
     queryKey: ["ligacoes", workspaceId, dataInicio, dataFim, resultado, direcao],
     queryFn: async () => {
-      let consulta = (supabase as any)
+      let consulta = supabase
         .from("call_records")
         .select("*, leads(id,name,company,phone)")
         .eq("workspace_id", workspaceId)
@@ -160,7 +160,7 @@ export default function LigacoesPage() {
         )
       }
       if (resultado !== "todos") consulta = consulta.eq("resultado", resultado)
-      if (direcao !== "todas") consulta = consulta.eq("direcao", direcao)
+      if (direcao !== "todas") consulta = consulta.eq("direcao", direcao as "ativa" | "receptiva")
 
       const { data, error } = await consulta
       if (error) throw error
@@ -172,10 +172,12 @@ export default function LigacoesPage() {
   const { data: transcricoes = [] } = useQuery({
     queryKey: ["ligacao-transcricoes", chamadaSelecionada?.id],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const callId = chamadaSelecionada?.id
+      if (!callId) return []
+      const { data, error } = await supabase
         .from("call_transcriptions")
         .select("*")
-        .eq("call_id", chamadaSelecionada?.id)
+        .eq("call_id", callId)
         .order("created_at")
       if (error) throw error
       return (data || []) as Transcricao[]

@@ -11,7 +11,7 @@ export function useFollowUps(leadId?: string) {
   const { data: followUps = [] } = useQuery({
     queryKey: ["follow-ups", leadId ?? "todos"],
     queryFn: async () => {
-      let query = supabase.from("follow_ups").select("*") as any
+      let query = supabase.from("follow_ups").select("*")
       if (leadId) query = query.eq("lead_id", leadId)
       const { data, error } = await query.order("due_date", { ascending: true })
       if (error) throw error
@@ -30,7 +30,7 @@ export function useFollowUps(leadId?: string) {
       } = await supabase.auth.getUser()
       if (!user) throw new Error("Usuário não autenticado")
 
-      const { error } = await (supabase.from("follow_ups") as any).insert({
+      const { error } = await supabase.from("follow_ups").insert({
         user_id: user.id,
         lead_id: dados.leadId,
         descricao: dados.descricao,
@@ -44,8 +44,7 @@ export function useFollowUps(leadId?: string) {
 
   const alternar = useMutation({
     mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
-      const { error } = await (supabase
-        .from("follow_ups") as any)
+      const { error } = await supabase.from("follow_ups")
         .update({ done })
         .eq("id", id)
       if (error) throw error
