@@ -65,15 +65,18 @@ export default function ConversasPage() {
 
   const supabase = createClient()
   const { data: leads = [] } = useQuery({
-    queryKey: ["leads-opcoes-conversa"],
+    queryKey: ["leads-opcoes-conversa", workspaceId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("leads")
+      const { data, error } = await supabase
+        .from("leads")
         .select("id, name, company, phone")
+        .eq("workspace_id", workspaceId)
         .order("name")
         .limit(500)
       if (error) throw error
       return (data || []) as { id: string; name: string; company: string; phone: string }[]
     },
+    enabled: !!workspaceId,
   })
 
   const filtradas = useMemo(() => {
@@ -288,6 +291,7 @@ export default function ConversasPage() {
               </div>
               <Select
                 value={selecionada.status}
+                disabled={!podeEditar}
                 onValueChange={(valor) =>
                   alterarStatus.mutate({
                     id: selecionada.id,
@@ -333,8 +337,8 @@ export default function ConversasPage() {
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/60 p-4">
               {mensagens.length === 0 && (
                 <p className="py-10 text-center text-xs text-slate-500">
-                  Nenhuma mensagem ainda. O histórico do WhatsApp aparecerá aqui após
-                  a integração (Fase 3).
+                  Nenhuma mensagem ainda. As próximas mensagens desta conversa
+                  aparecerão aqui.
                 </p>
               )}
               {mensagens.map((mensagem) => {
@@ -363,7 +367,16 @@ export default function ConversasPage() {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
+                        {minha && mensagem.delivery_status === "pending" && " · enviando"}
+                        {minha && mensagem.delivery_status === "failed" && " · falhou"}
+                        {minha && mensagem.delivery_status === "delivered" && " · entregue"}
+                        {minha && mensagem.delivery_status === "read" && " · lida"}
                       </span>
+                      {mensagem.delivery_status === "failed" && mensagem.delivery_error && (
+                        <span className="mt-1 block max-w-xs text-[10px] text-red-200">
+                          {mensagem.delivery_error}
+                        </span>
+                      )}
                     </div>
                   </div>
                 )
@@ -389,12 +402,26 @@ export default function ConversasPage() {
               <Input
                 value={texto}
                 onChange={(evento) => setTexto(evento.target.value)}
-                placeholder="Escreva uma mensagem..."
-                disabled={!podeEditar || selecionada.status === "encerrada"}
+                placeholder={
+                  selecionada.canal !== "whatsapp"
+                    ? "Canal sem envio integrado"
+                    : "Escreva uma mensagem..."
+                }
+                disabled={
+                  !podeEditar ||
+                  selecionada.status === "encerrada" ||
+                  selecionada.canal !== "whatsapp"
+                }
               />
               <Button
                 type="submit"
-                disabled={!podeEditar || !texto.trim() || enviar.isPending}
+                disabled={
+                  !podeEditar ||
+                  !texto.trim() ||
+                  enviar.isPending ||
+                  selecionada.canal !== "whatsapp" ||
+                  selecionada.status === "encerrada"
+                }
               >
                 <Send className="h-4 w-4" />
               </Button>
@@ -449,18 +476,57 @@ export default function ConversasPage() {
                   {selecionada.leads.source && (
                     <Linha rotulo="Origem" valor={selecionada.leads.source} />
                   )}
+                  {selecionada.leads.campaign_name && (
+                    <Linha rotulo="Campanha" valor={selecionada.leads.campaign_name} />
+                  )}
+                  {selecionada.leads.qualified != null && (
+                    <Linha
+                      rotulo="Qualificação"
+                      valor={selecionada.leads.qualified ? "Qualificado" : "Em aberto"}
+                    />
+                  )}
                 </>
               )}
             </div>
 
-            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                 Resumo inteligente
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Disponível na Fase 3.5 (supervisor IA). Necessidades, objeções e
-                próxima ação aparecerão aqui.
-              </p>
+              {selecionada.leads?.ai_summary ? (
+                <>
+                  <p className="mt-1 whitespace-pre-line text-xs text-slate-700">
+                    {selecionada.leads.ai_summary}
+                  </p>
+                  {selecionada.leads.ai_next_action && (
+                    <p className="mt-2 rounded-md bg-white/70 px-2 py-1.5 text-xs font-medium text-emerald-900">
+                      Próxima ação: {selecionada.leads.ai_next_action}
+                    </p>
+                  )}
+                  {selecionada.leads.ai_data &&
+                    Object.keys(selecionada.leads.ai_data).length > 0 && (
+                      <dl className="mt-2 space-y-1 text-[11px]">
+                        {Object.entries(selecionada.leads.ai_data).map(([chave, valor]) => (
+                          <div key={chave} className="flex gap-1">
+                            <dt className="font-semibold capitalize text-slate-500">
+                              {chave.replace(/_/g, " ")}:
+                            </dt>
+                            <dd className="min-w-0 break-words text-slate-700">
+                              {typeof valor === "object"
+                                ? JSON.stringify(valor)
+                                : String(valor)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                </>
+              ) : (
+                <p className="mt-1 text-xs text-slate-500">
+                  O resumo aparece automaticamente após as primeiras trocas de
+                  mensagens.
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -471,7 +537,7 @@ export default function ConversasPage() {
           <DialogHeader>
             <DialogTitle>Nova conversa</DialogTitle>
             <DialogDescription>
-              O histórico do WhatsApp entra pela Evolution na Fase 3.
+              A conversa será vinculada ao número de WhatsApp do workspace.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -509,8 +575,6 @@ export default function ConversasPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                  <SelectItem value="telefone">Telefone</SelectItem>
-                  <SelectItem value="manual">Manual</SelectItem>
                 </SelectContent>
               </Select>
             </div>

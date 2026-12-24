@@ -23,6 +23,12 @@ export interface Conversa {
     value: number
     source?: string | null
     assigned_to?: string | null
+    campaign_name?: string | null
+    ad_title?: string | null
+    qualified?: boolean
+    ai_summary?: string | null
+    ai_next_action?: string | null
+    ai_data?: Record<string, unknown> | null
   } | null
 }
 
@@ -37,6 +43,8 @@ export interface Mensagem {
   midia_url: string | null
   transcricao: string | null
   custo_usd: number
+  delivery_status?: "pending" | "sent" | "delivered" | "read" | "failed"
+  delivery_error?: string | null
   created_at: string
 }
 

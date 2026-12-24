@@ -96,7 +96,7 @@ function normalizado(v: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/\D/g, "")
+    .replace(/[^a-z0-9]/g, "")
 }
 
 export function ImportMapButton() {
@@ -229,13 +229,23 @@ export function ImportMapButton() {
         }))
 
         const provisorio: Partial<Record<Campo, string>> = {}
+        const usadas = new Set<string>()
         CAMPOS.forEach(({ chave }) => {
-          const encontrada = colunas.find((coluna) =>
-            SINONIMOS[chave].some((sinonimo) =>
-              normalizado(coluna).includes(normalizado(sinonimo))
+          const sinonimos = SINONIMOS[chave].map(normalizado).filter(Boolean)
+          const encontrada = colunas.find((coluna) => {
+            if (usadas.has(coluna)) return false
+            const atual = normalizado(coluna)
+            return (
+              sinonimos.some((sinonimo) => atual === sinonimo) ||
+              sinonimos.some(
+                (sinonimo) => sinonimo.length >= 4 && atual.includes(sinonimo)
+              )
             )
-          )
-          if (encontrada) provisorio[chave] = encontrada
+          })
+          if (encontrada) {
+            provisorio[chave] = encontrada
+            usadas.add(encontrada)
+          }
         })
         setMapeamento(provisorio)
       },

@@ -21,6 +21,15 @@ export function formatBRL(value: number | string | null | undefined): string {
   }).format(isNaN(num) ? 0 : num)
 }
 
+export function formatUSD(value: number | string | null | undefined): string {
+  const num = typeof value === 'string' ? parseFloat(value) : value ?? 0
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 4,
+  }).format(isNaN(num) ? 0 : num)
+}
+
 // Máscara de moeda para input: "12345" -> "123,45"
 export function maskBRLInput(digits: string): string {
   const cents = parseInt(digits.replace(/\D/g, '') || '0', 10)

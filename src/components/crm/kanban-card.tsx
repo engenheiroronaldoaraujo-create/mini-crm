@@ -63,6 +63,11 @@ export function KanbanCard({
       onClick={() => onAbrir(lead.id)}
       className="relative cursor-grab rounded-xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md active:cursor-grabbing"
     >
+      {lead.qualified && (
+        <span className="absolute left-3 top-3 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-700">
+          Qualificado
+        </span>
+      )}
       {onToggleSelecao && (
         <button
           type="button"

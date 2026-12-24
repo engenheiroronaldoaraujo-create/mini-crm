@@ -29,6 +29,24 @@ export interface Lead {
   contact_sector?: string | null;
   contact_notes?: string | null;
   contact_saved_at?: string | null;
+  campaign_id?: string | null;
+  campaign_name?: string | null;
+  adset_id?: string | null;
+  adset_name?: string | null;
+  ad_id?: string | null;
+  ad_name?: string | null;
+  ad_title?: string | null;
+  ad_description?: string | null;
+  ad_source?: string | null;
+  click_id?: string | null;
+  leadgen_id?: string | null;
+  qualified?: boolean;
+  qualification_score?: number | null;
+  qualified_at?: string | null;
+  first_contact_at?: string | null;
+  closed_at?: string | null;
+  lost_at?: string | null;
+  closed_value?: number | null;
   observacao: string | null;
   created_at: string;
 }

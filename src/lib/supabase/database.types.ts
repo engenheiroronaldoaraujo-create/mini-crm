@@ -44,6 +44,25 @@ export type Database = {
           contact_sector: string | null
           contact_notes: string | null
           contact_saved_at: string | null
+          phone_last10: string | null
+          campaign_id: string | null
+          campaign_name: string | null
+          adset_id: string | null
+          adset_name: string | null
+          ad_id: string | null
+          ad_name: string | null
+          ad_title: string | null
+          ad_description: string | null
+          ad_source: string | null
+          click_id: string | null
+          leadgen_id: string | null
+          qualified: boolean
+          qualification_score: number | null
+          qualified_at: string | null
+          first_contact_at: string | null
+          closed_at: string | null
+          lost_at: string | null
+          closed_value: number | null
           created_at: string
         }
         Insert: {
@@ -76,6 +95,24 @@ export type Database = {
           contact_sector?: string | null
           contact_notes?: string | null
           contact_saved_at?: string | null
+          campaign_id?: string | null
+          campaign_name?: string | null
+          adset_id?: string | null
+          adset_name?: string | null
+          ad_id?: string | null
+          ad_name?: string | null
+          ad_title?: string | null
+          ad_description?: string | null
+          ad_source?: string | null
+          click_id?: string | null
+          leadgen_id?: string | null
+          qualified?: boolean
+          qualification_score?: number | null
+          qualified_at?: string | null
+          first_contact_at?: string | null
+          closed_at?: string | null
+          lost_at?: string | null
+          closed_value?: number | null
           created_at?: string
         }
         Update: {
@@ -108,6 +145,24 @@ export type Database = {
           contact_sector?: string | null
           contact_notes?: string | null
           contact_saved_at?: string | null
+          campaign_id?: string | null
+          campaign_name?: string | null
+          adset_id?: string | null
+          adset_name?: string | null
+          ad_id?: string | null
+          ad_name?: string | null
+          ad_title?: string | null
+          ad_description?: string | null
+          ad_source?: string | null
+          click_id?: string | null
+          leadgen_id?: string | null
+          qualified?: boolean
+          qualification_score?: number | null
+          qualified_at?: string | null
+          first_contact_at?: string | null
+          closed_at?: string | null
+          lost_at?: string | null
+          closed_value?: number | null
           created_at?: string
         }
         Relationships: []
@@ -443,6 +498,9 @@ export type Database = {
           tokens_in: number | null
           tokens_out: number | null
           custo_usd: number | null
+          delivery_status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
+          delivery_error: string | null
+          updated_at: string
           created_at: string
         }
         Insert: {
@@ -458,6 +516,9 @@ export type Database = {
           tokens_in?: number | null
           tokens_out?: number | null
           custo_usd?: number | null
+          delivery_status?: 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
+          delivery_error?: string | null
+          updated_at?: string
           created_at?: string
         }
         Update: {
@@ -473,6 +534,9 @@ export type Database = {
           tokens_in?: number | null
           tokens_out?: number | null
           custo_usd?: number | null
+          delivery_status?: 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
+          delivery_error?: string | null
+          updated_at?: string
           created_at?: string
         }
         Relationships: []
@@ -907,8 +971,15 @@ export type Database = {
           title: string
           start_at: string
           end_at: string
-          status: 'agendado' | 'concluido' | 'cancelado'
+          status: 'agendado' | 'confirmado' | 'concluido' | 'cancelado' | 'no_show'
           created_by: string | null
+          assigned_to: string | null
+          notes: string | null
+          meeting_url: string | null
+          confirmed_at: string | null
+          reminder_sent_at: string | null
+          completed_at: string | null
+          updated_at: string
           created_at: string
         }
         Insert: {
@@ -918,8 +989,15 @@ export type Database = {
           title: string
           start_at: string
           end_at: string
-          status?: 'agendado' | 'concluido' | 'cancelado'
+          status?: 'agendado' | 'confirmado' | 'concluido' | 'cancelado' | 'no_show'
           created_by?: string | null
+          assigned_to?: string | null
+          notes?: string | null
+          meeting_url?: string | null
+          confirmed_at?: string | null
+          reminder_sent_at?: string | null
+          completed_at?: string | null
+          updated_at?: string
           created_at?: string
         }
         Update: {
@@ -929,8 +1007,15 @@ export type Database = {
           title?: string
           start_at?: string
           end_at?: string
-          status?: 'agendado' | 'concluido' | 'cancelado'
+          status?: 'agendado' | 'confirmado' | 'concluido' | 'cancelado' | 'no_show'
           created_by?: string | null
+          assigned_to?: string | null
+          notes?: string | null
+          meeting_url?: string | null
+          confirmed_at?: string | null
+          reminder_sent_at?: string | null
+          completed_at?: string | null
+          updated_at?: string
           created_at?: string
         }
         Relationships: [
@@ -942,6 +1027,144 @@ export type Database = {
             referencedColumns: ['id']
           },
         ]
+      }
+      workspace_settings: {
+        Row: {
+          workspace_id: string
+          monthly_ai_cost_usd: number
+          monthly_voice_minutes: number
+          monthly_messages: number
+          timezone: string
+          recording_retention_days: number
+          disclosure_text: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          workspace_id: string
+          monthly_ai_cost_usd?: number
+          monthly_voice_minutes?: number
+          monthly_messages?: number
+          timezone?: string
+          recording_retention_days?: number
+          disclosure_text?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          workspace_id?: string
+          monthly_ai_cost_usd?: number
+          monthly_voice_minutes?: number
+          monthly_messages?: number
+          timezone?: string
+          recording_retention_days?: number
+          disclosure_text?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      whatsapp_instances: {
+        Row: {
+          id: string
+          workspace_id: string
+          instancia: string
+          rotulo: string | null
+          modo: 'controlled' | 'official'
+          ativo: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          instancia: string
+          rotulo?: string | null
+          modo?: 'controlled' | 'official'
+          ativo?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          instancia?: string
+          rotulo?: string | null
+          modo?: 'controlled' | 'official'
+          ativo?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      marketing_spend: {
+        Row: {
+          id: string
+          workspace_id: string
+          campaign_id: string | null
+          campaign_name: string
+          period_start: string
+          period_end: string
+          amount: number
+          source: string
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          campaign_id?: string | null
+          campaign_name?: string
+          period_start: string
+          period_end: string
+          amount: number
+          source?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          campaign_id?: string | null
+          campaign_name?: string
+          period_start?: string
+          period_end?: string
+          amount?: number
+          source?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      lead_events: {
+        Row: {
+          id: string
+          workspace_id: string
+          lead_id: string
+          event_type: string
+          metadata: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          lead_id: string
+          event_type: string
+          metadata?: Json
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          lead_id?: string
+          event_type?: string
+          metadata?: Json
+          created_at?: string
+        }
+        Relationships: []
       }
     }
     Views: {

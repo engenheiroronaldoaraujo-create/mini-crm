@@ -156,7 +156,7 @@ export function LeadCalls({ leadId }: { leadId: string }) {
                 </div>
 
                 {audioUrls[chamada.id] && (
-                  <audio controls autoPlay src={audioUrls[chamada.id]} className="w-full" />
+                  <audio controls src={audioUrls[chamada.id]} className="w-full" />
                 )}
 
                 {linhas.length > 0 && (

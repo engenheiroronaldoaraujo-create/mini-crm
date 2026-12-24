@@ -130,7 +130,8 @@ export default function AgentesPage() {
           nome: form.nome,
           tipo: form.tipo,
           modelo: form.modelo,
-          temperatura: Number(form.temperatura) || 0.7,
+          temperatura:
+            form.temperatura.trim() === "" ? 0.7 : Number(form.temperatura),
           system_prompt: form.system_prompt,
           canais: form.canais,
           horario_inicio: form.horario_inicio || null,
@@ -157,7 +158,8 @@ export default function AgentesPage() {
             nome: form.nome.trim(),
             tipo: form.tipo,
             modelo: form.modelo.trim(),
-            temperatura: Number(form.temperatura) || 0.7,
+            temperatura:
+              form.temperatura.trim() === "" ? 0.7 : Number(form.temperatura),
             canais: form.canais,
             horario_inicio: form.horario_inicio || null,
             horario_fim: form.horario_fim || null,
@@ -356,8 +358,12 @@ export default function AgentesPage() {
                 <SelectContent>
                   <SelectItem value="sdr_whatsapp">SDR WhatsApp</SelectItem>
                   <SelectItem value="voz">Agente de voz</SelectItem>
-                  <SelectItem value="closer">Closer</SelectItem>
-                  <SelectItem value="supervisor">Supervisor</SelectItem>
+                  <SelectItem value="closer" disabled>
+                    Closer (em breve)
+                  </SelectItem>
+                  <SelectItem value="supervisor" disabled>
+                    Supervisor (em breve)
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>

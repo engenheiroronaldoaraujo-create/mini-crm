@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { enviarTextoWhatsApp, evolutionConfigurada } from "@/lib/whatsapp/evolution"
+import { obterContextoUsuario } from "@/lib/server/workspace"
+import { contatoEstaSuprimido } from "@/lib/server/optout"
+import { verificarLimiteMensagens } from "@/lib/server/quota"
 import type { Database } from "@/lib/supabase/database.types"
-
-const EVOLUTION_URL = process.env.EVOLUTION_URL
-const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY
-const EVOLUTION_INSTANCE = process.env.EVOLUTION_INSTANCE || "uana"
 
 function numeroWhatsApp(telefone: string | null | undefined): string {
   let digitos = (telefone ?? "").replace(/\D/g, "")
@@ -17,7 +17,7 @@ function primeiroNome(nome: string): string {
 }
 
 export async function POST(request: Request) {
-  if (!EVOLUTION_URL || !EVOLUTION_API_KEY) {
+  if (!evolutionConfigurada()) {
     return NextResponse.json(
       { erro: "Integração WhatsApp não configurada no servidor." },
       { status: 503 }
@@ -25,12 +25,17 @@ export async function POST(request: Request) {
   }
 
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) {
+  const contexto = await obterContextoUsuario(supabase)
+  if (!contexto) {
     return NextResponse.json({ erro: "Não autenticado." }, { status: 401 })
   }
+  if (!contexto.podeEditar) {
+    return NextResponse.json(
+      { erro: "Seu papel não permite disparar mensagens." },
+      { status: 403 }
+    )
+  }
+  const workspaceId = contexto.workspaceId
 
   let corpo: { leadIds?: string[]; mensagem?: string }
   try {
@@ -39,38 +44,50 @@ export async function POST(request: Request) {
     return NextResponse.json({ erro: "Corpo inválido." }, { status: 400 })
   }
 
-  const leadIds = Array.isArray(corpo.leadIds) ? corpo.leadIds.filter(Boolean) : []
+  const leadIds = Array.isArray(corpo.leadIds)
+    ? corpo.leadIds.filter((id): id is string => typeof id === "string" && id.length > 0)
+    : []
   if (!leadIds.length) {
     return NextResponse.json({ erro: "Selecione ao menos um lead." }, { status: 400 })
   }
+  if (leadIds.length > 100) {
+    return NextResponse.json(
+      { erro: "Selecione no máximo 100 leads por lote." },
+      { status: 400 }
+    )
+  }
 
-  const { data: vinculos } = await supabase
-    .from("workspace_members")
-    .select("*")
-    .eq("user_id", user.id)
-    .eq("active", true)
-  const vinculo = (vinculos ?? [])
-    .sort((a: any, b: any) => {
-      const aPessoal = a.role === "owner" ? 1 : 0
-      const bPessoal = b.role === "owner" ? 1 : 0
-      if (aPessoal !== bPessoal) return aPessoal - bPessoal
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    })[0]
-  if (!vinculo) {
-    return NextResponse.json({ erro: "Usuário sem workspace ativo." }, { status: 403 })
+  const { data: conexao } = await supabase
+    .from("whatsapp_instances")
+    .select("instancia")
+    .eq("workspace_id", workspaceId)
+    .eq("ativo", true)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle()
+
+  const instancia =
+    conexao?.instancia ||
+    (process.env.UANA_WORKSPACE_ID === workspaceId
+      ? process.env.EVOLUTION_INSTANCE
+      : null)
+  if (!instancia) {
+    return NextResponse.json(
+      { erro: "Workspace sem instância de WhatsApp ativa." },
+      { status: 409 }
+    )
   }
-  if (vinculo.role === "visualizador") {
-    return NextResponse.json({ erro: "Seu papel não permite disparar mensagens." }, { status: 403 })
-  }
-  const workspaceId = vinculo.workspace_id as string
 
   const resultados: Array<{ leadId: string; ok: boolean; erro?: string }> = []
 
   for (const leadId of leadIds) {
     try {
+      const limite = await verificarLimiteMensagens(supabase, workspaceId)
+      if (!limite.permitido) throw new Error(limite.motivo || "Limite de mensagens atingido.")
+
       const { data: lead, error: erroLead } = await supabase
         .from("leads")
-        .select("id, name, phone, status, workspace_id, ai_contacted_at")
+        .select("id, name, phone, status, workspace_id")
         .eq("id", leadId)
         .eq("workspace_id", workspaceId)
         .single()
@@ -78,14 +95,39 @@ export async function POST(request: Request) {
       const contato = numeroWhatsApp(lead.phone)
       if (!contato) throw new Error("Lead sem telefone")
 
+      if (await contatoEstaSuprimido(supabase, workspaceId, "whatsapp", contato)) {
+        throw new Error("Contato com opt-out")
+      }
+
       let { data: conversa } = await supabase
         .from("conversations")
-        .select("id")
+        .select("id, status, responsavel")
         .eq("workspace_id", workspaceId)
         .eq("canal", "whatsapp")
         .eq("contato", contato)
-        .eq("instancia", EVOLUTION_INSTANCE)
+        .eq("instancia", instancia)
         .maybeSingle()
+
+      if (!conversa && contato.length >= 10) {
+        const { data: porSufixo } = await supabase
+          .from("conversations")
+          .select("id, status, responsavel")
+          .eq("workspace_id", workspaceId)
+          .eq("canal", "whatsapp")
+          .eq("instancia", instancia)
+          .ilike("contato", `%${contato.slice(-10)}`)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        conversa = porSufixo ?? null
+      }
+
+      if (conversa?.status === "encerrada") {
+        throw new Error("Conversa encerrada; revise antes de reiniciar o contato")
+      }
+      if (conversa?.status === "pendente" || (conversa && conversa.responsavel !== "ai")) {
+        throw new Error("Conversa já está com atendimento humano")
+      }
 
       if (!conversa) {
         const { data: criada, error: erroConv } = await supabase
@@ -95,68 +137,81 @@ export async function POST(request: Request) {
             lead_id: lead.id,
             canal: "whatsapp",
             contato,
-            instancia: EVOLUTION_INSTANCE,
+            instancia,
             status: "aberta",
             responsavel: "ai",
           })
-          .select("id")
+          .select("id, status, responsavel")
           .single()
         if (erroConv) throw erroConv
         conversa = criada
-      } else {
+      } else if (conversa.status !== "aberta") {
         await supabase
           .from("conversations")
-          .update({ status: "aberta", responsavel: "ai", lead_id: lead.id })
+          .update({ status: "aberta", lead_id: lead.id })
           .eq("id", conversa.id)
+          .eq("workspace_id", workspaceId)
       }
 
       const texto =
-        (corpo.mensagem || "").trim() ||
+        (corpo.mensagem || "").trim().slice(0, 4000) ||
         `Olá, ${primeiroNome(lead.name)}! Aqui é a Sofia, da AtendaTop. Vi que você pode ter interesse em organizar melhor a gestão da sua empresa. Posso te fazer duas perguntas rápidas para entender o seu cenário?`
 
-      const respostaEvolution = await fetch(
-        `${EVOLUTION_URL.replace(/\/$/, "")}/message/sendText/${encodeURIComponent(EVOLUTION_INSTANCE)}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: EVOLUTION_API_KEY,
-          },
-          body: JSON.stringify({ number: contato, text: texto }),
-          signal: AbortSignal.timeout(20000),
-        }
-      )
-      const retorno = await respostaEvolution.json().catch(() => null)
-      if (!respostaEvolution.ok) {
-        throw new Error(
-          retorno?.response?.message || retorno?.message || "Falha ao enviar pelo WhatsApp"
-        )
+      const idLocal = crypto.randomUUID()
+      const { data: registro, error: erroRegistro } = await supabase
+        .from("conversation_messages")
+        .insert({
+          workspace_id: workspaceId,
+          conversation_id: conversa.id,
+          message_id: idLocal,
+          direcao: "saida",
+          tipo: "texto",
+          conteudo: texto,
+          delivery_status: "pending",
+        })
+        .select("id")
+        .single()
+      if (erroRegistro || !registro) {
+        throw new Error("Não foi possível registrar a mensagem antes do envio")
       }
 
-      const messageId = retorno?.key?.id || crypto.randomUUID()
-      await supabase.from("conversation_messages").insert({
-        workspace_id: workspaceId,
-        conversation_id: conversa.id,
-        message_id: messageId,
-        direcao: "saida",
-        tipo: "texto",
-        conteudo: texto,
-      })
+      let messageId: string
+      try {
+        messageId = await enviarTextoWhatsApp(instancia, contato, texto)
+      } catch (erro) {
+        await supabase
+          .from("conversation_messages")
+          .update({
+            delivery_status: "failed",
+            delivery_error: erro instanceof Error ? erro.message.slice(0, 500) : "Falha no envio",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", registro.id)
+          .eq("workspace_id", workspaceId)
+        throw erro
+      }
+
+      await supabase
+        .from("conversation_messages")
+        .update({
+          message_id: messageId,
+          delivery_status: "sent",
+          delivery_error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", registro.id)
+        .eq("workspace_id", workspaceId)
 
       const agora = new Date().toISOString()
-      const patch: Database["public"]["Tables"]["leads"]["Update"] = { ai_contacted_at: agora }
-      if (lead.status === "new") patch.status = "contacted"
-      await supabase.from("leads").update(patch).eq("id", lead.id)
-
-      if (lead.status === "new") {
-        await supabase.from("stage_history").insert({
-          workspace_id: workspaceId,
-          user_id: user.id,
-          lead_id: lead.id,
-          de: "new",
-          para: "contacted",
-        })
+      const patch: Database["public"]["Tables"]["leads"]["Update"] = {
+        ai_contacted_at: agora,
       }
+      if (lead.status === "new") patch.status = "contacted"
+      await supabase
+        .from("leads")
+        .update(patch)
+        .eq("id", lead.id)
+        .eq("workspace_id", workspaceId)
 
       await supabase.from("interactions").insert({
         lead_id: lead.id,
@@ -175,10 +230,15 @@ export async function POST(request: Request) {
   }
 
   const enviados = resultados.filter((item) => item.ok).length
-  return NextResponse.json({
-    ok: enviados > 0,
-    enviados,
-    falhas: resultados.length - enviados,
-    resultados,
-  })
+  const falhas = resultados.length - enviados
+  return NextResponse.json(
+    {
+      ok: enviados > 0,
+      enviados,
+      falhas,
+      erro: enviados === 0 ? resultados[0]?.erro || "Nenhuma mensagem enviada." : undefined,
+      resultados,
+    },
+    { status: enviados > 0 ? 200 : 422 }
+  )
 }

@@ -9,7 +9,41 @@ export interface RespostaIA {
   custoUsd: number
 }
 
+export interface ResumoConversaIA {
+  resumo: string
+  proximaAcao: string | null
+  dados: Record<string, unknown>
+  tokensTotal: number
+  custoUsd: number
+}
+
 const MODELO_PADRAO = "google/gemini-2.0-flash"
+
+function extrairJson(texto: string): Record<string, unknown> | null {
+  const limpo = texto
+    .trim()
+    .replace(/^```(?:json)?/i, "")
+    .replace(/```$/i, "")
+    .trim()
+  try {
+    const valor = JSON.parse(limpo)
+    return valor && typeof valor === "object" && !Array.isArray(valor)
+      ? (valor as Record<string, unknown>)
+      : null
+  } catch {
+    const inicio = limpo.indexOf("{")
+    const fim = limpo.lastIndexOf("}")
+    if (inicio < 0 || fim <= inicio) return null
+    try {
+      const valor = JSON.parse(limpo.slice(inicio, fim + 1))
+      return valor && typeof valor === "object" && !Array.isArray(valor)
+        ? (valor as Record<string, unknown>)
+        : null
+    } catch {
+      return null
+    }
+  }
+}
 
 /**
  * Gera a resposta do agente SDR de WhatsApp via OpenRouter
@@ -82,6 +116,83 @@ export async function gerarRespostaIA(params: {
 
   return {
     texto: texto.trim(),
+    tokensTotal: Number(corpo?.usage?.total_tokens ?? 0) || 0,
+    custoUsd: Number(corpo?.usage?.cost ?? 0) || 0,
+  }
+}
+
+/**
+ * Extrai resumo comercial, próxima ação e dados de qualificação do histórico.
+ * A saída é validada e nunca deve bloquear o atendimento em caso de falha.
+ */
+export async function resumirConversaIA(params: {
+  modelo: string | null
+  historico: TurnoHistorico[]
+  nomeContato: string | null
+}): Promise<ResumoConversaIA> {
+  const apiKey = process.env.OPENROUTER_API_KEY
+  if (!apiKey) throw new Error("OPENROUTER_API_KEY não configurada no servidor.")
+
+  const mensagens = [
+    {
+      role: "system",
+      content: [
+        "Você analisa conversas de vendas consultivas em português.",
+        "Retorne SOMENTE JSON válido com as chaves: resumo (string curta), proxima_acao (string ou null) e dados (objeto com necessidade, orcamento, urgencia, prazo, objecao quando existirem).",
+        "Não invente informação que não esteja na conversa. Não inclua dados sensíveis desnecessários.",
+      ].join(" "),
+    },
+    {
+      role: "user",
+      content: [
+        params.nomeContato ? `Contato: ${params.nomeContato}` : "",
+        ...params.historico
+          .filter((item) => item.conteudo?.trim())
+          .map(
+            (item) =>
+              `${item.direcao === "entrada" ? "Cliente" : "IA"}: ${item.conteudo}`
+          ),
+      ]
+        .filter(Boolean)
+        .join("\n")
+        .slice(-12000),
+    },
+  ]
+
+  const resposta = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: params.modelo?.trim() || MODELO_PADRAO,
+      temperature: 0.1,
+      messages: mensagens,
+    }),
+    signal: AbortSignal.timeout(30000),
+  })
+
+  const corpo = await resposta.json().catch(() => null)
+  if (!resposta.ok) {
+    throw new Error(corpo?.error?.message || "Falha ao resumir a conversa.")
+  }
+  const texto = corpo?.choices?.[0]?.message?.content
+  const json = typeof texto === "string" ? extrairJson(texto) : null
+  if (!json || typeof json.resumo !== "string" || !json.resumo.trim()) {
+    throw new Error("A IA não retornou um resumo válido.")
+  }
+
+  return {
+    resumo: json.resumo.trim().slice(0, 2000),
+    proximaAcao:
+      typeof json.proxima_acao === "string" && json.proxima_acao.trim()
+        ? json.proxima_acao.trim().slice(0, 500)
+        : null,
+    dados:
+      json.dados && typeof json.dados === "object" && !Array.isArray(json.dados)
+        ? (json.dados as Record<string, unknown>)
+        : {},
     tokensTotal: Number(corpo?.usage?.total_tokens ?? 0) || 0,
     custoUsd: Number(corpo?.usage?.cost ?? 0) || 0,
   }

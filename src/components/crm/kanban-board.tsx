@@ -115,6 +115,8 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const [motivoPerda, setMotivoPerda] = useState<string>(MOTIVOS_PERDA[0].value)
   const [selecionados, setSelecionados] = useState<string[]>([])
   const [statusLote, setStatusLote] = useState<LeadStatus>("contacted")
+  const [confirmarPerdaLote, setConfirmarPerdaLote] = useState(false)
+  const [motivoPerdaLote, setMotivoPerdaLote] = useState<string>(MOTIVOS_PERDA[0].value)
   const [enviandoIA, setEnviandoIA] = useState(false)
   const [confirmarExclusaoLote, setConfirmarExclusaoLote] = useState(false)
   const [novoPipeline, setNovoPipeline] = useState("")
@@ -224,17 +226,8 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         .update(patch)
         .eq("id", id)
 
+      // O histórico de estágio e os timestamps são gravados por trigger no banco.
       if (error) throw error
-
-      const { error: erroHistorico } = await supabase.from("stage_history")
-        .insert({
-          user_id: user.id,
-          lead_id: id,
-          de: de ?? null,
-          para: status,
-        })
-
-      if (erroHistorico) throw erroHistorico
     },
     onMutate: async ({ id, status, lostReason }) => {
       await queryClient.cancelQueries({ queryKey: ["leads"] })
@@ -270,33 +263,25 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
     mutationFn: async ({
       ids,
       status,
+      lostReason,
     }: {
       ids: string[]
       status: LeadStatus
+      lostReason?: string
     }) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) throw new Error("Usuário não autenticado")
-
       const { error } = await supabase.from("leads")
-        .update({ status })
+        .update({
+          status,
+          lost_reason: status === "lost" ? lostReason || "outro" : null,
+        })
         .in("id", ids)
       if (error) throw error
-
-      const linhas = ids.map((id) => ({
-        user_id: user.id,
-        lead_id: id,
-        de: leads.find((lead) => lead.id === id)?.status ?? null,
-        para: status,
-      }))
-      const { error: erroHistorico } = await supabase.from("stage_history")
-        .insert(linhas)
-      if (erroHistorico) throw erroHistorico
+      // O trigger do banco registra stage_history e eventos para cada lead.
     },
     onSuccess: () => {
       toast({ title: `${selecionados.length} lead(s) atualizado(s).` })
       setSelecionados([])
+      setConfirmarPerdaLote(false)
       queryClient.invalidateQueries({ queryKey: ["leads"] })
       queryClient.invalidateQueries({ queryKey: ["stage-history"] })
     },
@@ -310,43 +295,72 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
 
   const excluirLoteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      // Evita URL/headers gigantes no PostgREST quando há centenas de leads.
-      const tamanhoLote = 50
-      const lotes: string[][] = []
+      // A rota de exclusão elimina também gravações e filhos em cascata.
+      const apagados: string[] = []
+      const falhas: Array<{ id: string; erro: string }> = []
+      const tamanhoLote = 5
       for (let i = 0; i < ids.length; i += tamanhoLote) {
-        lotes.push(ids.slice(i, i + tamanhoLote))
+        const lote = ids.slice(i, i + tamanhoLote)
+        const resultados = await Promise.allSettled(
+          lote.map(async (id) => {
+            const resposta = await fetch(`/api/leads/${encodeURIComponent(id)}`, {
+              method: "DELETE",
+            })
+            if (!resposta.ok) {
+              const dados = await resposta.json().catch(() => null)
+              throw new Error(dados?.erro || "Falha ao excluir lead do lote.")
+            }
+            return id
+          })
+        )
+        resultados.forEach((resultado, indice) => {
+          if (resultado.status === "fulfilled") {
+            apagados.push(resultado.value)
+          } else {
+            falhas.push({
+              id: lote[indice],
+              erro:
+                resultado.reason instanceof Error
+                  ? resultado.reason.message
+                  : "Falha desconhecida",
+            })
+          }
+        })
       }
-
-      for (const lote of lotes) {
-        const { error: erroAgenda } = await supabase
-          .from("appointments")
-          .delete()
-          .in("lead_id", lote)
-        if (erroAgenda) throw erroAgenda
-
-        const { error } = await supabase
-          .from("leads")
-          .delete()
-          .in("id", lote)
-        if (error) throw error
-      }
+      return { apagados, falhas }
     },
-    onSuccess: (_dados, ids) => {
-      toast({ title: `${ids.length} lead(s) apagado(s).` })
-      setSelecionados([])
+    onSuccess: (resultado, ids) => {
+      if (resultado.falhas.length) {
+        toast({
+          title: `${resultado.apagados.length} de ${ids.length} lead(s) apagado(s).`,
+          description: `${resultado.falhas.length} falha(s): ${resultado.falhas[0]?.erro ?? "tente novamente"}`,
+          variant: "destructive",
+        })
+      } else {
+        toast({ title: `${resultado.apagados.length} lead(s) apagado(s).` })
+      }
+      setSelecionados(resultado.falhas.map((item) => item.id))
       setConfirmarExclusaoLote(false)
       queryClient.invalidateQueries({ queryKey: ["leads"] })
       queryClient.invalidateQueries({ queryKey: ["stage-history"] })
       queryClient.invalidateQueries({ queryKey: ["interactions"] })
       queryClient.invalidateQueries({ queryKey: ["agendamentos"] })
+      queryClient.invalidateQueries({ queryKey: ["conversas"] })
       queryClient.invalidateQueries({ queryKey: ["lead-tags"] })
+      queryClient.invalidateQueries({ queryKey: ["leads-opcoes-conversa"] })
+      queryClient.invalidateQueries({ queryKey: ["leads-opcoes-agenda"] })
+      queryClient.invalidateQueries({ queryKey: ["conversao"] })
     },
-    onError: (error: any) =>
+    onError: (error: any) => {
+      queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["conversas"] })
+      queryClient.invalidateQueries({ queryKey: ["conversao"] })
       toast({
         title: "Erro ao apagar leads",
         description: error.message || "Tente novamente.",
         variant: "destructive",
-      }),
+      })
+    },
   })
 
   async function ligarComIA() {
@@ -359,8 +373,8 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         body: JSON.stringify({ leadIds: selecionados }),
       })
       const dados = await resposta.json().catch(() => null)
-      if (!resposta.ok) {
-        throw new Error(dados?.erro || "Falha ao acionar as ligações")
+      if (!resposta.ok || !dados?.ok || Number(dados?.enviados) === 0) {
+        throw new Error(dados?.erro || "Nenhuma ligação foi enfileirada")
       }
       toast({
         title: "Ligação com IA enfileirada",
@@ -409,8 +423,8 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const { rows: tagsDosLeads } = useTagsDosLeads()
   const { ultimoPorLead } = useStageHistory()
   const { pipelines, criar: criarPipeline } = usePipelines()
-  const { usuario, podeEditar } = useEquipe()
-  const podeExcluir = podeEditar
+  const { usuario, podeEditar, podeGerenciar } = useEquipe()
+  const podeExcluir = podeGerenciar
 
   const pipelineAtivo =
     pipelineParam && pipelineParam !== "todos"
@@ -615,7 +629,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         <KpiCard titulo="Parados 7+ dias" valor={String(kpis.parados)} icone={Clock3} tom="amber" />
       </div>
 
-      <FollowUpsPanel leads={leads} />
+      <FollowUpsPanel leads={leads} readOnly={!podeEditar} />
 
       <div className="surface flex flex-col gap-2 p-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-center">
         <Select
@@ -639,6 +653,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
           size="icon"
           title="Novo pipeline"
           onClick={() => setDialogoPipeline(true)}
+          className={podeEditar ? "" : "hidden"}
         >
           <Plus className="h-4 w-4" />
         </Button>
@@ -793,9 +808,13 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
           </Select>
           <Button
             size="sm"
-            onClick={() =>
+            onClick={() => {
+              if (statusLote === "lost") {
+                setConfirmarPerdaLote(true)
+                return
+              }
               aplicarLoteMutation.mutate({ ids: selecionados, status: statusLote })
-            }
+            }}
             disabled={aplicarLoteMutation.isPending}
           >
             Aplicar status
@@ -925,6 +944,57 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       </Dialog>
 
       <Dialog
+        open={confirmarPerdaLote}
+        onOpenChange={(valor) => !valor && setConfirmarPerdaLote(false)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Motivo da perda em lote</DialogTitle>
+            <DialogDescription>
+              O mesmo motivo será aplicado aos {selecionados.length} lead(s)
+              selecionado(s) e entrará no relatório de perdas.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label>Motivo</Label>
+            <Select value={motivoPerdaLote} onValueChange={setMotivoPerdaLote}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MOTIVOS_PERDA.map((motivo) => (
+                  <SelectItem key={motivo.value} value={motivo.value}>
+                    {motivo.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setConfirmarPerdaLote(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={aplicarLoteMutation.isPending}
+              onClick={() =>
+                aplicarLoteMutation.mutate({
+                  ids: selecionados,
+                  status: "lost",
+                  lostReason: motivoPerdaLote,
+                })
+              }
+            >
+              Confirmar perda em lote
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
         open={confirmarExclusaoLote}
         onOpenChange={(valor) => !valor && setConfirmarExclusaoLote(false)}
       >
@@ -934,10 +1004,9 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
               Apagar {selecionados.length} lead(s)?
             </DialogTitle>
             <DialogDescription>
-              Essa ação não pode ser desfeita. Serão removidos também as
-              interações, etiquetas, follow-ups e apresentações vinculadas a
-              esses leads. As ligações e gravações continuam no histórico, mas
-              sem vínculo com o lead.
+              Essa ação não pode ser desfeita. Serão removidos definitivamente
+              os dados do lead, interações, etiquetas, follow-ups,
+              apresentações, conversas, ligações e gravações vinculadas.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -516,7 +516,7 @@ export default function LigacoesPage() {
                   <p className="text-sm text-destructive">{erroAudio}</p>
                 )}
                 {audioUrl && (
-                  <audio controls autoPlay src={audioUrl} className="w-full" />
+                  <audio controls src={audioUrl} className="w-full" />
                 )}
               </div>
 

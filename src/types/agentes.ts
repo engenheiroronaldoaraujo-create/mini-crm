@@ -44,6 +44,6 @@ export interface ConhecimentoAgente {
 export const TIPO_AGENTE_LABEL: Record<TipoAgente, string> = {
   sdr_whatsapp: "SDR WhatsApp",
   voz: "Agente de voz",
-  closer: "Closer",
-  supervisor: "Supervisor",
+  closer: "Closer (em breve)",
+  supervisor: "Supervisor (em breve)",
 }

@@ -38,6 +38,7 @@ import {
   Trash2,
   Copy,
   PhoneCall,
+  CheckCircle2,
 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -109,7 +110,7 @@ export function LeadDetailsSheet({
   const [ligandoIA, setLigandoIA] = useState(false)
   const { rows: tagsDosLeads, atribuir } = useTagsDosLeads()
   const { ultimoPorLead } = useStageHistory()
-  const { membros, podeEditar, usuario } = useEquipe()
+  const { membros, podeEditar, podeGerenciar, usuario } = useEquipe()
 
   const { data: lead, isLoading } = useQuery({
     queryKey: ["lead", leadId],
@@ -185,6 +186,10 @@ export function LeadDetailsSheet({
       lost_reason: "",
       expected_close_date: "",
       assigned_to: "",
+      campaign_id: "",
+      campaign_name: "",
+      ad_id: "",
+      ad_title: "",
     },
   })
 
@@ -213,6 +218,10 @@ export function LeadDetailsSheet({
       lost_reason: lead.lost_reason || "",
       expected_close_date: lead.expected_close_date || "",
       assigned_to: lead.assigned_to || "",
+      campaign_id: lead.campaign_id || "",
+      campaign_name: lead.campaign_name || "",
+      ad_id: lead.ad_id || "",
+      ad_title: lead.ad_title || "",
     })
   }, [lead, resetLead])
 
@@ -265,6 +274,30 @@ export function LeadDetailsSheet({
     },
   })
 
+  const alternarQualificacaoMutation = useMutation({
+    mutationFn: async (qualificado: boolean) => {
+      const { error } = await supabase
+        .from("leads")
+        .update({ qualified: qualificado })
+        .eq("id", leadId)
+      if (error) throw error
+    },
+    onSuccess: (_dados, qualificado) => {
+      toast({
+        title: qualificado ? "Lead marcado como qualificado." : "Qualificação removida.",
+      })
+      queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["lead", leadId] })
+      queryClient.invalidateQueries({ queryKey: ["lead-events", leadId] })
+    },
+    onError: (error: any) =>
+      toast({
+        title: "Erro ao atualizar qualificação",
+        description: error.message || "Tente novamente.",
+        variant: "destructive",
+      }),
+  })
+
   const duplicarLeadMutation = useMutation({
     mutationFn: async () => {
       if (!lead) throw new Error("Lead não carregado")
@@ -288,6 +321,18 @@ export function LeadDetailsSheet({
           segmento: lead.segmento || null,
           site: lead.site || null,
           observacao: lead.observacao || null,
+          pipeline_id: lead.pipeline_id || null,
+          assigned_to: lead.assigned_to || null,
+          expected_close_date: lead.expected_close_date || null,
+          campaign_id: lead.campaign_id || null,
+          campaign_name: lead.campaign_name || null,
+          adset_id: lead.adset_id || null,
+          adset_name: lead.adset_name || null,
+          ad_id: lead.ad_id || null,
+          ad_name: lead.ad_name || null,
+          ad_title: lead.ad_title || null,
+          ad_description: lead.ad_description || null,
+          ad_source: lead.ad_source || null,
         })
         .select("id")
         .single()
@@ -320,13 +365,26 @@ export function LeadDetailsSheet({
 
   const excluirLeadMutation = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("leads").delete().eq("id", leadId)
-      if (error) throw error
+      const resposta = await fetch(`/api/leads/${encodeURIComponent(leadId)}`, {
+        method: "DELETE",
+      })
+      const dados = await resposta.json().catch(() => null)
+      if (!resposta.ok) {
+        throw new Error(dados?.erro || "Não foi possível excluir o lead.")
+      }
     },
     onSuccess: () => {
-      toast({ title: "Lead excluído." })
+      toast({
+        title: "Lead excluído.",
+        description: "Registros vinculados e gravações foram eliminados.",
+      })
       queryClient.invalidateQueries({ queryKey: ["leads"] })
       queryClient.invalidateQueries({ queryKey: ["interaction-counts"] })
+      queryClient.invalidateQueries({ queryKey: ["conversas"] })
+      queryClient.invalidateQueries({ queryKey: ["agendamentos"] })
+      queryClient.invalidateQueries({ queryKey: ["leads-opcoes-conversa"] })
+      queryClient.invalidateQueries({ queryKey: ["leads-opcoes-agenda"] })
+      queryClient.invalidateQueries({ queryKey: ["conversao"] })
       queryClient.removeQueries({ queryKey: ["lead", leadId] })
       setConfirmandoExclusao(false)
       onOpenChange(false)
@@ -364,8 +422,8 @@ export function LeadDetailsSheet({
         body: JSON.stringify({ leadIds: [leadId] }),
       })
       const dados = await resposta.json().catch(() => null)
-      if (!resposta.ok) {
-        throw new Error(dados?.erro || "Falha ao enfileirar a ligação")
+      if (!resposta.ok || !dados?.ok || Number(dados?.enviados) === 0) {
+        throw new Error(dados?.erro || "Nenhuma ligação foi enfileirada")
       }
       toast({
         title: "Ligação com IA enfileirada",
@@ -431,10 +489,22 @@ export function LeadDetailsSheet({
                   <Copy className="mr-1 h-4 w-4" />
                   Duplicar
                 </Button>
+                <Button
+                  variant={lead.qualified ? "outline" : "secondary"}
+                  size="sm"
+                  onClick={() =>
+                    alternarQualificacaoMutation.mutate(!lead.qualified)
+                  }
+                  disabled={alternarQualificacaoMutation.isPending}
+                >
+                  <CheckCircle2 className="mr-1 h-4 w-4" />
+                  {lead.qualified ? "Remover qualificação" : "Marcar qualificado"}
+                </Button>
               </>
             )}
-            {podeEditar && !confirmandoExclusao ? (
-              <Button
+            {podeGerenciar && (
+              !confirmandoExclusao ? (
+                <Button
                 variant="ghost"
                 size="sm"
                 className="text-destructive hover:text-destructive"
@@ -461,6 +531,7 @@ export function LeadDetailsSheet({
                   Cancelar
                 </Button>
               </div>
+              )
             )}
           </div>
         </SheetHeader>
@@ -544,6 +615,33 @@ export function LeadDetailsSheet({
                       <Label className="text-xs text-slate-500">Origem</Label>
                       <p className="text-sm font-medium break-words">{lead.source}</p>
                     </div>
+                    <div>
+                      <Label className="text-xs text-slate-500">Qualificação</Label>
+                      <p className="mt-1">
+                        <Badge
+                          variant={lead.qualified ? "default" : "outline"}
+                          className="text-xs"
+                        >
+                          {lead.qualified ? "Qualificado" : "Não qualificado"}
+                        </Badge>
+                      </p>
+                    </div>
+                    {(lead.campaign_name || lead.campaign_id) && (
+                      <div>
+                        <Label className="text-xs text-slate-500">Campanha</Label>
+                        <p className="text-sm font-medium break-words">
+                          {lead.campaign_name || lead.campaign_id}
+                        </p>
+                      </div>
+                    )}
+                    {(lead.ad_title || lead.ad_id) && (
+                      <div>
+                        <Label className="text-xs text-slate-500">Anúncio</Label>
+                        <p className="text-sm font-medium break-words">
+                          {lead.ad_title || lead.ad_id}
+                        </p>
+                      </div>
+                    )}
                     <div>
                       <Label className="text-xs text-slate-500">Responsável</Label>
                       <p className="text-sm font-medium break-words">
@@ -716,6 +814,30 @@ export function LeadDetailsSheet({
                         </div>
                       )}
                       <div className="space-y-2">
+                        <Label htmlFor="edit-campaign-name">Campanha (atribuição)</Label>
+                        <Input
+                          id="edit-campaign-name"
+                          {...registerLead("campaign_name")}
+                          placeholder="Nome da campanha no anúncio"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-campaign-id">ID da campanha</Label>
+                        <Input
+                          id="edit-campaign-id"
+                          {...registerLead("campaign_id")}
+                          placeholder="Opcional"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-ad-title">Título do anúncio</Label>
+                        <Input id="edit-ad-title" {...registerLead("ad_title")} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-ad-id">ID do anúncio</Label>
+                        <Input id="edit-ad-id" {...registerLead("ad_id")} />
+                      </div>
+                      <div className="space-y-2">
                         <Label htmlFor="edit-cidade">Cidade/UF</Label>
                         <Input id="edit-cidade" {...registerLead("cidade")} />
                       </div>
@@ -754,6 +876,7 @@ export function LeadDetailsSheet({
               <CardContent className="pt-6 space-y-3">
                 <h4 className="font-semibold">Etiquetas</h4>
                 <TagPicker
+                  readOnly={!podeEditar}
                   value={idsTagsLead}
                   onChange={(ids) =>
                     atribuir.mutate(
@@ -856,7 +979,7 @@ export function LeadDetailsSheet({
             <Card>
               <CardContent className="pt-6 space-y-3">
                 <h4 className="font-semibold">Follow-ups</h4>
-                <FollowUpsDoLead leadId={leadId} />
+                <FollowUpsDoLead leadId={leadId} readOnly={!podeEditar} />
               </CardContent>
             </Card>
 

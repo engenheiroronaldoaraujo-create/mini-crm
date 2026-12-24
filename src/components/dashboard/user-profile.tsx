@@ -11,7 +11,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { User } from "lucide-react"
+import Link from "next/link"
+import { Settings } from "lucide-react"
 
 export function UserProfile() {
   const [user, setUser] = useState<any>(null)
@@ -47,9 +48,11 @@ export function UserProfile() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem>
-          <User className="mr-2 h-4 w-4" />
-          <span>Perfil</span>
+        <DropdownMenuItem asChild>
+          <Link href="/implantacao" className="cursor-pointer">
+            <Settings className="mr-2 h-4 w-4" />
+            <span>Configuração do workspace</span>
+          </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

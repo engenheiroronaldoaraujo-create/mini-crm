@@ -5,6 +5,8 @@ export interface AnuncioReferral {
   titulo: string | null
   descricao: string | null
   id: string | null
+  url: string | null
+  clickId: string | null
 }
 
 export interface MensagemRecebida {
@@ -55,6 +57,8 @@ function extrairAnuncio(mensagem: Registro): AnuncioReferral | null {
     titulo: comoTexto(bruto.title) ?? comoTexto(bruto.headline),
     descricao: comoTexto(bruto.body),
     id: comoTexto(bruto.sourceId) ?? comoTexto(bruto.id),
+    url: comoTexto(bruto.sourceUrl) ?? comoTexto(bruto.url),
+    clickId: comoTexto(bruto.ctwaClid) ?? comoTexto(bruto.clickId),
   }
 }
 
@@ -139,4 +143,61 @@ function ehGrupoJid(remoteJid: string): boolean {
 export function extrairInstancia(payload: unknown): string | null {
   const raiz = comoRegistro(payload)
   return raiz ? comoTexto(raiz.instance) : null
+}
+
+export type StatusEntrega =
+  | "pending"
+  | "sent"
+  | "delivered"
+  | "read"
+  | "failed"
+
+export interface AtualizacaoStatus {
+  messageId: string
+  status: StatusEntrega
+  erro: string | null
+}
+
+function normalizarStatus(bruto: unknown): StatusEntrega | null {
+  if (typeof bruto === "number") {
+    if (bruto === 0) return "failed"
+    if (bruto === 1) return "pending"
+    if (bruto === 2) return "sent"
+    if (bruto === 3) return "delivered"
+    if (bruto === 4 || bruto === 5) return "read"
+    return null
+  }
+  const valor = typeof bruto === "string" ? bruto.toUpperCase() : ""
+  if (["PENDING", "PENDING_ACK"].includes(valor)) return "pending"
+  if (["SERVER_ACK", "SENT"].includes(valor)) return "sent"
+  if (["DELIVERY_ACK", "DELIVERED"].includes(valor)) return "delivered"
+  if (["READ", "PLAYED", "VIEWED"].includes(valor)) return "read"
+  if (["ERROR", "FAILED", "FAILURE"].includes(valor)) return "failed"
+  return null
+}
+
+/**
+ * Normaliza eventos de atualização de entrega da Evolution
+ * (MESSAGES_UPDATE / messages.update), sem confundir com mensagens novas.
+ */
+export function extrairStatusMensagem(payload: unknown): AtualizacaoStatus | null {
+  const raiz = comoRegistro(payload)
+  if (!raiz) return null
+  const evento = (comoTexto(raiz.event) ?? "").toLowerCase()
+  if (!evento.includes("message") || !evento.includes("update")) return null
+
+  const dados = comoRegistro(raiz.data) ?? raiz
+  const chave = comoRegistro(dados.key)
+  const messageId =
+    comoTexto(chave?.id) ?? comoTexto(dados.keyId) ?? comoTexto(dados.messageId)
+  if (!messageId) return null
+
+  const status = normalizarStatus(dados.status)
+  if (!status) return null
+  const erroBruto = dados.error ?? dados.errorMessage ?? dados.message
+  return {
+    messageId,
+    status,
+    erro: status === "failed" ? comoTexto(erroBruto) : null,
+  }
 }

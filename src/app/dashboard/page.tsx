@@ -7,9 +7,11 @@ import { ImportMapButton } from "@/components/crm/import-map-dialog"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { Suspense, useState } from "react"
+import { useEquipe } from "@/hooks/use-equipe"
 import type { LeadStatus } from "@/types/database"
 
 export default function DashboardPage() {
+  const { podeEditar } = useEquipe()
   const [isNewLeadOpen, setIsNewLeadOpen] = useState(false)
   const [statusInicial, setStatusInicial] = useState<LeadStatus>("new")
   const [pipelineInicial, setPipelineInicial] = useState("")
@@ -32,14 +34,16 @@ export default function DashboardPage() {
             Acompanhe negócios, priorize retornos e feche mais.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ImportExportActions />
-          <ImportMapButton />
-          <Button onClick={() => abrirNovoLead()} className="w-full sm:w-auto">
-            <Plus className="mr-2 h-4 w-4" />
-            Novo Lead
-          </Button>
-        </div>
+        {podeEditar && (
+          <div className="flex flex-wrap items-center gap-2">
+            <ImportExportActions />
+            <ImportMapButton />
+            <Button onClick={() => abrirNovoLead()} className="w-full sm:w-auto">
+              <Plus className="mr-2 h-4 w-4" />
+              Novo Lead
+            </Button>
+          </div>
+        )}
       </div>
       <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-slate-100" />}>
         <KanbanBoard onNovoLead={abrirNovoLead} />

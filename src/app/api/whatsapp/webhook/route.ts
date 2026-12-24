@@ -1,19 +1,28 @@
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { enviarTextoWhatsApp } from "@/lib/whatsapp/evolution"
-import { gerarRespostaIA } from "@/lib/whatsapp/ia"
+import { gerarRespostaIA, resumirConversaIA } from "@/lib/whatsapp/ia"
 import {
   extrairInstancia,
   extrairMensagem,
+  extrairStatusMensagem,
   type MensagemRecebida,
 } from "@/lib/whatsapp/webhook"
 import { formatPhone } from "@/lib/utils"
+import { contatoEstaSuprimido } from "@/lib/server/optout"
+import {
+  dentroDoHorario,
+  obterConfiguracaoWorkspace,
+  verificarLimiteIA,
+  verificarLimiteMensagens,
+} from "@/lib/server/quota"
+import type { Database, Json } from "@/lib/supabase/database.types"
 
-const INSTANCIA_PADRAO = process.env.EVOLUTION_INSTANCE || "uana"
+const INSTANCIA_PADRAO = process.env.EVOLUTION_INSTANCE || ""
 
 function segredoValido(request: Request): boolean {
   const segredo = process.env.WHATSAPP_WEBHOOK_SECRET
-  if (!segredo) return true
+  if (!segredo) return false
 
   const cabecalho = request.headers.get("x-webhook-secret")
   const apikey = request.headers.get("apikey")
@@ -34,7 +43,25 @@ function notaAnuncio(msg: MensagemRecebida): string {
   if (msg.anuncio?.titulo) partes.push(`título: ${msg.anuncio.titulo}`)
   if (msg.anuncio?.descricao) partes.push(`descrição: ${msg.anuncio.descricao}`)
   if (msg.anuncio?.id) partes.push(`id: ${msg.anuncio.id}`)
+  if (msg.anuncio?.url) partes.push(`url: ${msg.anuncio.url}`)
   return partes.join(" · ")
+}
+
+function atribuicaoAnuncio(
+  msg: MensagemRecebida
+): Database["public"]["Tables"]["leads"]["Insert"] extends infer T
+  ? Partial<T>
+  : never {
+  if (!msg.anuncio) return {}
+  return {
+    source: "Meta Ads",
+    ad_source: "meta_ads",
+    ad_id: msg.anuncio.id,
+    ad_title: msg.anuncio.titulo,
+    ad_description: msg.anuncio.descricao,
+    click_id: msg.anuncio.clickId,
+    ad_name: msg.anuncio.titulo,
+  }
 }
 
 export async function GET() {
@@ -42,6 +69,12 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!process.env.WHATSAPP_WEBHOOK_SECRET) {
+    return NextResponse.json(
+      { erro: "Webhook não configurado com segredo de autenticação." },
+      { status: 503 }
+    )
+  }
   if (!segredoValido(request)) {
     return NextResponse.json({ erro: "Segredo inválido." }, { status: 401 })
   }
@@ -61,6 +94,74 @@ export async function POST(request: Request) {
     return NextResponse.json({ erro: "Corpo inválido." }, { status: 400 })
   }
 
+  const statusUpdate = extrairStatusMensagem(payload)
+  if (statusUpdate) {
+    const instanciaStatus = extrairInstancia(payload) || INSTANCIA_PADRAO
+    if (!instanciaStatus) {
+      return NextResponse.json({ erro: "Instância obrigatória." }, { status: 400 })
+    }
+    const { data: conexaoStatus } = await supabase
+      .from("whatsapp_instances")
+      .select("workspace_id, ativo")
+      .eq("instancia", instanciaStatus)
+      .maybeSingle()
+    let workspaceStatus: string | null =
+      conexaoStatus?.ativo ? conexaoStatus.workspace_id : null
+    if (
+      !workspaceStatus &&
+      !conexaoStatus &&
+      process.env.EVOLUTION_INSTANCE === instanciaStatus &&
+      process.env.UANA_WORKSPACE_ID
+    ) {
+      workspaceStatus = process.env.UANA_WORKSPACE_ID
+    }
+    if (!workspaceStatus) {
+      return NextResponse.json({ erro: "Instância não autorizada." }, { status: 403 })
+    }
+    const { data: mensagemAtual } = await supabase
+      .from("conversation_messages")
+      .select("delivery_status")
+      .eq("workspace_id", workspaceStatus)
+      .eq("message_id", statusUpdate.messageId)
+      .maybeSingle()
+
+    const ordem: Record<string, number> = {
+      pending: 0,
+      sent: 1,
+      delivered: 2,
+      read: 3,
+    }
+    const statusAtual = mensagemAtual?.delivery_status ?? "pending"
+    let deveAtualizar = true
+    if (statusAtual === "failed") {
+      deveAtualizar = statusUpdate.status !== "pending"
+    } else if (statusUpdate.status === "failed") {
+      deveAtualizar = statusAtual === "pending" || statusAtual === "sent"
+    } else {
+      deveAtualizar =
+        statusAtual === "pending" ||
+        (ordem[statusUpdate.status] ?? -1) >= (ordem[statusAtual] ?? -1)
+      if (statusAtual === "read") deveAtualizar = false
+    }
+
+    if (mensagemAtual && deveAtualizar) {
+      const { error: erroStatus } = await supabase
+        .from("conversation_messages")
+        .update({
+          delivery_status: statusUpdate.status,
+          delivery_error: statusUpdate.erro,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("workspace_id", workspaceStatus)
+        .eq("message_id", statusUpdate.messageId)
+      if (erroStatus) {
+        console.error("[whatsapp-webhook] status de entrega:", erroStatus.message)
+        return NextResponse.json({ erro: "Falha ao atualizar entrega." }, { status: 500 })
+      }
+    }
+    return NextResponse.json({ ok: true, status: statusUpdate.status })
+  }
+
   const msg = extrairMensagem(payload)
   if (!msg) {
     return NextResponse.json({ ok: true, ignorada: true, motivo: "payload" })
@@ -74,67 +175,113 @@ export async function POST(request: Request) {
   }
 
   const instancia = extrairInstancia(payload) || INSTANCIA_PADRAO
+  if (!instancia) {
+    return NextResponse.json(
+      { erro: "Instância obrigatória para resolver o workspace." },
+      { status: 400 }
+    )
+  }
 
-  // 1) Workspace: conversa existente > lead pelo telefone > env (implantação única)
-  let workspaceId: string | null = null
+  // 1) Resolve o tenant exclusivamente pelo mapeamento da instância.
+  const { data: conexao } = await supabase
+    .from("whatsapp_instances")
+    .select("workspace_id, ativo")
+    .eq("instancia", instancia)
+    .maybeSingle()
+
+  let workspaceId: string | null =
+    conexao?.ativo ? conexao.workspace_id : null
+
+  // Compatibilidade com a instalação única existente. Não permite fallback
+  // para mensagens de outra instância.
+  if (
+    !workspaceId &&
+    !conexao &&
+    process.env.EVOLUTION_INSTANCE === instancia &&
+    process.env.UANA_WORKSPACE_ID
+  ) {
+    workspaceId = process.env.UANA_WORKSPACE_ID
+  }
+
+  if (!workspaceId) {
+    return NextResponse.json(
+      { erro: "Instância não autorizada ou inativa para este workspace." },
+      { status: 403 }
+    )
+  }
+
   let conversaId: string | null = null
   let leadId: string | null = null
+  let conversaExistente:
+    | { id: string; workspace_id: string; lead_id: string | null }
+    | null = null
 
-  const { data: conversaExistente } = await supabase
+  const { data: encontradaExata } = await supabase
     .from("conversations")
     .select("id, workspace_id, lead_id")
+    .eq("workspace_id", workspaceId)
     .eq("canal", "whatsapp")
     .eq("contato", msg.contato)
     .eq("instancia", instancia)
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle()
-  if (conversaExistente) {
-    workspaceId = conversaExistente.workspace_id
-    conversaId = conversaExistente.id
-    leadId = conversaExistente.lead_id
+
+  let encontrada = encontradaExata
+  if (!encontrada && msg.contato.length >= 10) {
+    const { data: porSufixo } = await supabase
+      .from("conversations")
+      .select("id, workspace_id, lead_id")
+      .eq("workspace_id", workspaceId)
+      .eq("canal", "whatsapp")
+      .eq("instancia", instancia)
+      .ilike("contato", `%${msg.contato.slice(-10)}`)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    encontrada = porSufixo ?? null
   }
 
+  if (encontrada) {
+    conversaExistente = encontrada
+    conversaId = encontrada.id
+    leadId = encontrada.lead_id
+  }
+
+  // 2) O telefone só pode encontrar leads dentro do workspace resolvido.
   let leadPorTelefone: {
     id: string
     workspace_id: string | null
     observacao: string | null
   } | null = null
-  if (!msg.ehLid) {
-    const ultimosDigitos = msg.contato.slice(-9)
-    const { data: candidatos } = await supabase
-      .from("leads")
-      .select("id, workspace_id, observacao")
-      .ilike("phone", `%${ultimosDigitos}%`)
-      .limit(5)
-    leadPorTelefone =
-      (candidatos ?? []).find(
-        (lead) => !workspaceId || lead.workspace_id === workspaceId
-      ) ?? candidatos?.[0] ?? null
-    if (leadPorTelefone) {
-      leadId = leadPorTelefone.id
-      workspaceId =
-        workspaceId ??
-        leadPorTelefone.workspace_id ??
-        process.env.UANA_WORKSPACE_ID ??
-        null
+  // A conversa existente é autoritativa: o telefone só procura um lead novo
+  // quando ainda não há vínculo, evitando trocar o lead de uma conversa ativa.
+  if (!leadPorTelefone && !leadId && !msg.ehLid) {
+    const ultimosDigitos = msg.contato.slice(-10)
+    if (ultimosDigitos.length >= 10) {
+      const { data: candidatos } = await supabase
+        .from("leads")
+        .select("id, workspace_id, observacao")
+        .eq("workspace_id", workspaceId)
+        .eq("phone_last10", ultimosDigitos)
+        .order("created_at", { ascending: true })
+        .limit(1)
+      leadPorTelefone = candidatos?.[0] ?? null
+      if (leadPorTelefone) leadId = leadPorTelefone.id
     }
   }
 
-  workspaceId = workspaceId ?? process.env.UANA_WORKSPACE_ID ?? null
-  if (!workspaceId) {
-    console.error(
-      "[whatsapp-webhook] workspace não resolvido para",
-      msg.contato,
-      instancia
-    )
-    return NextResponse.json(
-      { erro: "Workspace não resolvido para a instância." },
-      { status: 503 }
-    )
+  if (leadId && msg.anuncio && !leadPorTelefone) {
+    const { data: leadAtual } = await supabase
+      .from("leads")
+      .select("id, workspace_id, observacao")
+      .eq("id", leadId)
+      .eq("workspace_id", workspaceId)
+      .maybeSingle()
+    leadPorTelefone = leadAtual ?? null
   }
 
-  // 2) Lead: cria mínimo quando é contato novo (ex.: clique em anúncio)
+  // 3) Lead: cria mínimo quando é contato novo (ex.: clique em anúncio).
   if (!leadId && !msg.ehLid) {
     const { data: workspace } = await supabase
       .from("workspaces")
@@ -158,32 +305,47 @@ export async function POST(request: Request) {
           observacao: msg.anuncio
             ? notaAnuncio(msg)
             : "Origem: primeira mensagem pelo WhatsApp.",
+          ...atribuicaoAnuncio(msg),
         })
         .select("id")
         .single()
       if (!erroLead && criado) {
         leadId = criado.id
-        leadPorTelefone = { id: criado.id, workspace_id: workspaceId, observacao: null }
+        leadPorTelefone = {
+          id: criado.id,
+          workspace_id: workspaceId,
+          observacao: null,
+        }
       } else if (erroLead) {
         console.error("[whatsapp-webhook] falha ao criar lead:", erroLead.message)
       }
     }
-  } else if (leadId && msg.anuncio && leadPorTelefone) {
+  } else if (leadId && msg.anuncio) {
     const nota = notaAnuncio(msg)
-    if (!leadPorTelefone.observacao?.includes(msg.anuncio.id ?? nota)) {
-      await supabase
+    const jaRegistrado = leadPorTelefone?.observacao?.includes(
+      msg.anuncio.id ?? nota
+    )
+    if (!jaRegistrado) {
+      const { error: erroAtualizacao } = await supabase
         .from("leads")
         .update({
-          observacao: leadPorTelefone.observacao
+          observacao: leadPorTelefone?.observacao
             ? `${leadPorTelefone.observacao}\n${nota}`
             : nota,
-          source: "Meta Ads",
+          ...atribuicaoAnuncio(msg),
         })
         .eq("id", leadId)
+        .eq("workspace_id", workspaceId)
+      if (erroAtualizacao) {
+        console.error(
+          "[whatsapp-webhook] falha ao registrar anúncio no lead:",
+          erroAtualizacao.message
+        )
+      }
     }
   }
 
-  // 3) Conversa: cria se não existir, vinculando o lead encontrado/criado
+  // 4) Conversa: cria se não existir, vinculando o lead encontrado/criado.
   if (!conversaId) {
     const { data: criada, error: erroConversa } = await supabase
       .from("conversations")
@@ -199,7 +361,6 @@ export async function POST(request: Request) {
       .select("id")
       .single()
     if (erroConversa) {
-      // Corrida: outra requisição criou a conversa (unique por contato+instância)
       const { data: existente } = await supabase
         .from("conversations")
         .select("id")
@@ -221,9 +382,10 @@ export async function POST(request: Request) {
       .from("conversations")
       .update({ lead_id: leadId })
       .eq("id", conversaId)
+      .eq("workspace_id", workspaceId)
   }
 
-  // 4) Mensagem de entrada, com dedupe por message_id
+  // 5) Mensagem de entrada, com dedupe por message_id.
   const { data: duplicada } = await supabase
     .from("conversation_messages")
     .select("id")
@@ -243,14 +405,14 @@ export async function POST(request: Request) {
       direcao: "entrada",
       tipo: msg.tipo,
       conteudo: msg.texto,
+      delivery_status: "delivered",
     })
   if (erroMensagem) {
     console.error("[whatsapp-webhook] falha na mensagem:", erroMensagem.message)
     return NextResponse.json({ erro: "Falha ao registrar a mensagem." }, { status: 500 })
   }
 
-  // 5) Resposta da IA (só quando a conversa está com o agente e aberta;
-  //    os triggers de handoff/opt-out já rodaram na inserção acima)
+  // 6) Resposta da IA (triggers de handoff/opt-out já rodaram na inserção).
   let iaRespondida = false
   if (msg.tipo === "texto" && msg.texto?.trim()) {
     try {
@@ -287,10 +449,22 @@ async function responderComIA(params: {
   const supabase = createAdminClient()
   if (!supabase || !process.env.OPENROUTER_API_KEY) return false
 
+  if (
+    await contatoEstaSuprimido(
+      supabase,
+      params.workspaceId,
+      "whatsapp",
+      params.contato
+    )
+  ) {
+    return false
+  }
+
   const { data: conversa } = await supabase
     .from("conversations")
     .select("status, responsavel")
     .eq("id", params.conversaId)
+    .eq("workspace_id", params.workspaceId)
     .maybeSingle()
   if (!conversa || conversa.responsavel !== "ai" || conversa.status !== "aberta") {
     return false
@@ -307,9 +481,33 @@ async function responderComIA(params: {
   const agente = agentes?.[0]
   if (!agente || !agente.canais.includes("whatsapp")) return false
 
+  const config = await obterConfiguracaoWorkspace(supabase, params.workspaceId)
+  if (
+    !dentroDoHorario(
+      agente.horario_inicio,
+      agente.horario_fim,
+      config.timezone
+    )
+  ) {
+    return false
+  }
+
+  const [limiteIA, limiteMensagens] = await Promise.all([
+    verificarLimiteIA(supabase, params.workspaceId),
+    verificarLimiteMensagens(supabase, params.workspaceId),
+  ])
+  if (!limiteIA.permitido || !limiteMensagens.permitido) {
+    console.warn(
+      "[whatsapp-webhook] atendimento automático pausado:",
+      limiteIA.motivo || limiteMensagens.motivo
+    )
+    return false
+  }
+
   const { data: conhecimento } = await supabase
     .from("ai_agent_knowledge")
     .select("titulo, conteudo")
+    .eq("workspace_id", params.workspaceId)
     .eq("agent_id", agente.id)
     .order("created_at", { ascending: true })
     .limit(20)
@@ -321,6 +519,7 @@ async function responderComIA(params: {
   const { data: historicoDesc } = await supabase
     .from("conversation_messages")
     .select("direcao, conteudo")
+    .eq("workspace_id", params.workspaceId)
     .eq("conversation_id", params.conversaId)
     .order("created_at", { ascending: false })
     .limit(20)
@@ -341,14 +540,21 @@ async function responderComIA(params: {
     resposta.texto
   )
 
-  await supabase.from("conversation_messages").insert({
+  const { error: erroMsg } = await supabase.from("conversation_messages").insert({
     workspace_id: params.workspaceId,
     conversation_id: params.conversaId,
     message_id: messageId,
     direcao: "saida",
     tipo: "texto",
     conteudo: resposta.texto,
+    delivery_status: "sent",
   })
+  if (erroMsg) {
+    console.error(
+      "[whatsapp-webhook] resposta enviada, mas não registrada:",
+      erroMsg.message
+    )
+  }
 
   await supabase.from("usage_records").insert({
     workspace_id: params.workspaceId,
@@ -365,8 +571,86 @@ async function responderComIA(params: {
       .from("leads")
       .update({ ai_contacted_at: new Date().toISOString() })
       .eq("id", params.leadId)
+      .eq("workspace_id", params.workspaceId)
       .is("ai_contacted_at", null)
+
+    await atualizarResumoConversa({
+      workspaceId: params.workspaceId,
+      conversaId: params.conversaId,
+      leadId: params.leadId,
+      modelo: agente.modelo,
+      nomeContato: params.nomeContato,
+    })
   }
 
   return true
+}
+
+async function atualizarResumoConversa(params: {
+  workspaceId: string
+  conversaId: string
+  leadId: string
+  modelo: string
+  nomeContato: string | null
+}) {
+  const supabase = createAdminClient()
+  if (!supabase) return
+
+  const { count } = await supabase
+    .from("conversation_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", params.workspaceId)
+    .eq("conversation_id", params.conversaId)
+  const total = count ?? 0
+  if (total < 4 || (total !== 4 && total % 6 !== 0)) return
+
+  try {
+    const { data: linhasDesc } = await supabase
+      .from("conversation_messages")
+      .select("direcao, conteudo")
+      .eq("workspace_id", params.workspaceId)
+      .eq("conversation_id", params.conversaId)
+      .order("created_at", { ascending: false })
+      .limit(40)
+    const linhas = [...(linhasDesc ?? [])].reverse()
+
+    const resumo = await resumirConversaIA({
+      modelo: params.modelo,
+      historico: linhas,
+      nomeContato: params.nomeContato,
+    })
+
+    const { data: lead } = await supabase
+      .from("leads")
+      .select("ai_data")
+      .eq("id", params.leadId)
+      .eq("workspace_id", params.workspaceId)
+      .maybeSingle()
+    const dadosAnteriores =
+      lead?.ai_data && typeof lead.ai_data === "object" && !Array.isArray(lead.ai_data)
+        ? (lead.ai_data as Record<string, unknown>)
+        : {}
+
+    await supabase
+      .from("leads")
+      .update({
+        ai_summary: resumo.resumo,
+        ai_next_action: resumo.proximaAcao,
+        ai_data: { ...dadosAnteriores, ...resumo.dados } as Json,
+      })
+      .eq("id", params.leadId)
+      .eq("workspace_id", params.workspaceId)
+
+    await supabase.from("usage_records").insert({
+      workspace_id: params.workspaceId,
+      provedor: "openrouter",
+      recurso: "resumo_conversa_ia",
+      quantidade: resumo.tokensTotal,
+      unidade: "tokens",
+      custo_usd: resumo.custoUsd,
+      referencia_id: params.leadId,
+    })
+  } catch (erro) {
+    console.error("[whatsapp-webhook] resumo da conversa:", erro)
+  }
 }

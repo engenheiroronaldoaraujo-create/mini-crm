@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { formatBRL } from "@/lib/utils"
+import { formatUSD } from "@/lib/utils"
 
 interface Uso {
   id: string
@@ -54,7 +54,7 @@ const ACAO_LABEL: Record<string, string> = {
 }
 
 export default function UsoPage() {
-  const { workspaceId } = useEquipe()
+  const { workspaceId, membros } = useEquipe()
   const supabase = createClient()
   const [periodo, setPeriodo] = useState("30")
 
@@ -135,7 +135,7 @@ export default function UsoPage() {
                 Custo estimado
               </p>
               <p className="text-lg font-extrabold text-slate-900">
-                {formatBRL(totalUsd)}
+                {formatUSD(totalUsd)}
               </p>
             </div>
           </CardContent>
@@ -184,7 +184,7 @@ export default function UsoPage() {
               {Object.entries(porProvedor).map(([provedor, valor]) => (
                 <div key={provedor} className="flex items-center justify-between text-sm">
                   <span className="capitalize text-slate-700">{provedor}</span>
-                  <span className="font-semibold">{formatBRL(valor)}</span>
+                  <span className="font-semibold">{formatUSD(valor)}</span>
                 </div>
               ))}
             </div>
@@ -214,7 +214,7 @@ export default function UsoPage() {
                     </p>
                   </div>
                   <span className="shrink-0 font-semibold">
-                    {formatBRL(Number(uso.custo_usd || 0))}
+                    {formatUSD(Number(uso.custo_usd || 0))}
                   </span>
                 </div>
               ))}
@@ -253,8 +253,16 @@ export default function UsoPage() {
                   })}
                 </span>
                 <span className="ml-auto text-slate-400">
-                  {item.ator ? item.ator.slice(0, 8) : "sistema"}
+                  {item.ator
+                    ? membros.find((membro) => membro.user_id === item.ator)?.email ||
+                      item.ator.slice(0, 8)
+                    : "sistema"}
                 </span>
+                {item.detalhe && Object.keys(item.detalhe).length > 0 && (
+                  <span className="w-full truncate text-[10px] text-slate-400">
+                    {JSON.stringify(item.detalhe)}
+                  </span>
+                )}
               </div>
             ))}
           </div>

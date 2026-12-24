@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createClient } from "@/lib/supabase/client"
 import { useEquipe } from "@/hooks/use-equipe"
+import type { Json } from "@/lib/supabase/database.types"
 import type {
   Agente,
   ConhecimentoAgente,
@@ -75,6 +76,15 @@ export function useAgentes() {
           created_by: usuario?.id,
         })
       if (erroVersao) throw erroVersao
+      const { error: erroAuditoria } = await supabase.from("audit_log").insert({
+        workspace_id: workspaceId,
+        ator: usuario?.id,
+        acao: "criar_agente",
+        entidade: "ai_agent",
+        entidade_id: agente.id,
+        detalhe: { nome: dados.nome, tipo: dados.tipo },
+      })
+      if (erroAuditoria) console.error("[auditoria] criar agente:", erroAuditoria.message)
       return agente as Agente
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["agentes"] }),
@@ -91,7 +101,26 @@ export function useAgentes() {
       const { error } = await supabase.from("ai_agents")
         .update(dados)
         .eq("id", id)
+        .eq("workspace_id", workspaceId)
       if (error) throw error
+
+      const somenteAtivo =
+        Object.keys(dados).length === 1 && Object.prototype.hasOwnProperty.call(dados, "ativo")
+      const { error: erroAuditoria } = await supabase.from("audit_log").insert({
+        workspace_id: workspaceId,
+        ator: usuario?.id,
+        acao: somenteAtivo
+          ? dados.ativo
+            ? "retomar_agente"
+            : "pausar_agente"
+          : "atualizar_configuracao_agente",
+        entidade: "ai_agent",
+        entidade_id: id,
+        detalhe: JSON.parse(JSON.stringify(dados)) as Json,
+      })
+      if (erroAuditoria) {
+        console.error("[auditoria] atualizar agente:", erroAuditoria.message)
+      }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["agentes"] }),
   })
@@ -108,6 +137,7 @@ export function useAgentes() {
     }) => {
       const { data: ultima } = await supabase.from("ai_agent_versions")
         .select("versao")
+        .eq("workspace_id", agente.workspace_id)
         .eq("agent_id", agente.id)
         .order("versao", { ascending: false })
         .limit(1)
@@ -124,6 +154,17 @@ export function useAgentes() {
         created_by: usuario?.id,
       })
       if (error) throw error
+      const { error: erroAuditoria } = await supabase.from("audit_log").insert({
+        workspace_id: agente.workspace_id,
+        ator: usuario?.id,
+        acao: "criar_versao_prompt",
+        entidade: "ai_agent",
+        entidade_id: agente.id,
+        detalhe: { versao: proxima, motivo },
+      })
+      if (erroAuditoria) {
+        console.error("[auditoria] criar versão:", erroAuditoria.message)
+      }
       return proxima
     },
     onSuccess: (_v, variavel) =>
@@ -144,9 +185,10 @@ export function useAgentes() {
           versao_ativa: versao.versao,
         })
         .eq("id", agente.id)
+        .eq("workspace_id", agente.workspace_id)
       if (error) throw error
 
-      await supabase.from("audit_log").insert({
+      const { error: erroAuditoria } = await supabase.from("audit_log").insert({
         workspace_id: agente.workspace_id,
         ator: usuario?.id,
         acao: "ativar_versao_prompt",
@@ -154,6 +196,9 @@ export function useAgentes() {
         entidade_id: agente.id,
         detalhe: { versao: versao.versao, motivo: versao.motivo },
       })
+      if (erroAuditoria) {
+        console.error("[auditoria] ativar versão:", erroAuditoria.message)
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["agentes"] })
@@ -187,7 +232,7 @@ export function useVersoes(agentId: string | null) {
 export function useConhecimento(agentId: string | null) {
   const supabase = createClient()
   const queryClient = useQueryClient()
-  const { workspaceId } = useEquipe()
+  const { workspaceId, usuario } = useEquipe()
 
   const { data: itens = [] } = useQuery({
     queryKey: ["conhecimento", agentId],
@@ -220,6 +265,17 @@ export function useConhecimento(agentId: string | null) {
         origem: "manual",
       })
       if (error) throw error
+      const { error: erroAuditoria } = await supabase.from("audit_log").insert({
+        workspace_id: workspaceId,
+        ator: usuario?.id,
+        acao: "atualizar_base_conhecimento",
+        entidade: "ai_agent",
+        entidade_id: agentId,
+        detalhe: { operacao: "adicionar", titulo: titulo.trim() },
+      })
+      if (erroAuditoria) {
+        console.error("[auditoria] base de conhecimento:", erroAuditoria.message)
+      }
     },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["conhecimento", agentId] }),
@@ -227,8 +283,23 @@ export function useConhecimento(agentId: string | null) {
 
   const excluir = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("ai_agent_knowledge").delete().eq("id", id)
+      const { error } = await supabase
+        .from("ai_agent_knowledge")
+        .delete()
+        .eq("id", id)
+        .eq("workspace_id", workspaceId)
       if (error) throw error
+      const { error: erroAuditoria } = await supabase.from("audit_log").insert({
+        workspace_id: workspaceId,
+        ator: usuario?.id,
+        acao: "atualizar_base_conhecimento",
+        entidade: "ai_agent",
+        entidade_id: agentId,
+        detalhe: { operacao: "remover", item_id: id } as Json,
+      })
+      if (erroAuditoria) {
+        console.error("[auditoria] excluir conhecimento:", erroAuditoria.message)
+      }
     },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["conhecimento", agentId] }),

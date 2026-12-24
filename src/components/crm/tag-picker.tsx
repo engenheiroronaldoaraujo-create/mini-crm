@@ -15,9 +15,10 @@ import { estiloTag } from "@/lib/tag-color"
 interface TagPickerProps {
   value: string[]
   onChange: (ids: string[]) => void
+  readOnly?: boolean
 }
 
-export function TagPicker({ value, onChange }: TagPickerProps) {
+export function TagPicker({ value, onChange, readOnly = false }: TagPickerProps) {
   const { toast } = useToast()
   const { tags, criar, renomear, excluir } = useTags()
   const [aberto, setAberto] = useState(false)
@@ -58,32 +59,44 @@ export function TagPicker({ value, onChange }: TagPickerProps) {
       {selecionadas.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {selecionadas.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              onClick={() => alternar(tag.id)}
-              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold"
-              style={estiloTag(tag.cor)}
-              title="Remover etiqueta"
-            >
-              {tag.nome}
-              <X className="h-3 w-3" />
-            </button>
+            readOnly ? (
+              <span
+                key={tag.id}
+                className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                style={estiloTag(tag.cor)}
+              >
+                {tag.nome}
+              </span>
+            ) : (
+              <button
+                key={tag.id}
+                type="button"
+                onClick={() => alternar(tag.id)}
+                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                style={estiloTag(tag.cor)}
+                title="Remover etiqueta"
+              >
+                {tag.nome}
+                <X className="h-3 w-3" />
+              </button>
+            )
           ))}
         </div>
       )}
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => setAberto((valor) => !valor)}
-      >
-        <Tags className="mr-1 h-4 w-4" />
-        {aberto ? "Fechar etiquetas" : "Etiquetas"}
-      </Button>
+      {!readOnly && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setAberto((valor) => !valor)}
+        >
+          <Tags className="mr-1 h-4 w-4" />
+          {aberto ? "Fechar etiquetas" : "Etiquetas"}
+        </Button>
+      )}
 
-      {aberto && (
+      {!readOnly && aberto && (
         <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
           <div>
             <p className="mb-2 text-xs font-medium text-slate-500">Disponíveis</p>

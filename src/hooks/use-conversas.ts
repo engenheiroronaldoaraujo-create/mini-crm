@@ -21,7 +21,7 @@ export function useConversas() {
     queryFn: async () => {
       const { data, error } = await supabase.from("conversations")
         .select(
-          "*, leads(id, name, company, phone, status, value, source, assigned_to)"
+          "*, leads(id, name, company, phone, status, value, source, assigned_to, campaign_name, ad_title, qualified, ai_summary, ai_next_action, ai_data)"
         )
         .eq("workspace_id", workspaceId)
         .order("updated_at", { ascending: false })
@@ -39,13 +39,66 @@ export function useConversas() {
       contato: string
       instancia?: string
     }) => {
+      let contato = (dados.contato ?? "").trim()
+      let instancia: string | null = null
+      if (dados.canal === "whatsapp") {
+        let digitos = contato.replace(/\D/g, "")
+        if (digitos.length === 10 || digitos.length === 11) digitos = `55${digitos}`
+        if (digitos.length < 12 || digitos.length > 13) {
+          throw new Error("Informe um telefone brasileiro válido com DDD.")
+        }
+        contato = digitos
+
+        const { data: conexao, error: erroConexao } = await supabase
+          .from("whatsapp_instances")
+          .select("instancia")
+          .eq("workspace_id", workspaceId)
+          .eq("ativo", true)
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle()
+        if (erroConexao) throw erroConexao
+        if (!conexao?.instancia) {
+          throw new Error(
+            "Nenhuma instância de WhatsApp ativa. Configure em Implantação antes de criar a conversa."
+          )
+        }
+        instancia = conexao.instancia
+
+        let { data: existente } = await supabase
+          .from("conversations")
+          .select("*")
+          .eq("workspace_id", workspaceId)
+          .eq("canal", "whatsapp")
+          .eq("contato", contato)
+          .eq("instancia", instancia)
+          .maybeSingle()
+        if (!existente && contato.length >= 10) {
+          const { data: porSufixo } = await supabase
+            .from("conversations")
+            .select("*")
+            .eq("workspace_id", workspaceId)
+            .eq("canal", "whatsapp")
+            .eq("instancia", instancia)
+            .ilike("contato", `%${contato.slice(-10)}`)
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+          existente = porSufixo ?? null
+        }
+        if (existente) return existente as Conversa
+      } else if (dados.canal === "manual") {
+        // Canal manual é apenas registro local; não há integração de envio.
+        contato = contato.slice(0, 200)
+      }
+
       const { data, error } = await supabase.from("conversations")
         .insert({
           workspace_id: workspaceId,
           lead_id: dados.leadId || null,
           canal: dados.canal,
-          contato: dados.contato,
-          instancia: dados.instancia || null,
+          contato,
+          instancia,
           status: "aberta",
           responsavel: "ai",
         })
@@ -121,7 +174,7 @@ export function useMensagens(conversationId: string | null, workspaceId: string)
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "conversation_messages",
           filter: `conversation_id=eq.${conversationId}`,

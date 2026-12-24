@@ -18,6 +18,10 @@ export const leadSchema = z.object({
   lost_reason: z.string().max(80).optional().nullable(),
   expected_close_date: z.string().optional().nullable(),
   assigned_to: z.string().optional().nullable(),
+  campaign_id: z.string().max(200).optional().nullable(),
+  campaign_name: z.string().max(300).optional().nullable(),
+  ad_id: z.string().max(200).optional().nullable(),
+  ad_title: z.string().max(500).optional().nullable(),
 })
 
 export const leadUpdateSchema = leadSchema.partial().extend({

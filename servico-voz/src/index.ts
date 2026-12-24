@@ -792,10 +792,14 @@ async function buscarAgenteVoz(workspaceId: string): Promise<{
   modelo: string;
   system_prompt: string;
   tipo: string;
+  horario_inicio: string | null;
+  horario_fim: string | null;
+  limite_min_mes: number | null;
 } | null> {
   if (!SUPABASE_URL || !SERVICE_KEY || !workspaceId) return null;
   try {
-    const campos = "id,nome,modelo,system_prompt,tipo";
+    const campos =
+      "id,nome,modelo,system_prompt,tipo,horario_inicio,horario_fim,limite_min_mes";
     const voz = (await sbFetch(
       `ai_agents?select=${campos}&workspace_id=eq.${workspaceId}&ativo=eq.true&tipo=eq.voz&limit=1`
     )) as Array<{
@@ -804,6 +808,9 @@ async function buscarAgenteVoz(workspaceId: string): Promise<{
       modelo: string;
       system_prompt: string;
       tipo: string;
+      horario_inicio: string | null;
+      horario_fim: string | null;
+      limite_min_mes: number | null;
     }>;
     if (voz?.[0]) return voz[0];
     const sdr = (await sbFetch(
@@ -814,11 +821,91 @@ async function buscarAgenteVoz(workspaceId: string): Promise<{
       modelo: string;
       system_prompt: string;
       tipo: string;
+      horario_inicio: string | null;
+      horario_fim: string | null;
+      limite_min_mes: number | null;
     }>;
     return sdr?.[0] ?? null;
   } catch (erro) {
     console.error("VOZ: falha ao buscar agente", erro);
     return null;
+  }
+}
+
+function dentroHorarioVoz(
+  inicio: string | null | undefined,
+  fim: string | null | undefined,
+  timezone: string
+): boolean {
+  if (!inicio || !fim) return true;
+  let fuso = timezone || "America/Sao_Paulo";
+  try {
+    new Intl.DateTimeFormat("pt-BR", { timeZone: fuso }).format(new Date());
+  } catch {
+    fuso = "America/Sao_Paulo";
+  }
+  const partes = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: fuso,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const hora = Number(partes.find((parte) => parte.type === "hour")?.value || 0);
+  const minuto = Number(partes.find((parte) => parte.type === "minute")?.value || 0);
+  const atual = hora * 60 + minuto;
+  const paraMinutos = (valor: string) => {
+    const [h, m] = valor.split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+  const a = paraMinutos(inicio);
+  const b = paraMinutos(fim);
+  if (a === b) return true;
+  return a < b ? atual >= a && atual < b : atual >= a || atual < b;
+}
+
+async function verificarLimiteVozServico(
+  workspaceId: string,
+  agente: Awaited<ReturnType<typeof buscarAgenteVoz>>
+): Promise<{ permitido: boolean; motivo?: string }> {
+  if (!SUPABASE_URL || !SERVICE_KEY || !workspaceId) {
+    return { permitido: false, motivo: "Supabase não configurado" };
+  }
+  try {
+    const configuracoes = (await sbFetch(
+      `workspace_settings?select=monthly_voice_minutes,timezone&workspace_id=eq.${workspaceId}&limit=1`
+    )) as Array<{ monthly_voice_minutes: number; timezone: string }>;
+    const timezone = configuracoes?.[0]?.timezone || "America/Sao_Paulo";
+    if (!dentroHorarioVoz(agente?.horario_inicio, agente?.horario_fim, timezone)) {
+      return { permitido: false, motivo: "fora do horário do agente" };
+    }
+    const limiteGlobal = configuracoes?.[0]?.monthly_voice_minutes ?? 60;
+    const limiteAgente = agente?.limite_min_mes ?? 0;
+    if (limiteGlobal <= 0 && limiteAgente <= 0) {
+      return { permitido: true };
+    }
+
+    const agora = new Date();
+    const inicioMes = new Date(
+      Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1)
+    ).toISOString();
+    const usos = (await sbFetch(
+      `usage_records?select=quantidade,unidade&workspace_id=eq.${workspaceId}&recurso=eq.voz_live&created_at=gte.${inicioMes}`
+    )) as Array<{ quantidade: number; unidade: string }>;
+    const minutos = (usos || []).reduce((soma, item) => {
+      const quantidade = Number(item.quantidade || 0);
+      return soma + (item.unidade === "minutos" ? quantidade : quantidade / 60);
+    }, 0);
+
+    if (limiteGlobal > 0 && minutos >= limiteGlobal) {
+      return { permitido: false, motivo: "franquia mensal de voz atingida" };
+    }
+    if (limiteAgente > 0 && minutos >= limiteAgente) {
+      return { permitido: false, motivo: "limite mensal do agente de voz atingido" };
+    }
+    return { permitido: true };
+  } catch (erro) {
+    console.error("VOZ: falha ao validar franquia", erro);
+    return { permitido: false, motivo: "não foi possível validar a franquia" };
   }
 }
 
@@ -843,6 +930,20 @@ async function montarPrompt(
   );
 
   const linhas: string[] = [`Seu nome é ${nomeAgente}.`, promptBase];
+  if (agente?.id) {
+    try {
+      const itens = (await sbFetch(
+        `ai_agent_knowledge?select=titulo,conteudo&workspace_id=eq.${workspaceId}&agent_id=eq.${agente.id}&order=created_at.asc&limit=20`
+      )) as Array<{ titulo: string; conteudo: string }>;
+      const base = (itens || [])
+        .map((item) => `${item.titulo}\n${item.conteudo}`)
+        .join("\n\n")
+        .slice(0, 6000);
+      if (base) linhas.push(`BASE DE CONHECIMENTO DA EMPRESA:\n${base}`);
+    } catch (erro) {
+      console.error("VOZ: falha ao carregar base de conhecimento", erro);
+    }
+  }
   linhas.push(
     `\nCONTEXTO DA LIGAÇÃO:\n- Tipo: ${ativa ? "ligação ativa (você ligou para o lead)" : "ligação receptiva (o lead ligou)"}\n- Data e hora atual (Brasília): ${formatarHoraSP(new Date())}`
   );
@@ -1118,28 +1219,16 @@ async function registrarNoCrm(dados: {
         patch.ai_data = { ...aiDataAtual, ...analise.dados };
       }
       if (lead.status === "new") patch.status = "contacted";
-      await sbFetch(`leads?id=eq.${leadId}`, {
+      if (analise?.resultado === "qualificada" || analise?.resultado === "agendada") {
+        patch.qualified = true;
+      }
+      await sbFetch(`leads?id=eq.${leadId}&workspace_id=eq.${workspaceId}`, {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify(patch),
       });
 
-      if (lead.status === "new") {
-        try {
-          await sbFetch("stage_history", {
-            method: "POST",
-            headers: { Prefer: "return=minimal" },
-            body: JSON.stringify({
-              user_id: lead.user_id,
-              lead_id: leadId,
-              de: "new",
-              para: "contacted",
-            }),
-          });
-        } catch (erro) {
-          console.error("VOZ: falha ao registrar histórico de estágio", erro);
-        }
-      }
+      // O trigger do banco registra stage_history e eventos do funil.
 
       const resultadoTexto: Record<string, string> = {
         agendada: "Apresentação agendada",
@@ -1677,6 +1766,12 @@ const servidor = net.createServer((socket) => {
     const meta = chamadasMeta.get(uuid.toLowerCase());
     const workspaceId = meta?.workspaceId || WORKSPACE_ID;
     const agente = await buscarAgenteVoz(workspaceId);
+    const limiteVoz = await verificarLimiteVozServico(workspaceId, agente);
+    if (!limiteVoz.permitido) {
+      console.warn(`VOZ: ligação ${uuid} encerrada — ${limiteVoz.motivo}`);
+      encerrarLigacao(limiteVoz.motivo || "franquia de voz");
+      return;
+    }
     slotsDaChamada = await buscarSlots(workspaceId);
     const prompt = await montarPrompt(meta, workspaceId, slotsDaChamada, agente);
     const modeloVoz =

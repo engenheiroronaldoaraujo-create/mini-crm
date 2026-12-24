@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, FileBarChart, Users, LogOut, Menu, MessagesSquare, Bot, Gauge, CalendarDays, PhoneCall } from "lucide-react"
+import { LayoutDashboard, FileBarChart, Users, LogOut, Menu, MessagesSquare, Bot, Gauge, CalendarDays, PhoneCall, BarChart3, Settings2 } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import {
@@ -64,6 +64,18 @@ export function MobileNav() {
               >
                 <LayoutDashboard className="mr-2 h-4 w-4" />
                 Pipeline
+              </Button>
+            </Link>
+            <Link href="/conversao" onClick={() => setOpen(false)}>
+              <Button
+                variant={pathname === "/conversao" ? "default" : "ghost"}
+                className={cn(
+                  "w-full justify-start",
+                  pathname === "/conversao" && "bg-primary text-primary-foreground"
+                )}
+              >
+                <BarChart3 className="mr-2 h-4 w-4" />
+                Conversão
               </Button>
             </Link>
             <Link href="/conversas" onClick={() => setOpen(false)}>
@@ -149,6 +161,18 @@ export function MobileNav() {
               >
                 <Users className="mr-2 h-4 w-4" />
                 Equipe
+              </Button>
+            </Link>
+            <Link href="/implantacao" onClick={() => setOpen(false)}>
+              <Button
+                variant={pathname === "/implantacao" ? "default" : "ghost"}
+                className={cn(
+                  "w-full justify-start",
+                  pathname === "/implantacao" && "bg-primary text-primary-foreground"
+                )}
+              >
+                <Settings2 className="mr-2 h-4 w-4" />
+                Implantação
               </Button>
             </Link>
           </nav>

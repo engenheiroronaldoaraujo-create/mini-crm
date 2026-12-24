@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { formatBRL } from "@/lib/utils"
 import { labelMotivoPerda } from "@/lib/labels"
-import type { Lead, StageHistory } from "@/types/database"
+import type { Lead } from "@/types/database"
 
 const MESES = 6
 
@@ -18,7 +18,6 @@ function mesLabel(data: Date): string {
 export default function RelatoriosPage() {
   const router = useRouter()
   const [leads, setLeads] = useState<Lead[]>([])
-  const [historico, setHistorico] = useState<StageHistory[]>([])
   const [carregando, setCarregando] = useState(true)
 
   useEffect(() => {
@@ -32,13 +31,12 @@ export default function RelatoriosPage() {
         return
       }
 
-      const [respLeads, respHistorico] = await Promise.all([
-        supabase.from("leads").select("*").order("created_at", { ascending: false }),
-        supabase.from("stage_history").select("*").order("created_at", { ascending: false }),
-      ])
+      const respLeads = await supabase
+        .from("leads")
+        .select("*")
+        .order("created_at", { ascending: false })
 
       setLeads((respLeads.data ?? []) as Lead[])
-      setHistorico((respHistorico.data ?? []) as StageHistory[])
       setCarregando(false)
     }
     void carregar()
@@ -50,16 +48,15 @@ export default function RelatoriosPage() {
     for (let i = MESES - 1; i >= 0; i--) {
       const data = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1)
       const fim = new Date(data.getFullYear(), data.getMonth() + 1, 1)
-      const ganhos = historico.filter((item) => {
-        if (item.para !== "closed") return false
-        const quando = new Date(item.created_at)
+      const ganhos = leads.filter((lead) => {
+        if (lead.status !== "closed") return false
+        const quando = new Date(lead.closed_at ?? lead.created_at)
         return quando >= data && quando < fim
       })
       meses.push({
         label: mesLabel(data),
         valor: ganhos.reduce(
-          (soma, item) =>
-            soma + (Number(leads.find((lead) => lead.id === item.lead_id)?.value) || 0),
+          (soma, lead) => soma + Number(lead.closed_value ?? lead.value ?? 0),
           0
         ),
         quantidade: ganhos.length,
@@ -96,7 +93,10 @@ export default function RelatoriosPage() {
 
     const totalGanho = leads
       .filter((lead) => lead.status === "closed")
-      .reduce((soma, lead) => soma + (Number(lead.value) || 0), 0)
+      .reduce(
+        (soma, lead) => soma + Number(lead.closed_value ?? lead.value ?? 0),
+        0
+      )
 
     return {
       meses,
@@ -105,7 +105,7 @@ export default function RelatoriosPage() {
       perdas: Array.from(perdas.entries()).sort((a, b) => b[1] - a[1]),
       totalGanho,
     }
-  }, [leads, historico])
+  }, [leads])
 
   if (carregando) {
     return <div className="h-64 animate-pulse rounded-lg bg-slate-100" />

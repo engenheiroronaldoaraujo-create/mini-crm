@@ -156,10 +156,13 @@ Acesse [http://localhost:3000](http://localhost:3000) no seu navegador.
 - ✅ **Proteção de Rotas:** Middleware protegendo rotas autenticadas
 - ✅ **Pipelines, etiquetas e follow-ups:** múltiplos funis, tags coloridas e lembretes de acompanhamento
 - ✅ **Equipe e workspaces:** papéis (owner/admin/vendedor/visualizador), convites por link e responsável por lead
-- ✅ **Relatórios e calendário:** conversão/ganhos por período e agendamento com disponibilidade
-- ✅ **WhatsApp (Evolution):** central de conversas com realtime, handoff para humano e opt-out
-- ✅ **Ligações com IA:** agente de voz (Asterisk + Gemini Live) com gravação, transcrição e qualificação do lead
-- ✅ **Agentes de IA configuráveis** pela tela `/agentes`, expostos também via MCP (`servico-mcp/`)
+- ✅ **Conversão de campanhas:** atribuição estruturada de anúncio, investimento manual, custo por reunião, ROAS, fila de speed-to-lead e handoffs pendentes
+- ✅ **Calendário comercial:** agendamento manual e pela IA, responsável por especialista, confirmação, realizado, no-show, reagendamento e link de reunião
+- ✅ **Implantação e saúde:** checklist do piloto, vínculo de instâncias WhatsApp por workspace, diagnóstico de integrações, franquias de IA/voz/mensagens e política de gravação
+- ✅ **Resumo inteligente:** resumo, próxima ação e dados de qualificação extraídos das conversas
+- ✅ **WhatsApp (Evolution):** central de conversas com realtime, status de entrega, handoff para humano e opt-out centralizado
+- ✅ **Ligações com IA:** agente de voz (Asterisk + Gemini Live) com gravação, transcrição, qualificação do lead e base de conhecimento do agente
+- ✅ **Agentes de IA configuráveis** pela tela `/agentes`, com versões e auditoria das alterações
 
 ## 📱 Responsividade
 
@@ -208,9 +211,11 @@ O projeto está pronto para deploy na Vercel:
 
 ## 📝 Notas
 
-- O sistema usa **RLS (Row Level Security)** do Supabase para garantir que cada usuário só veja seus próprios leads
-- Todas as validações são feitas com **Zod** tanto no frontend quanto no backend
-- O drag & drop é otimizado para mobile com ativação por toque
+- O sistema usa **RLS (Row Level Security)** do Supabase: cada registro é isolado por `workspace_id` e papel ativo (`owner`, `admin`, `vendedor`, `visualizador`)
+- O histórico de estágio, os timestamps do funil e os eventos de conversão são gravados por triggers no banco, garantindo consistência entre kanban, edição, webhook e voz
+- A migração `018-confianca-conversao.sql` (espelhada em `supabase/migrations/`) deve ser aplicada antes do deploy desta versão
+- Opt-out, limites de consumo e autorização são aplicados no servidor; campanhas em massa permanecem fora do escopo do piloto
+- **Importante:** o modo `controlled` com Evolution não é apresentado como API oficial do WhatsApp. A central `/implantacao` registra o modo de cada instância e a migração para Cloud API deve ser feita em paralelo
 
 ## 🤝 Contribuindo
 

@@ -14,7 +14,13 @@ function hoje(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-export function FollowUpsPanel({ leads }: { leads: Lead[] }) {
+export function FollowUpsPanel({
+  leads,
+  readOnly = false,
+}: {
+  leads: Lead[]
+  readOnly?: boolean
+}) {
   const { followUps, alternar } = useFollowUps()
   const nomes = Object.fromEntries(leads.map((lead) => [lead.id, lead.name]))
 
@@ -46,15 +52,17 @@ export function FollowUpsPanel({ leads }: { leads: Lead[] }) {
                 {item.descricao} · {format(parseISO(item.due_date), "dd/MM", { locale: ptBR })}
               </p>
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-emerald-600"
-              title="Concluir"
-              onClick={() => alternar.mutate({ id: item.id, done: true })}
-            >
-              <Check className="h-4 w-4" />
-            </Button>
+            {!readOnly && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-emerald-600"
+                title="Concluir"
+                onClick={() => alternar.mutate({ id: item.id, done: true })}
+              >
+                <Check className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         ))}
       </div>
@@ -62,7 +70,13 @@ export function FollowUpsPanel({ leads }: { leads: Lead[] }) {
   )
 }
 
-export function FollowUpsDoLead({ leadId }: { leadId: string }) {
+export function FollowUpsDoLead({
+  leadId,
+  readOnly = false,
+}: {
+  leadId: string
+  readOnly?: boolean
+}) {
   const { toast } = useToast()
   const { followUps, criar, alternar } = useFollowUps(leadId)
   const [descricao, setDescricao] = useState("")
@@ -77,15 +91,17 @@ export function FollowUpsDoLead({ leadId }: { leadId: string }) {
             item.done ? "border-slate-100 bg-slate-50 opacity-60" : "border-slate-200 bg-white"
           }`}
         >
-          <Button
-            variant="ghost"
-            size="icon"
-            className={`h-7 w-7 ${item.done ? "text-emerald-600" : "text-slate-400"}`}
-            title={item.done ? "Reabrir" : "Concluir"}
-            onClick={() => alternar.mutate({ id: item.id, done: !item.done })}
-          >
-            <Check className="h-4 w-4" />
-          </Button>
+          {!readOnly && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className={`h-7 w-7 ${item.done ? "text-emerald-600" : "text-slate-400"}`}
+              title={item.done ? "Reabrir" : "Concluir"}
+              onClick={() => alternar.mutate({ id: item.id, done: !item.done })}
+            >
+              <Check className="h-4 w-4" />
+            </Button>
+          )}
           <div className="min-w-0 flex-1">
             <p className={`text-sm ${item.done ? "line-through" : "font-medium"}`}>
               {item.descricao}
@@ -100,38 +116,40 @@ export function FollowUpsDoLead({ leadId }: { leadId: string }) {
         <p className="text-xs text-slate-500">Nenhum follow-up agendado.</p>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          value={descricao}
-          onChange={(event) => setDescricao(event.target.value)}
-          placeholder="Ex.: ligar para confirmar proposta"
-          className="flex-1"
-        />
-        <Input
-          type="date"
-          value={data}
-          onChange={(event) => setData(event.target.value)}
-          className="sm:w-40"
-        />
-        <Button
-          onClick={() => {
-            if (!descricao.trim() || !data) return
-            criar.mutate(
-              { leadId, descricao, dueDate: data },
-              {
-                onSuccess: () => {
-                  setDescricao("")
-                  toast({ title: "Follow-up agendado." })
-                },
-              }
-            )
-          }}
-          disabled={criar.isPending || !descricao.trim()}
-        >
-          <CalendarCheck className="mr-1 h-4 w-4" />
-          Agendar
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            value={descricao}
+            onChange={(event) => setDescricao(event.target.value)}
+            placeholder="Ex.: ligar para confirmar proposta"
+            className="flex-1"
+          />
+          <Input
+            type="date"
+            value={data}
+            onChange={(event) => setData(event.target.value)}
+            className="sm:w-40"
+          />
+          <Button
+            onClick={() => {
+              if (!descricao.trim() || !data) return
+              criar.mutate(
+                { leadId, descricao, dueDate: data },
+                {
+                  onSuccess: () => {
+                    setDescricao("")
+                    toast({ title: "Follow-up agendado." })
+                  },
+                }
+              )
+            }}
+            disabled={criar.isPending || !descricao.trim()}
+          >
+            <CalendarCheck className="mr-1 h-4 w-4" />
+            Agendar
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
