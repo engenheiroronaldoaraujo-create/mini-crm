@@ -49,7 +49,8 @@ export async function GET() {
     Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1)
   ).toISOString()
 
-  const [configIA, settings, usos, workspaces, configuracoesWs, auditoria] =
+  const ha48h = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString()
+  const [configIA, settings, usos, workspaces, configuracoesWs, auditoria, planos, assinaturas, onboarding, usoIA] =
     await Promise.all([
       obterConfiguracaoPlataformaIA(admin),
       admin
@@ -74,6 +75,19 @@ export async function GET() {
         .select("id, ator, acao, detalhe, created_at")
         .order("created_at", { ascending: false })
         .limit(20),
+      admin.from("plan_catalog").select("*").order("monthly_price_brl"),
+      admin.from("workspace_subscriptions").select("*"),
+      admin
+        .from("onboarding_progress")
+        .select("*")
+        .eq("status", "em_andamento")
+        .lt("started_at", ha48h)
+        .order("started_at", { ascending: true }),
+      admin
+        .from("ai_conversation_usage")
+        .select("workspace_id, counted_at")
+        .order("counted_at", { ascending: false })
+        .limit(5000),
     ])
 
   if (settings.error || usos.error || workspaces.error || configuracoesWs.error) {
@@ -136,6 +150,17 @@ export async function GET() {
     usage: {
       textCostMonthUsd: custoTextoGlobalUsd,
     },
+    plans: planos.data ?? [],
+    onboardingAlerts: (onboarding.data ?? []).map((item) => ({
+      workspace_id: item.workspace_id,
+      workspace:
+        (workspaces.data ?? []).find((w) => w.id === item.workspace_id)?.nome ??
+        item.workspace_id,
+      started_at: item.started_at,
+      company_segment: item.company_segment,
+      steps: item.steps,
+      assisted: item.assisted,
+    })),
     workspaces: (workspaces.data ?? []).map((workspace) => {
       const config = mapaSettings.get(workspace.id)
       const consumo = consumoPorWorkspace.get(workspace.id) ?? {
@@ -156,6 +181,21 @@ export async function GET() {
         spentTextUsd: consumo.custoTextoUsd,
         spentVoiceMinutes: consumo.minutosVoz,
         spentTotalUsd: consumo.custoTotalUsd,
+        subscription: (() => {
+          const sub = (assinaturas.data ?? []).find(
+            (item) => item.workspace_id === workspace.id
+          )
+          if (!sub) return null
+          const desde = new Date(sub.current_period_start).getTime()
+          return {
+            ...sub,
+            aiConversationsUsed: (usoIA.data ?? []).filter(
+              (item) =>
+                item.workspace_id === workspace.id &&
+                new Date(item.counted_at).getTime() >= desde
+            ).length,
+          }
+        })(),
       }
     }),
     audit: auditoria.data ?? [],

@@ -1324,6 +1324,25 @@ async function executarTransferenciaHumano(params: {
 }): Promise<{ ok: boolean; erro?: string; destinoTipo?: string; destino?: string }> {
   const { uuid, workspaceId, meta } = params;
   if (!workspaceId) return { ok: false, erro: "workspace não identificado" };
+  try {
+    const subs = (await sbFetch(
+      `workspace_subscriptions?select=plan_slug&workspace_id=eq.${workspaceId}&limit=1`
+    )) as Array<{ plan_slug: string }>;
+    const slug = subs?.[0]?.plan_slug;
+    if (slug) {
+      const planos = (await sbFetch(
+        `plan_catalog?select=supports_transfer&slug=eq.${slug}&limit=1`
+      )) as Array<{ supports_transfer: boolean }>;
+      if (planos?.[0] && !planos[0].supports_transfer) {
+        return {
+          ok: false,
+          erro: "Transferência para humano disponível a partir do plano Profissional",
+        };
+      }
+    }
+  } catch {
+    // Sem plano legível, mantém o comportamento atual.
+  }
   let destinos: Array<{
     id: string;
     tipo: string;

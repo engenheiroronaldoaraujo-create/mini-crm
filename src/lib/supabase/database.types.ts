@@ -1541,6 +1541,220 @@ export type Database = {
         }
         Relationships: []
       }
+
+      plan_catalog: {
+        Row: {
+          slug: string
+          nome: string
+          monthly_price_brl: number
+          implantation_amount_brl: number
+          users_limit: number
+          workspaces_limit: number
+          funnels_limit: number
+          whatsapp_numbers_limit: number
+          active_agents_limit: number
+          ai_conversations_month: number
+          supports_voice: boolean
+          supports_dialer: boolean
+          supports_transfer: boolean
+          supports_roi: boolean
+          supports_full_audit: boolean
+          recording_retention_days: number
+          active: boolean
+          updated_at: string
+        }
+        Insert: {
+          slug: string
+          nome: string
+          monthly_price_brl: number
+          implantation_amount_brl?: number
+          users_limit?: number
+          workspaces_limit?: number
+          funnels_limit?: number
+          whatsapp_numbers_limit?: number
+          active_agents_limit?: number
+          ai_conversations_month?: number
+          supports_voice?: boolean
+          supports_dialer?: boolean
+          supports_transfer?: boolean
+          supports_roi?: boolean
+          supports_full_audit?: boolean
+          recording_retention_days?: number
+          active?: boolean
+          updated_at?: string
+        }
+        Update: {
+          slug?: string
+          nome?: string
+          monthly_price_brl?: number
+          implantation_amount_brl?: number
+          users_limit?: number
+          workspaces_limit?: number
+          funnels_limit?: number
+          whatsapp_numbers_limit?: number
+          active_agents_limit?: number
+          ai_conversations_month?: number
+          supports_voice?: boolean
+          supports_dialer?: boolean
+          supports_transfer?: boolean
+          supports_roi?: boolean
+          supports_full_audit?: boolean
+          recording_retention_days?: number
+          active?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      workspace_subscriptions: {
+        Row: {
+          workspace_id: string
+          plan_slug: string
+          cycle: string
+          annual_benefit: string
+          status: string
+          current_period_start: string
+          current_period_end: string
+          loyalty_until: string | null
+          extras: Json
+          implantation_amount_brl: number
+          implantation_status: string
+          implantation_waived_reason: string | null
+          notes: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          workspace_id: string
+          plan_slug?: string
+          cycle?: string
+          annual_benefit?: string
+          status?: string
+          current_period_start?: string
+          current_period_end?: string
+          loyalty_until?: string | null
+          extras?: Json
+          implantation_amount_brl?: number
+          implantation_status?: string
+          implantation_waived_reason?: string | null
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          workspace_id?: string
+          plan_slug?: string
+          cycle?: string
+          annual_benefit?: string
+          status?: string
+          current_period_start?: string
+          current_period_end?: string
+          loyalty_until?: string | null
+          extras?: Json
+          implantation_amount_brl?: number
+          implantation_status?: string
+          implantation_waived_reason?: string | null
+          notes?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      workspace_limit_overrides: {
+        Row: {
+          id: string
+          workspace_id: string
+          metric: string
+          limit_value: number
+          reason: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          metric: string
+          limit_value: number
+          reason?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          metric?: string
+          limit_value?: number
+          reason?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      ai_conversation_usage: {
+        Row: {
+          id: string
+          workspace_id: string
+          conversation_id: string
+          contact: string
+          window_start: string
+          window_end: string
+          counted_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          conversation_id: string
+          contact: string
+          window_start: string
+          window_end: string
+          counted_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          conversation_id?: string
+          contact?: string
+          window_start?: string
+          window_end?: string
+          counted_at?: string
+        }
+        Relationships: []
+      }
+      onboarding_progress: {
+        Row: {
+          workspace_id: string
+          assisted: boolean
+          responsible_user_id: string | null
+          company_segment: string | null
+          steps: Json
+          status: string
+          started_at: string
+          completed_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          workspace_id: string
+          assisted?: boolean
+          responsible_user_id?: string | null
+          company_segment?: string | null
+          steps?: Json
+          status?: string
+          started_at?: string
+          completed_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          workspace_id?: string
+          assisted?: boolean
+          responsible_user_id?: string | null
+          company_segment?: string | null
+          steps?: Json
+          status?: string
+          started_at?: string
+          completed_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       platform_settings: {
         Row: {
           id: boolean

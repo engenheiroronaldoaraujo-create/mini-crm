@@ -17,6 +17,8 @@ import {
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useEquipe } from "@/hooks/use-equipe"
+import { usePlano } from "@/hooks/use-plano"
+import Link from "next/link"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -102,6 +104,7 @@ function investimentoNaJanela(
 
 export default function ConversaoPage() {
   const { workspaceId, podeGerenciar, usuario } = useEquipe()
+  const { data: planoData } = usePlano()
   const { toast } = useToast()
   const queryClient = useQueryClient()
   const supabase = createClient()
@@ -446,6 +449,34 @@ export default function ConversaoPage() {
           </Button>
         </CardContent>
       </Card>
+    )
+  }
+
+  if (planoData?.plano && !planoData.plano.supports_roi) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <p className="eyebrow">CRESCIMENTO</p>
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Conversão de campanhas
+          </h1>
+        </div>
+        <Card className="border-dashed border-slate-300 bg-slate-50">
+          <CardContent className="space-y-3 p-8 text-center">
+            <p className="text-lg font-extrabold text-slate-900">
+              Relatórios de campanha e ROI estão no plano Profissional
+            </p>
+            <p className="mx-auto max-w-md text-sm text-slate-600">
+              Seu plano atual ({planoData.plano.nome}) inclui os relatórios
+              básicos em Relatórios. Faça upgrade para ver custo por reunião,
+              retorno por campanha e a fila de atenção.
+            </p>
+            <Button asChild className="bg-[#0A1A3D] text-white hover:bg-[#12294d]">
+              <Link href="/configuracoes">Ver meu plano</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     )
   }
 

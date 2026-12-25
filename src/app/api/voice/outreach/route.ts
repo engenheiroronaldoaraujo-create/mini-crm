@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { obterContextoUsuario } from "@/lib/server/workspace"
 import { contatoEstaSuprimido } from "@/lib/server/optout"
 import { verificarLimiteVoz } from "@/lib/server/quota"
+import { obterAssinatura } from "@/lib/server/plans"
 
 const VOICE_API_URL = (process.env.VOICE_API_URL || "").replace(/\/$/, "")
 const VOICE_API_TOKEN = process.env.VOICE_API_TOKEN || ""
@@ -27,6 +28,14 @@ export async function POST(request: Request) {
     )
   }
   const workspaceId = contexto.workspaceId
+
+  const { plano } = await obterAssinatura(supabase, workspaceId)
+  if (plano && !plano.supports_voice) {
+    return NextResponse.json(
+      { erro: "O módulo de voz está disponível a partir do plano Profissional. Faça upgrade em Configurações → Plano." },
+      { status: 403 }
+    )
+  }
 
   let corpo: { leadIds?: string[] }
   try {

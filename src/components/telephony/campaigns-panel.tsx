@@ -14,6 +14,8 @@ import {
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useEquipe } from "@/hooks/use-equipe"
+import { usePlano } from "@/hooks/use-plano"
+import Link from "next/link"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -76,6 +78,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export function CampaignsPanel() {
   const { workspaceId, podeEditar, papel } = useEquipe()
+  const { data: planoData } = usePlano()
   const { toast } = useToast()
   const queryClient = useQueryClient()
   const supabase = createClient()
@@ -240,6 +243,26 @@ export function CampaignsPanel() {
   function alternarLead(id: string) {
     setSelecionados((atual) =>
       atual.includes(id) ? atual.filter((item) => item !== id) : [...atual, id]
+    )
+  }
+
+  if (planoData?.plano && !planoData.plano.supports_dialer) {
+    return (
+      <Card className="border-dashed border-slate-300 bg-slate-50">
+        <CardContent className="space-y-3 p-8 text-center">
+          <p className="text-lg font-extrabold text-slate-900">
+            Discador power-assistido no plano Profissional
+          </p>
+          <p className="mx-auto max-w-md text-sm text-slate-600">
+            Seu plano atual ({planoData.plano.nome}) atende pelo WhatsApp.
+            Faça upgrade para discar listas automaticamente, com tentativas
+            agendadas e transferência para o consultor.
+          </p>
+          <Button asChild className="bg-[#0A1A3D] text-white hover:bg-[#12294d]">
+            <Link href="/configuracoes">Ver meu plano</Link>
+          </Button>
+        </CardContent>
+      </Card>
     )
   }
 

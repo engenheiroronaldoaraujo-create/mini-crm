@@ -23,6 +23,9 @@ import {
   TelephonyConfigCard,
   TransferTargetsCard,
 } from "@/components/telephony/telephony-config-card"
+import { PlanoCard } from "@/components/configuracoes/plano-card"
+import { OnboardingCard } from "@/components/configuracoes/onboarding-card"
+import { usePlano } from "@/hooks/use-plano"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -92,6 +95,7 @@ const CONFIG_INICIAL: ConfigWorkspace = {
 
 export default function ImplantacaoPage() {
   const { workspaceId, podeGerenciar } = useEquipe()
+  const { data: planoData } = usePlano()
   const { toast } = useToast()
   const queryClient = useQueryClient()
   const supabase = createClient()
@@ -250,10 +254,14 @@ export default function ImplantacaoPage() {
           monthly_voice_minutes: Math.max(0, Number(config.monthly_voice_minutes) || 0),
           monthly_messages: Math.max(0, Number(config.monthly_messages) || 0),
           timezone: config.timezone.trim() || "America/Sao_Paulo",
-          recording_retention_days: Math.max(
-            1,
-            Number(config.recording_retention_days) || 30
-          ),
+          recording_retention_days: (() => {
+            const desejado = Math.max(
+              1,
+              Number(config.recording_retention_days) || 30
+            )
+            const teto = planoData?.plano?.recording_retention_days ?? 0
+            return teto > 0 ? Math.min(desejado, teto) : desejado
+          })(),
           disclosure_text: config.disclosure_text.trim(),
           updated_at: new Date().toISOString(),
         },
@@ -600,6 +608,11 @@ export default function ImplantacaoPage() {
             </div>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <PlanoCard />
+        <OnboardingCard />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

@@ -20,6 +20,10 @@ import {
   obterConfiguracaoPlataformaIA,
   verificarLimiteGlobalIA,
 } from "@/lib/server/platform"
+import {
+  registrarConversaIA,
+  verificarFranquiaConversasIA,
+} from "@/lib/server/plans"
 import type { Database, Json } from "@/lib/supabase/database.types"
 
 const INSTANCIA_PADRAO =
@@ -524,6 +528,66 @@ async function responderComIA(params: {
     return false
   }
 
+  const franquia = await verificarFranquiaConversasIA(
+    supabase,
+    params.workspaceId
+  )
+  if (!franquia.permitido) {
+    await supabase
+      .from("conversations")
+      .update({ status: "pendente" })
+      .eq("id", params.conversaId)
+      .eq("workspace_id", params.workspaceId)
+    await supabase.from("conversation_assignments").insert({
+      workspace_id: params.workspaceId,
+      conversation_id: params.conversaId,
+      de: "ai",
+      para: "humano",
+      motivo: "aguardando humano — franquia de IA atingida",
+    })
+    await supabase.from("audit_log").insert({
+      workspace_id: params.workspaceId,
+      acao: "franquia_ia_atingida",
+      entidade: "assinatura",
+      entidade_id: params.workspaceId,
+      detalhe: { usado: franquia.usado, limite: franquia.limite },
+    })
+    await supabase.from("platform_audit_log").insert({
+      acao: "franquia_ia_atingida",
+      detalhe: {
+        workspace_id: params.workspaceId,
+        usado: franquia.usado,
+        limite: franquia.limite,
+      },
+    })
+    return false
+  }
+  if (franquia.alerta80) {
+    const chave = `franquia80-${params.workspaceId}`
+    const { data: jaAlertou } = await supabase
+      .from("automation_executions")
+      .select("id")
+      .eq("workspace_id", params.workspaceId)
+      .eq("chave_idempotencia", chave)
+      .maybeSingle()
+    if (!jaAlertou) {
+      await supabase.from("automation_executions").insert({
+        workspace_id: params.workspaceId,
+        workflow: "franquia_ia_alerta",
+        chave_idempotencia: chave,
+        status: "ok",
+      })
+      await supabase.from("platform_audit_log").insert({
+        acao: "franquia_ia_alerta_80",
+        detalhe: {
+          workspace_id: params.workspaceId,
+          usado: franquia.usado,
+          limite: franquia.limite,
+        },
+      })
+    }
+  }
+
   const { data: conhecimento } = await supabase
     .from("ai_agent_knowledge")
     .select("titulo, conteudo")
@@ -581,6 +645,12 @@ async function responderComIA(params: {
       erroMsg.message
     )
   }
+
+  await registrarConversaIA(supabase, {
+    workspaceId: params.workspaceId,
+    conversationId: params.conversaId,
+    contato: params.contato,
+  })
 
   await supabase.from("usage_records").insert({
     workspace_id: params.workspaceId,

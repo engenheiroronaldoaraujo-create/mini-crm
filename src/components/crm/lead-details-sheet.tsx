@@ -59,6 +59,7 @@ import { FollowUpsDoLead } from "@/components/crm/follow-ups"
 import { LeadCalls } from "@/components/crm/lead-calls"
 import { useStageHistory } from "@/hooks/use-acompanhamento"
 import { useEquipe } from "@/hooks/use-equipe"
+import { usePlano } from "@/hooks/use-plano"
 import {
   MOTIVOS_PERDA,
   labelMotivoPerda,
@@ -113,6 +114,8 @@ export function LeadDetailsSheet({
   const { rows: tagsDosLeads, atribuir } = useTagsDosLeads()
   const { ultimoPorLead } = useStageHistory()
   const { membros, podeEditar, podeGerenciar, usuario } = useEquipe()
+  const { data: planoData } = usePlano()
+  const vozBloqueadaPorPlano = Boolean(planoData?.plano && !planoData.plano.supports_voice)
 
   const { data: lead, isLoading } = useQuery({
     queryKey: ["lead", leadId],
@@ -500,10 +503,11 @@ export function LeadDetailsSheet({
                   <Button
                     size="sm"
                     onClick={ligarComIA}
-                    disabled={ligandoIA}
+                    disabled={ligandoIA || vozBloqueadaPorPlano}
+                    title={vozBloqueadaPorPlano ? "Módulo de voz no plano Profissional" : undefined}
                   >
                     <PhoneCall className="mr-1 h-4 w-4" />
-                    {ligandoIA ? "Ligando..." : "Ligar com IA"}
+                    {vozBloqueadaPorPlano ? "Voz no plano Profissional" : ligandoIA ? "Ligando..." : "Ligar com IA"}
                   </Button>
                 )}
                 {lead.phone && (

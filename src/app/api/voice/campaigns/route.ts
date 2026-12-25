@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { obterContextoUsuario } from "@/lib/server/workspace"
 import { contatoEstaSuprimido } from "@/lib/server/optout"
 import { verificarLimiteVoz } from "@/lib/server/quota"
+import { obterAssinatura } from "@/lib/server/plans"
 import type { Database } from "@/lib/supabase/database.types"
 
 export const dynamic = "force-dynamic"
@@ -71,6 +72,14 @@ export async function POST(request: Request) {
   const contexto = await obterContextoUsuario(supabase)
   if (!contexto?.podeEditar) {
     return NextResponse.json({ erro: "Seu papel não permite criar campanhas." }, { status: 403 })
+  }
+
+  const { plano } = await obterAssinatura(supabase, contexto.workspaceId)
+  if (plano && !plano.supports_dialer) {
+    return NextResponse.json(
+      { erro: "O discador power-assistido está disponível a partir do plano Profissional. Faça upgrade em Configurações → Plano." },
+      { status: 403 }
+    )
   }
 
   const limite = await verificarLimiteVoz(supabase, contexto.workspaceId)

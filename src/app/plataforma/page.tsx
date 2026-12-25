@@ -14,6 +14,7 @@ import {
   AlertTriangle,
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { PlatformSubscriptions } from "@/components/configuracoes/platform-subscriptions"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -476,6 +477,8 @@ export default function PlataformaPage() {
           ))}
         </CardContent>
       </Card>
+
+      <PlatformSubscriptions />
 
       <Card>
         <CardHeader>

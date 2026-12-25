@@ -38,6 +38,7 @@ import { useTags, useTagsDosLeads } from "@/hooks/use-tags"
 import { useStageHistory } from "@/hooks/use-acompanhamento"
 import { usePipelines } from "@/hooks/use-pipelines"
 import { useEquipe } from "@/hooks/use-equipe"
+import { usePlano } from "@/hooks/use-plano"
 import { FollowUpsPanel } from "@/components/crm/follow-ups"
 import {
   Dialog,
@@ -459,6 +460,8 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const { ultimoPorLead } = useStageHistory()
   const { pipelines, criar: criarPipeline } = usePipelines()
   const { usuario, podeEditar, podeGerenciar } = useEquipe()
+  const { data: planoData } = usePlano()
+  const vozBloqueadaPorPlano = Boolean(planoData?.plano && !planoData.plano.supports_voice)
   const podeExcluir = podeGerenciar
 
   const pipelineAtivo =
@@ -857,11 +860,12 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
           <Button
             size="sm"
             onClick={ligarComIA}
-            disabled={enviandoIA}
+            disabled={enviandoIA || vozBloqueadaPorPlano}
+            title={vozBloqueadaPorPlano ? "Módulo de voz no plano Profissional" : undefined}
             className="bg-primary"
           >
             <PhoneCall className="mr-1 h-4 w-4" />
-            {enviandoIA ? "Enfileirando..." : "Ligar com IA"}
+            {vozBloqueadaPorPlano ? "Voz no plano Profissional" : enviandoIA ? "Enfileirando..." : "Ligar com IA"}
           </Button>
           <Button
             size="sm"
