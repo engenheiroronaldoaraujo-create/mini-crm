@@ -64,10 +64,86 @@ export async function PATCH(request: Request) {
     patch.loyalty_until = body.loyaltyUntil || null
   }
 
+  // Criar a assinatura quando o workspace ainda não tem uma; atualizar caso contrário.
+  const { data: existente } = await admin
+    .from("workspace_subscriptions")
+    .select("workspace_id")
+    .eq("workspace_id", workspaceId)
+    .maybeSingle()
+
+  let payload: Record<string, unknown>
+  if (existente) {
+    payload = patch
+  } else {
+    const { data: workspace } = await admin
+      .from("workspaces")
+      .select("id")
+      .eq("id", workspaceId)
+      .maybeSingle()
+    if (!workspace) {
+      return NextResponse.json({ erro: "Workspace não encontrado." }, { status: 404 })
+    }
+
+    const planSlug =
+      typeof patch.plan_slug === "string" && patch.plan_slug ? patch.plan_slug : "essencial"
+    const { data: plano } = await admin
+      .from("plan_catalog")
+      .select("slug, implantation_amount_brl")
+      .eq("slug", planSlug)
+      .maybeSingle()
+    if (!plano) {
+      return NextResponse.json({ erro: "Plano selecionado não existe no catálogo." }, { status: 400 })
+    }
+
+    const agora = new Date()
+    const fimCiclo = new Date(agora)
+    if (patch.cycle === "annual") fimCiclo.setFullYear(fimCiclo.getFullYear() + 1)
+    else fimCiclo.setMonth(fimCiclo.getMonth() + 1)
+    const fidelidade = new Date(agora)
+    fidelidade.setFullYear(fidelidade.getFullYear() + 1)
+    const valorImplantacao = Number(plano.implantation_amount_brl ?? 0)
+
+    payload = {
+      workspace_id: workspaceId,
+      plan_slug: planSlug,
+      cycle: patch.cycle === "annual" ? "annual" : "monthly",
+      annual_benefit:
+        typeof patch.annual_benefit === "string" ? patch.annual_benefit : "none",
+      status: typeof patch.status === "string" ? patch.status : "trial",
+      current_period_start: agora.toISOString(),
+      current_period_end:
+        typeof patch.current_period_end === "string"
+          ? patch.current_period_end
+          : fimCiclo.toISOString(),
+      loyalty_until:
+        patch.loyalty_until !== undefined
+          ? patch.loyalty_until
+          : patch.cycle === "annual"
+            ? fidelidade.toISOString().slice(0, 10)
+            : null,
+      extras: patch.extras && typeof patch.extras === "object" ? patch.extras : {},
+      implantation_amount_brl: valorImplantacao,
+      implantation_status:
+        typeof patch.implantation_status === "string"
+          ? patch.implantation_status
+          : valorImplantacao > 0
+            ? "pendente"
+            : "nao_aplicavel",
+      implantation_waived_reason:
+        typeof patch.implantation_waived_reason === "string"
+          ? patch.implantation_waived_reason
+          : null,
+      notes: typeof patch.notes === "string" ? patch.notes : null,
+      updated_at: agora.toISOString(),
+    }
+  }
+
   const { error } = await admin
     .from("workspace_subscriptions")
-    .update(patch as Database["public"]["Tables"]["workspace_subscriptions"]["Update"])
-    .eq("workspace_id", workspaceId)
+    .upsert(
+      payload as Database["public"]["Tables"]["workspace_subscriptions"]["Insert"],
+      { onConflict: "workspace_id" }
+    )
   if (error) {
     return NextResponse.json({ erro: error.message }, { status: 500 })
   }
@@ -108,9 +184,9 @@ export async function PATCH(request: Request) {
 
   await admin.from("platform_audit_log").insert({
     ator: user.id,
-    acao: "atualizar_assinatura",
+    acao: existente ? "atualizar_assinatura" : "criar_assinatura",
     detalhe: { workspace_id: workspaceId, ...patch } as Json,
   })
 
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({ ok: true, criado: !existente })
 }
