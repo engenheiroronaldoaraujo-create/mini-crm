@@ -171,6 +171,16 @@ export function PlatformSubscriptions() {
   )
 }
 
+
+function gerarSenhaTemporaria() {
+  const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#"
+  let senha = ""
+  for (let k = 0; k < 12; k++) {
+    senha += alfabeto[Math.floor(Math.random() * alfabeto.length)]
+  }
+  return senha
+}
+
 function NovaEmpresaForm({
   planos,
   onSaved,
@@ -181,11 +191,8 @@ function NovaEmpresaForm({
   const { toast } = useToast()
   const [nome, setNome] = useState("")
   const [email, setEmail] = useState("")
-  const [senha, setSenha] = useState("")
+  const [senha, setSenha] = useState(gerarSenhaTemporaria)
   const [planSlug, setPlanSlug] = useState("essencial")
-  const [cycle, setCycle] = useState("monthly")
-  const [benefit, setBenefit] = useState("none")
-  const [status, setStatus] = useState("trial")
 
   const cadastrar = useMutation({
     mutationFn: async () => {
@@ -197,28 +204,27 @@ function NovaEmpresaForm({
           emailResponsavel: email,
           senhaTemporaria: senha,
           planSlug,
-          cycle,
-          annualBenefit: benefit,
-          status,
         }),
       })
       const corpo = await resposta.json().catch(() => null)
-      if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao cadastrar a empresa.")
+      if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao cadastrar o cliente.")
       return corpo as { usuarioCriado?: boolean }
     },
     onSuccess: (corpo) => {
       toast({
-        title: `Empresa "${nome}" cadastrada!`,
+        title: `Cliente "${nome}" cadastrado!`,
         description: corpo.usuarioCriado
-          ? "O responsável já pode entrar com o e-mail e a senha temporária informados."
-          : "O e-mail já tinha conta: a nova empresa foi vinculada a ele, sem trocar a senha.",
+          ? "Ele já pode entrar com o e-mail e a senha mostrados no formulário. Envie a senha para ele em canal seguro."
+          : "O e-mail já tinha conta: a empresa foi vinculada a ele, sem trocar a senha.",
       })
-      setNome(""); setEmail(""); setSenha("")
+      setNome("")
+      setEmail("")
+      setSenha(gerarSenhaTemporaria())
       onSaved()
     },
     onError: (erro: any) =>
       toast({
-        title: "Erro ao cadastrar empresa",
+        title: "Erro ao cadastrar cliente",
         description: erro.message || "Tente novamente.",
         variant: "destructive",
       }),
@@ -229,78 +235,93 @@ function NovaEmpresaForm({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Building2 className="h-4 w-4 text-primary" />
-          Cadastrar nova empresa
+          Cadastrar novo cliente
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-xs text-slate-500">
-          Cria a conta do responsável (já confirmada), o workspace e a
-          assinatura inicial no plano escolhido. Entregue a senha temporária
-          em canal seguro e oriente a troca no primeiro acesso.
-        </p>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <Campo rotulo="Nome da empresa">
-            <Input className="h-9 text-xs" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Clínica Sorriso" />
+      <CardContent className="space-y-4">
+        <ol className="space-y-1 text-sm text-slate-600">
+          <li><b>1.</b> Escreva o nome da empresa e o e-mail de quem vai entrar.</li>
+          <li><b>2.</b> A senha já vem gerada — você pode trocar se quiser.</li>
+          <li><b>3.</b> Escolha o plano dele e clique em cadastrar. O acesso dele fica pronto na hora.</li>
+        </ol>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Campo rotulo="Nome da empresa do cliente">
+            <Input
+              className="h-10 text-sm"
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+              placeholder="Ex.: Clínica Sorriso"
+            />
           </Campo>
-          <Campo rotulo="E-mail do responsável">
-            <Input type="email" className="h-9 text-xs" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="dono@empresa.com.br" />
+          <Campo rotulo="E-mail de quem vai entrar">
+            <Input
+              type="email"
+              className="h-10 text-sm"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="dono@empresa.com.br"
+            />
           </Campo>
-          <Campo rotulo="Senha temporária">
-            <Input type="text" className="h-9 text-xs" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Mín. 8 caracteres" autoComplete="off" />
+          <Campo rotulo="Senha de acesso dele">
+            <div className="flex gap-2">
+              <Input
+                type="text"
+                className="h-10 text-sm"
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                autoComplete="off"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 shrink-0 text-xs"
+                onClick={() => setSenha(gerarSenhaTemporaria())}
+              >
+                Gerar outra
+              </Button>
+            </div>
           </Campo>
-          <Campo rotulo="Plano inicial">
-            <Select value={planSlug} onValueChange={setPlanSlug}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {planos.map((plano) => (
-                  <SelectItem key={plano.slug} value={plano.slug}>
-                    {plano.nome} · {formatBRL(plano.monthly_price_brl)}/mês
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Campo>
-          <Campo rotulo="Ciclo">
-            <Select value={cycle} onValueChange={(v) => { setCycle(v); if (v === "monthly") setBenefit("none") }}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="monthly">Mensal</SelectItem>
-                <SelectItem value="annual">Anual</SelectItem>
-              </SelectContent>
-            </Select>
-          </Campo>
-          <Campo rotulo="Status inicial">
-            <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {STATUS_OPCOES.map((item) => (
-                  <SelectItem key={item} value={item}>{item}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Campo>
-          {cycle === "annual" && (
-            <Campo rotulo="Benefício anual">
-              <Select value={benefit} onValueChange={setBenefit}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhum</SelectItem>
-                  <SelectItem value="A">A — 10 pagas / 12 meses</SelectItem>
-                  <SelectItem value="B">B — implantação grátis</SelectItem>
-                </SelectContent>
-              </Select>
-            </Campo>
-          )}
         </div>
+
+        <div>
+          <p className="text-xs font-bold text-slate-700">Plano dele</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {planos.map((plano) => (
+              <button
+                key={plano.slug}
+                type="button"
+                onClick={() => setPlanSlug(plano.slug)}
+                className={`rounded-xl border p-3 text-left transition-colors ${
+                  planSlug === plano.slug
+                    ? "border-[#0A1A3D] bg-[#0A1A3D] text-white"
+                    : "border-slate-300 bg-white hover:border-slate-400"
+                }`}
+              >
+                <span className="block text-sm font-extrabold">{plano.nome}</span>
+                <span
+                  className={`mt-0.5 block text-xs ${
+                    planSlug === plano.slug ? "text-slate-300" : "text-slate-500"
+                  }`}
+                >
+                  {formatBRL(plano.monthly_price_brl)}/mês · até{" "}
+                  {plano.ai_conversations_month.toLocaleString("pt-BR")} conversas de IA
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <Button
-          size="sm"
-          className="bg-[#0A1A3D] text-white hover:bg-[#12294d]"
+          className="h-11 w-full bg-[#0A1A3D] text-sm font-bold text-white hover:bg-[#12294d] sm:w-auto sm:px-8"
           onClick={() => cadastrar.mutate()}
           disabled={cadastrar.isPending || !nome.trim() || !email.trim() || senha.length < 8}
         >
-          <Save className="mr-1 h-3.5 w-3.5" />
-          {cadastrar.isPending ? "Cadastrando..." : "Cadastrar empresa e assinatura"}
+          {cadastrar.isPending ? "Cadastrando..." : "Cadastrar cliente"}
         </Button>
+        <p className="text-[11px] text-slate-400">
+          Começa no plano mensal em período de teste. Ciclo anual, status e
+          implantação você ajusta depois, na linha da assinatura dele abaixo.
+        </p>
       </CardContent>
     </Card>
   )
