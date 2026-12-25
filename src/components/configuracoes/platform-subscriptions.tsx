@@ -59,6 +59,7 @@ interface Assinatura {
 interface WorkspaceItem {
   id: string
   nome: string
+  ownerEmail?: string | null
   subscription: Assinatura | null
 }
 
@@ -335,9 +336,12 @@ function AssinaturaRow({
       href={`/plataforma/clientes/${workspace.id}`}
       className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-3 transition-colors hover:border-slate-300 hover:bg-slate-50"
     >
-      <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">
-        {workspace.nome}
-      </p>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-bold text-slate-900">{workspace.nome}</p>
+        {workspace.ownerEmail && (
+          <p className="truncate text-xs text-slate-500">{workspace.ownerEmail}</p>
+        )}
+      </div>
       {!sub && (
         <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[11px] text-amber-800">
           Sem assinatura

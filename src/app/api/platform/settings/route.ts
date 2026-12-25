@@ -50,7 +50,7 @@ export async function GET() {
   ).toISOString()
 
   const ha48h = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString()
-  const [configIA, settings, usos, workspaces, configuracoesWs, auditoria, planos, assinaturas, onboarding, usoIA] =
+  const [configIA, settings, usos, workspaces, configuracoesWs, auditoria, planos, assinaturas, onboarding, usoIA, membros] =
     await Promise.all([
       obterConfiguracaoPlataformaIA(admin),
       admin
@@ -88,7 +88,21 @@ export async function GET() {
         .select("workspace_id, counted_at")
         .order("counted_at", { ascending: false })
         .limit(5000),
+      admin
+        .from("workspace_members")
+        .select("workspace_id, email, role, created_at")
+        .eq("active", true)
+        .order("created_at", { ascending: true }),
     ])
+
+  const emailResponsavelPorWorkspace = new Map<string, string>()
+  for (const membro of membros.data ?? []) {
+    if (!membro.email) continue
+    const atual = emailResponsavelPorWorkspace.get(membro.workspace_id)
+    if (!atual || membro.role === "owner") {
+      emailResponsavelPorWorkspace.set(membro.workspace_id, membro.email)
+    }
+  }
 
   if (settings.error || usos.error || workspaces.error || configuracoesWs.error) {
     console.error("[platform/settings] erro de leitura:", {
@@ -213,6 +227,7 @@ export async function GET() {
       return {
         id: workspace.id,
         nome: workspace.nome,
+        ownerEmail: emailResponsavelPorWorkspace.get(workspace.id) ?? null,
         createdAt: workspace.created_at,
         monthlyAiCostUsd:
           config?.monthly_ai_cost_usd ?? 25,
