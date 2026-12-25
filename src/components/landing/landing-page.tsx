@@ -267,7 +267,7 @@ export function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 antialiased">
+    <div className="min-h-screen overflow-x-clip bg-white text-slate-900 antialiased">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
@@ -460,8 +460,8 @@ export function LandingPage() {
           o contexto não se perde quando a conversa muda de canal ou de
           atendente.
         </p>
-        <div className="mt-10 grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
-          <div className="space-y-8">
+        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14">
+          <div className="min-w-0 space-y-8">
             <div className="border-t-2 border-[#0A1A3D] pt-5">
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-slate-900">
                 <MessageCircle className="h-5 w-5 text-[#0A1A3D]" />
@@ -519,7 +519,7 @@ export function LandingPage() {
               </p>
             </div>
           </div>
-          <div>
+          <div className="min-w-0">
             <ChatAnimado />
             <p className="mt-3 text-center text-xs text-slate-500">
               Conversa de demonstração, com dados fictícios.
