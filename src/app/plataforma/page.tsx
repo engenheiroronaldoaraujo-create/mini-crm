@@ -241,8 +241,7 @@ export default function PlataformaPage() {
       <div className="flex items-start gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
         <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0" />
         <p>
-          Esta área é exclusiva do proprietário da plataforma. Clientes de
-          workspace configuram apenas comportamento dos agentes, canais e
+          Esta área é exclusiva do proprietário da plataforma. Clientes configuram apenas comportamento dos agentes, canais e
           franquias; eles nunca recebem a chave de API da IA.
         </p>
       </div>
@@ -282,31 +281,6 @@ export default function PlataformaPage() {
       </div>
 
       <PlatformSubscriptions />
-
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-primary" />
-            Franquias por workspace
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {data.workspaces.length === 0 && (
-            <p className="text-sm text-slate-500">Nenhum workspace criado.</p>
-          )}
-          {data.workspaces.map((workspace) => (
-            <WorkspaceQuotaRow
-              key={workspace.id}
-              workspace={workspace}
-              onSaved={() => {
-                queryClient.invalidateQueries({ queryKey: ["platform-settings"] })
-                void refetch()
-              }}
-            />
-          ))}
-        </CardContent>
-      </Card>
 
 
         </>
@@ -349,7 +323,7 @@ export default function PlataformaPage() {
           icone={ShieldCheck}
         />
         <Resumo
-          titulo="Workspaces"
+          titulo="Clientes"
           valor={String(data.workspaces.length)}
           detalhe={`${data.workspaces.filter((item) => item.spentTextUsd > 0).length} com uso de IA no mês`}
           icone={Building2}
@@ -621,7 +595,7 @@ export default function PlataformaPage() {
                 no mês corrente. Áudio: {data.usage.audio.minutosTranscritos.toFixed(1)} min
                 transcritos + {data.usage.audio.minutosSintetizados.toFixed(1)} min
                 sintetizados ({formatUSD(data.usage.audio.custoTranscricaoUsd + data.usage.audio.custoSinteseUsd)}),
-                somados ao teto global. Custo por workspace aparece abaixo.
+                somados ao teto global. Custo por cliente aparece abaixo.
               </p>
             </CardContent>
           </Card>
@@ -643,7 +617,7 @@ export default function PlataformaPage() {
                 ausência dela, usa derivação da chave service_role do servidor.
               </p>
               <p>
-                O cliente do workspace só enxerga o provedor, os modelos e o
+                O cliente só enxerga o provedor, os modelos e o
                 status configurado.
               </p>
             </CardContent>
@@ -723,136 +697,6 @@ function Resumo({
           {detalhe}
         </p>
       </div>
-    </div>
-  )
-}
-
-function WorkspaceQuotaRow({
-  workspace,
-  onSaved,
-}: {
-  workspace: WorkspaceQuota
-  onSaved: () => void
-}) {
-  const { toast } = useToast()
-  const [ai, setAi] = useState(String(workspace.monthlyAiCostUsd))
-  const [voice, setVoice] = useState(String(workspace.monthlyVoiceMinutes))
-  const [messages, setMessages] = useState(String(workspace.monthlyMessages))
-  const [retention, setRetention] = useState(String(workspace.recordingRetentionDays))
-
-  const salvar = useMutation({
-    mutationFn: async () => {
-      const resposta = await fetch("/api/platform/workspaces", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          workspaceId: workspace.id,
-          monthlyAiCostUsd: Number(ai),
-          monthlyVoiceMinutes: Number(voice),
-          monthlyMessages: Number(messages),
-          recordingRetentionDays: Number(retention),
-        }),
-      })
-      const corpo = await resposta.json().catch(() => null)
-      if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao salvar.")
-    },
-    onSuccess: () => {
-      toast({ title: `Franquias de ${workspace.nome} atualizadas.` })
-      onSaved()
-    },
-    onError: (erro: any) =>
-      toast({
-        title: "Erro ao atualizar workspace",
-        description: erro.message || "Tente novamente.",
-        variant: "destructive",
-      }),
-  })
-
-  return (
-    <div className="rounded-xl border border-slate-200 p-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-sm font-bold text-slate-900">{workspace.nome}</p>
-          <p className="text-[11px] text-slate-500">
-            {workspace.id} · {workspace.timezone}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 text-[11px]">
-          <Badge variant="outline">
-            IA mês: {formatUSD(workspace.spentTextUsd)} /{" "}
-            {formatUSD(workspace.monthlyAiCostUsd)}
-          </Badge>
-          <Badge variant="outline">
-            Voz: {workspace.spentVoiceMinutes.toFixed(1)} /{" "}
-            {workspace.monthlyVoiceMinutes} min
-          </Badge>
-          <Badge variant="outline">
-            Custo total: {formatUSD(workspace.spentTotalUsd)}
-          </Badge>
-          <Badge variant="outline">
-            Áudio: {workspace.transcribedMinutes.toFixed(1)} min transcritos ·{" "}
-            {workspace.synthesizedMinutes.toFixed(1)} min sintetizados ·{" "}
-            {formatUSD(workspace.transcriptionCostUsd + workspace.synthesisCostUsd)}
-          </Badge>
-        </div>
-      </div>
-
-      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-        <CampoQuota rotulo="IA (US$/mês)" valor={ai} onChange={setAi} step="0.5" />
-        <CampoQuota rotulo="Voz (min/mês)" valor={voice} onChange={setVoice} />
-        <CampoQuota
-          rotulo="Mensagens/mês"
-          valor={messages}
-          onChange={setMessages}
-        />
-        <CampoQuota
-          rotulo="Retenção (dias)"
-          valor={retention}
-          onChange={setRetention}
-        />
-        <div className="flex items-end">
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full"
-            onClick={() => salvar.mutate()}
-            disabled={salvar.isPending}
-          >
-            <Save className="mr-1 h-3.5 w-3.5" />
-            {salvar.isPending ? "Salvando..." : "Salvar"}
-          </Button>
-        </div>
-      </div>
-      <p className="mt-2 text-[10px] text-slate-400">
-        Referência de receita da plataforma: mensalidade configurável no
-        faturamento; consumo de IA mostra apenas custo, não preço de venda.
-      </p>
-    </div>
-  )
-}
-
-function CampoQuota({
-  rotulo,
-  valor,
-  onChange,
-  step = "1",
-}: {
-  rotulo: string
-  valor: string
-  onChange: (valor: string) => void
-  step?: string
-}) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-[11px]">{rotulo}</Label>
-      <Input
-        type="number"
-        min="0"
-        step={step}
-        value={valor}
-        onChange={(evento) => onChange(evento.target.value)}
-        className="h-9 text-xs"
-      />
     </div>
   )
 }
