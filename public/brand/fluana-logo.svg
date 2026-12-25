@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 190" role="img" aria-label="fluana">
+  <defs>
+    <linearGradient id="fluana-wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7C3AED"/>
+      <stop offset="0.5" stop-color="#D946A0"/>
+      <stop offset="1" stop-color="#FF7A59"/>
+    </linearGradient>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500&amp;display=swap');
+      .word { font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 150px; }
+    </style>
+  </defs>
+  <text class="word" x="6" y="150" fill="#0A1A3D">fluana</text>
+  <path d="M178 122 C 215 98, 252 98, 292 122 C 302 128, 310 130, 318 128 L318 141 C 306 145, 294 141, 282 133 C 246 112, 212 112, 178 135 Z" fill="url(#fluana-wave)"/>
+  <path d="M377 122 C 414 98, 451 98, 491 122 C 501 128, 509 130, 517 128 L517 141 C 505 145, 493 141, 481 133 C 445 112, 411 112, 377 135 Z" fill="url(#fluana-wave)"/>
+</svg>

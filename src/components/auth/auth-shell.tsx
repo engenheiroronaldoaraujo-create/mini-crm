@@ -10,7 +10,7 @@ export function AuthShell({ titulo, subtitulo, children }: AuthShellProps) {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       <section className="hidden flex-col justify-between border-r border-slate-200 bg-white p-12 lg:flex">
-        <Logo />
+        <Logo withTagline />
         <div className="max-w-lg">
           <p className="eyebrow">AI CHAT &amp; VOICE CRM</p>
           <h1 className="mt-4 text-4xl font-extrabold leading-[1.1] tracking-tight text-slate-900">
@@ -37,7 +37,7 @@ export function AuthShell({ titulo, subtitulo, children }: AuthShellProps) {
       <section className="flex items-center justify-center bg-[#F6F8FA] p-4 sm:p-8">
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden">
-            <Logo />
+            <Logo withTagline />
           </div>
           <div className="mb-6">
             <p className="eyebrow">ACESSO</p>

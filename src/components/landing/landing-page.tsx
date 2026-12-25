@@ -98,7 +98,7 @@ function ChatAnimado() {
     <div className="relative mx-auto w-full max-w-sm">
       <div className="absolute -inset-6 rounded-[2rem] bg-gradient-to-br from-violet-600/25 via-pink-500/20 to-orange-400/25 blur-2xl" aria-hidden />
       <div className="relative overflow-hidden rounded-[1.75rem] border border-white/50 bg-white shadow-2xl shadow-navy/30">
-        <div className="flex items-center gap-3 bg-[#0A1B33] px-4 py-3 text-white">
+        <div className="flex items-center gap-3 bg-[#0A1A3D] px-4 py-3 text-white">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-pink-500 to-orange-400 text-sm font-bold">
             S
           </div>
@@ -253,7 +253,7 @@ export function LandingPage() {
             >
               Agendar demonstração
             </Button>
-            <Button asChild size="sm" className="bg-[#0A1B33] text-white hover:bg-[#12294d]">
+            <Button asChild size="sm" className="bg-[#0A1A3D] text-white hover:bg-[#12294d]">
               <a href="/auth/login">Entrar</a>
             </Button>
           </div>
@@ -261,7 +261,7 @@ export function LandingPage() {
       </header>
 
       {/* Hero */}
-      <section id="topo" className="relative overflow-hidden bg-[#0A1B33] text-white">
+      <section id="topo" className="relative overflow-hidden bg-[#0A1A3D] text-white">
         <div
           className="pointer-events-none absolute inset-0 opacity-60"
           style={{
@@ -275,7 +275,7 @@ export function LandingPage() {
             <Badge className="border border-white/20 bg-white/10 text-white hover:bg-white/10">
               AI Chat &amp; Voice CRM
             </Badge>
-            <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
+            <h1 className="mt-5 font-display text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">
               Sua empresa responde em{" "}
               <span style={GRADIENT_TEXT}>segundos</span>. No WhatsApp e no
               telefone.
@@ -355,7 +355,7 @@ export function LandingPage() {
             },
           ].map((item) => (
             <div key={item.titulo} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0A1B33]/5 text-[#0A1B33]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0A1A3D]/5 text-[#0A1A3D]">
                 <item.icone className="h-5 w-5" />
               </div>
               <h3 className="mt-3 font-bold text-slate-900">{item.titulo}</h3>
@@ -369,7 +369,7 @@ export function LandingPage() {
       <section id="como-funciona" className="bg-slate-50 py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <p className="eyebrow text-center">Como funciona</p>
-          <h2 className="mt-2 text-center text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+          <h2 className="mt-2 text-center font-display text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
             Da primeira mensagem à reunião marcada
           </h2>
           <div className="mt-10 grid gap-3 md:grid-cols-5">
@@ -392,7 +392,7 @@ export function LandingPage() {
       {/* Canais */}
       <section id="canais" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <p className="eyebrow text-center">WhatsApp e voz</p>
-        <h2 className="mt-2 text-center text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+        <h2 className="mt-2 text-center font-display text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
           Um cérebro para todos os canais
         </h2>
         <div className="mt-10 grid gap-4 lg:grid-cols-2">
@@ -415,7 +415,7 @@ export function LandingPage() {
               ))}
             </ul>
           </div>
-          <div className="rounded-3xl bg-[#0A1B33] p-6 text-white shadow-sm sm:p-8">
+          <div className="rounded-3xl bg-[#0A1A3D] p-6 text-white shadow-sm sm:p-8">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-orange-300">
               <Headphones className="h-6 w-6" />
             </div>
@@ -457,7 +457,7 @@ export function LandingPage() {
                 <Badge variant="outline" className="bg-white">Progresso em tempo real</Badge>
               </div>
             </div>
-            <Button onClick={() => irParaDemo("discador")} className="bg-[#0A1B33] text-white hover:bg-[#12294d]">
+            <Button onClick={() => irParaDemo("discador")} className="bg-[#0A1A3D] text-white hover:bg-[#12294d]">
               Ver funcionando
               <PlayCircle className="ml-2 h-4 w-4" />
             </Button>
@@ -517,7 +517,7 @@ export function LandingPage() {
       {/* Planos */}
       <section id="planos" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <p className="eyebrow text-center">Piloto assistido</p>
-        <h2 className="mt-2 text-center text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+        <h2 className="mt-2 text-center font-display text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
           Comece com um piloto. Escale com prova.
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-center text-slate-600">
@@ -548,7 +548,7 @@ export function LandingPage() {
               key={plano.titulo}
               className={`rounded-3xl border p-6 shadow-sm ${
                 plano.principal
-                  ? "border-[#0A1B33] bg-[#0A1B33] text-white"
+                  ? "border-[#0A1A3D] bg-[#0A1A3D] text-white"
                   : "border-slate-200 bg-white"
               }`}
             >
@@ -563,7 +563,7 @@ export function LandingPage() {
                 ))}
               </ul>
               <Button
-                className={`mt-6 w-full ${plano.principal ? "bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 text-white hover:opacity-95" : "bg-[#0A1B33] text-white hover:bg-[#12294d]"}`}
+                className={`mt-6 w-full ${plano.principal ? "bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 text-white hover:opacity-95" : "bg-[#0A1A3D] text-white hover:bg-[#12294d]"}`}
                 onClick={() => irParaDemo("plano")}
               >
                 Montar meu piloto
@@ -577,7 +577,7 @@ export function LandingPage() {
       <section id="faq" className="bg-slate-50 py-16">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <p className="eyebrow text-center">Perguntas frequentes</p>
-          <h2 className="mt-2 text-center text-3xl font-extrabold tracking-tight text-slate-900">
+          <h2 className="mt-2 text-center font-display text-3xl font-semibold tracking-tight text-slate-900">
             Antes de agendar
           </h2>
           <div className="mt-8 space-y-2">
@@ -609,11 +609,11 @@ export function LandingPage() {
       </section>
 
       {/* Formulário */}
-      <section id="demo" className="bg-[#0A1B33] py-16 text-white">
+      <section id="demo" className="bg-[#0A1A3D] py-16 text-white">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
           <div>
             <p className="eyebrow !text-orange-300">Demonstração guiada</p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               Veja a Fluana atendendo como seria na sua empresa
             </h2>
             <p className="mt-3 max-w-lg leading-relaxed text-slate-300">
@@ -719,7 +719,7 @@ function LandingForm({
           para agendar a demonstração no horário comercial.
         </p>
         {WHATSAPP_URL && (
-          <Button asChild className="mt-5 w-full bg-[#0A1B33] text-white hover:bg-[#12294d]">
+          <Button asChild className="mt-5 w-full bg-[#0A1A3D] text-white hover:bg-[#12294d]">
             <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" onClick={() => track("whatsapp_click", { origem: "form_sucesso" })}>
               <MessageCircle className="mr-2 h-4 w-4" />
               Falar agora no WhatsApp</a>
