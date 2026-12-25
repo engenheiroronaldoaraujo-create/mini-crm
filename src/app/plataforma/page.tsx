@@ -115,6 +115,7 @@ const FORM_INICIAL: FormPlataforma = {
 export default function PlataformaPage() {
   const { toast } = useToast()
   const queryClient = useQueryClient()
+  const [aba, setAba] = useState<"clientes" | "integracoes" | "auditoria">("clientes")
   const [form, setForm] = useState<FormPlataforma>(FORM_INICIAL)
   const [apiKey, setApiKey] = useState("")
   const [removerChave, setRemoverChave] = useState(false)
@@ -246,6 +247,31 @@ export default function PlataformaPage() {
         </p>
       </div>
 
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Áreas da plataforma">
+        {([
+          ["clientes", "Clientes e assinaturas"],
+          ["integracoes", "Integrações e IA"],
+          ["auditoria", "Auditoria"],
+        ] as const).map(([chave, rotulo]) => (
+          <button
+            key={chave}
+            type="button"
+            role="tab"
+            aria-selected={aba === chave}
+            onClick={() => setAba(chave)}
+            className={`rounded-full px-4 py-2 text-sm font-bold transition-colors ${
+              aba === chave
+                ? "bg-[#0A1A3D] text-white hover:bg-[#12294d]"
+                : "border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+
+      {aba === "clientes" && (
+        <>
       <div>
         <h2 className="font-display text-xl font-semibold tracking-tight text-slate-900">
           Clientes e assinaturas
@@ -258,6 +284,36 @@ export default function PlataformaPage() {
       <PlatformSubscriptions />
 
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-primary" />
+            Franquias por workspace
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {data.workspaces.length === 0 && (
+            <p className="text-sm text-slate-500">Nenhum workspace criado.</p>
+          )}
+          {data.workspaces.map((workspace) => (
+            <WorkspaceQuotaRow
+              key={workspace.id}
+              workspace={workspace}
+              onSaved={() => {
+                queryClient.invalidateQueries({ queryKey: ["platform-settings"] })
+                void refetch()
+              }}
+            />
+          ))}
+        </CardContent>
+      </Card>
+
+
+        </>
+      )}
+
+      {aba === "integracoes" && (
+        <>
       <div>
         <h2 className="font-display text-xl font-semibold tracking-tight text-slate-900">
           Integrações e IA da plataforma
@@ -595,31 +651,10 @@ export default function PlataformaPage() {
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-primary" />
-            Franquias por workspace
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {data.workspaces.length === 0 && (
-            <p className="text-sm text-slate-500">Nenhum workspace criado.</p>
-          )}
-          {data.workspaces.map((workspace) => (
-            <WorkspaceQuotaRow
-              key={workspace.id}
-              workspace={workspace}
-              onSaved={() => {
-                queryClient.invalidateQueries({ queryKey: ["platform-settings"] })
-                void refetch()
-              }}
-            />
-          ))}
-        </CardContent>
-      </Card>
+        </>
+      )}
 
-
+      {aba === "auditoria" && (
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Auditoria da plataforma</CardTitle>
@@ -646,6 +681,7 @@ export default function PlataformaPage() {
           ))}
         </CardContent>
       </Card>
+      )}
     </div>
   )
 }
