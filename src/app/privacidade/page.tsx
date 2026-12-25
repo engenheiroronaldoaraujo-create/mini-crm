@@ -21,10 +21,8 @@ export default function PrivacidadePage() {
         <h1 className="font-display text-3xl font-semibold tracking-tight text-slate-900">
           Política de Privacidade
         </h1>
-        <p className="mt-3 text-sm text-slate-500">
-          [Preencher: razão social, CNPJ, endereço e canal do encarregado de
-          dados (DPO) antes da publicação.]
-        </p>
+        {/* TODO(dono): identificar razão social, CNPJ, endereço e canal do
+            encarregado de dados (DPO) nesta página antes de divulgar o link. */}
 
         <div className="mt-8 space-y-6 text-sm leading-relaxed text-slate-600">
           <section>
@@ -66,8 +64,7 @@ export default function PrivacidadePage() {
             </h2>
             <p className="mt-2">
               Você pode solicitar acesso, correção ou exclusão dos seus dados
-              pessoais pelo canal de contato identificado no rodapé do site.
-              [Preencher: e-mail do encarregado antes da publicação.]
+              pessoais pelos canais de contato identificados no rodapé do site.
             </p>
           </section>
           <section>

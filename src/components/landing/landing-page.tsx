@@ -9,7 +9,6 @@ import {
   Headphones,
   MessageCircle,
   Menu,
-  PhoneCall,
   RefreshCcw,
   ShieldCheck,
   X,
@@ -65,74 +64,59 @@ function track(eventType: string, metadata: Record<string, unknown> = {}) {
   }
 }
 
-const ROTEIRO_CHAT: Array<{ lado: "cliente" | "ia"; texto: string }> = [
-  { lado: "cliente", texto: "Olá! Vi o anúncio e quero saber como funciona, por favor." },
-  { lado: "ia", texto: "Olá! Sou a assistente virtual da empresa. Posso te ajudar rapidinho: é para você ou para sua equipe?" },
-  { lado: "cliente", texto: "Para minha equipe, somos um escritório com 6 pessoas." },
-  { lado: "ia", texto: "Perfeito. Temos horários amanhã às 10h ou às 14h30. Qual fica melhor?" },
-  { lado: "cliente", texto: "Amanhã às 10h está ótimo." },
-  { lado: "ia", texto: "Agendado! Amanhã às 10h. Enviei a confirmação aqui e avisei a equipe com o resumo da conversa. ✓" },
+const FLUXO_EXEMPLO = [
+  {
+    hora: "09:41",
+    titulo: "Áudio recebido no WhatsApp",
+    detalhe: "Transcrito e entendido pela IA, como uma mensagem de texto",
+  },
+  {
+    hora: "09:41",
+    titulo: "IA responde em áudio",
+    detalhe: "Qualifica a necessidade e tira dúvidas com a base da empresa",
+  },
+  {
+    hora: "09:42",
+    titulo: "Horários reais oferecidos",
+    detalhe: "Agenda do especialista, sem conflito de horários",
+  },
+  {
+    hora: "09:42",
+    titulo: "Apresentação agendada",
+    detalhe: "Amanhã às 10h, com confirmação enviada ao cliente",
+  },
+  {
+    hora: "09:42",
+    titulo: "Resumo no CRM",
+    detalhe: "Contexto completo e próximo passo já com o consultor",
+  },
 ]
 
-function ChatAnimado() {
-  const [visiveis, setVisiveis] = useState(1)
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setVisiveis((atual) => (atual >= ROTEIRO_CHAT.length ? 1 : atual + 1))
-    }, 1900)
-    return () => clearInterval(timer)
-  }, [])
-
+/**
+ * Painel honesto do fluxo real (sem mockup de interface, sem avatar).
+ * Substituir por captura real da caixa de entrada quando disponível
+ * (ver flag mostrarTelasProduto em LandingPage).
+ */
+function FluxoExemplo() {
   return (
-    <div className="mx-auto w-full max-w-md">
-      <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
-        <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-          <Logo compact className="h-9 w-9" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-slate-900">Atendimento · Empresa exemplo</p>
-            <p className="text-[11px] text-slate-500">Assistente virtual respondeu em segundos</p>
-          </div>
-          <Badge variant="outline" className="shrink-0 text-[10px] text-slate-600">
-            Exemplo
-          </Badge>
-        </div>
-        <div className="min-h-[260px] space-y-2.5 bg-slate-100 p-4">
-          {ROTEIRO_CHAT.slice(0, visiveis).map((mensagem, indice) => (
-            <div
-              key={indice}
-              className={`flex ${mensagem.lado === "ia" ? "justify-start" : "justify-end"}`}
-            >
-              <p
-                className={`max-w-[82%] rounded-2xl px-3 py-2 text-[13px] leading-snug ${
-                  mensagem.lado === "ia"
-                    ? "rounded-bl-md border border-slate-200 bg-white text-slate-800"
-                    : "rounded-br-md bg-[#0A1A3D] text-white"
-                }`}
-              >
-                {mensagem.texto}
-              </p>
+    <div className="min-w-0 rounded-2xl border border-white/15 bg-white/[0.04] p-5 sm:p-6">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm font-semibold text-white">Exemplo de fluxo</p>
+        <p className="text-xs text-slate-300">dados fictícios</p>
+      </div>
+      <ol className="mt-5 space-y-4">
+        {FLUXO_EXEMPLO.map((passo) => (
+          <li key={passo.titulo} className="flex gap-4">
+            <span className="w-11 shrink-0 pt-0.5 text-xs font-semibold tabular-nums text-slate-300">
+              {passo.hora}
+            </span>
+            <div className="min-w-0 border-l border-white/15 pl-4">
+              <p className="text-sm font-semibold text-white">{passo.titulo}</p>
+              <p className="mt-0.5 text-sm leading-snug text-slate-300">{passo.detalhe}</p>
             </div>
-          ))}
-        </div>
-        <div className="flex items-center gap-2 border-t border-slate-200 px-4 py-3 text-[13px] text-slate-500">
-          <PhoneCall className="h-4 w-4 shrink-0 text-slate-400" />
-          A IA continua no WhatsApp e no telefone…
-        </div>
-      </div>
-
-      <div className="mt-3 flex items-center gap-3 border border-slate-300 bg-white px-4 py-3">
-        <CalendarCheck className="h-5 w-5 shrink-0 text-[#0A1A3D]" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-slate-900">
-            Apresentação agendada · amanhã, 10h
-          </p>
-          <p className="truncate text-xs text-slate-500">
-            Resumo da conversa já está com o consultor
-          </p>
-        </div>
-        <Badge className="shrink-0 bg-[#0A1A3D] text-[10px] text-white hover:bg-[#0A1A3D]">Qualificado</Badge>
-      </div>
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }
@@ -209,6 +193,8 @@ const PLANOS = [
       "1 número de WhatsApp",
       "Texto e áudio no WhatsApp com IA",
       "Agenda, CRM e caixa de entrada",
+      "Opt-out automático em todos os envios",
+      "Contato ativo manual, 1 a 1, para quem já conversou",
     ],
   },
   {
@@ -253,6 +239,10 @@ export function LandingPage() {
   const [faqAberta, setFaqAberta] = useState(0)
   const [menuAberto, setMenuAberto] = useState(false)
   const [planoEscolhido, setPlanoEscolhido] = useState<string>("")
+  // TODO(dono): ligar quando existirem capturas reais em public/produto/
+  // (caixa-de-entrada.png com áudio transcrito, funil.png, agenda.png),
+  // geradas com dados de demonstração. Sem captura, a seção fica oculta.
+  const mostrarTelasProduto = false
   const inicioForm = useRef(false)
 
   useEffect(() => {
@@ -272,7 +262,7 @@ export function LandingPage() {
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <a href="#topo" aria-label="Fluana — início">
-            <Logo className="h-11" />
+            <Logo className="h-9" />
           </a>
           <nav className="ml-8 hidden items-center gap-6 text-sm font-medium text-slate-600 lg:flex" aria-label="Principal">
             <a href="#como-funciona" className="hover:text-slate-900">Como funciona</a>
@@ -340,8 +330,8 @@ export function LandingPage() {
 
       {/* Hero */}
       <section id="topo" className="bg-[#0A1A3D] text-white">
-        <div className="mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 lg:pb-16 lg:pt-16">
-          <div className="max-w-3xl">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-12 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:pb-16 lg:pt-16 lg:gap-14">
+          <div className="min-w-0">
             <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">
               Sua empresa responde em segundos. No WhatsApp e no telefone.
             </h1>
@@ -365,6 +355,7 @@ export function LandingPage() {
               assume quando o cliente pede
             </p>
           </div>
+          <FluxoExemplo />
         </div>
       </section>
 
@@ -460,7 +451,7 @@ export function LandingPage() {
           o contexto não se perde quando a conversa muda de canal ou de
           atendente.
         </p>
-        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14">
+        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-14">
           <div className="min-w-0 space-y-8">
             <div className="border-t-2 border-[#0A1A3D] pt-5">
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-slate-900">
@@ -500,33 +491,67 @@ export function LandingPage() {
                 ))}
               </ul>
             </div>
-            <div id="discador" className="border-t-2 border-slate-200 pt-5">
-              <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-slate-900">
-                <RefreshCcw className="h-5 w-5 text-[#0A1A3D]" />
-                Discador power-assistido
-              </h3>
-              <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                Para recuperar quem não respondeu no chat: selecione os leads,
-                defina agente, janela de horário e tentativas. A Fluana disca em
-                sequência, respeita opt-out e registra cada tentativa.
-              </p>
-              <p className="mt-3 text-sm text-slate-600">
-                Disponível nos planos{" "}
-                <a href="#planos" className="font-semibold text-[#0A1A3D] underline underline-offset-2">
-                  Profissional e Performance
-                </a>
-                .
-              </p>
-            </div>
           </div>
-          <div className="min-w-0">
-            <ChatAnimado />
-            <p className="mt-3 text-center text-xs text-slate-500">
-              Conversa de demonstração, com dados fictícios.
+          <div id="discador" className="min-w-0 border-t-2 border-slate-200 pt-5 lg:border-t-2">
+            <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-slate-900">
+              <RefreshCcw className="h-5 w-5 text-[#0A1A3D]" />
+              Discador power-assistido
+            </h3>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600">
+              Para recuperar quem não respondeu no chat: selecione os leads,
+              defina agente, janela de horário e tentativas. A Fluana disca em
+              sequência, respeita opt-out e registra cada tentativa — sua
+              equipe só entra nas conversas que valem a pena.
+            </p>
+            <p className="mt-3 text-sm text-slate-600">
+              Disponível nos planos{" "}
+              <a href="#planos" className="font-semibold text-[#0A1A3D] underline underline-offset-2">
+                Profissional e Performance
+              </a>
+              .
             </p>
           </div>
         </div>
       </section>
+
+      {mostrarTelasProduto && (
+        <section id="dentro-da-fluana" className="border-t border-slate-200 bg-white py-16">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <h2 className="font-display text-3xl font-semibold tracking-tight text-slate-900">
+              Dentro da Fluana
+            </h2>
+            <div className="mt-8 grid gap-6 md:grid-cols-3">
+              {[
+                {
+                  src: "/produto/caixa-de-entrada.png",
+                  alt: "Caixa de entrada da Fluana com conversa de áudio transcrita e resposta da IA",
+                  legenda: "Caixa de entrada: áudio transcrito e resumo da conversa sem ouvir tudo",
+                },
+                {
+                  src: "/produto/funil.png",
+                  alt: "Funil de oportunidades da Fluana",
+                  legenda: "Funil: cada lead com origem, etapa e próximo passo visíveis",
+                },
+                {
+                  src: "/produto/agenda.png",
+                  alt: "Agenda da Fluana com apresentação agendada pela IA",
+                  legenda: "Agenda: a IA só oferece horários reais da sua disponibilidade",
+                },
+              ].map((tela) => (
+                <figure key={tela.src} className="min-w-0">
+                  <img
+                    src={tela.src}
+                    alt={tela.alt}
+                    className="w-full rounded-xl border border-slate-200"
+                    loading="lazy"
+                  />
+                  <figcaption className="mt-2 text-sm text-slate-600">{tela.legenda}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Agenda + humano no comando */}
       <section className="bg-slate-50 py-16">
@@ -713,6 +738,9 @@ export function LandingPage() {
       </section>
 
       {/* Footer */}
+      {/* TODO(dono): adicionar e-mail de contato, razão social, CNPJ e endereço
+          da empresa aqui assim que os dados reais estiverem disponíveis.
+          Nenhum placeholder deve ser publicado visível. */}
       <footer className="bg-[#071224] pb-24 pt-10 text-slate-300 sm:pb-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-start gap-6 px-4 sm:px-6">
           <div>
@@ -730,12 +758,8 @@ export function LandingPage() {
             <a href="/termos" className="hover:text-white">Termos</a>
             <a href="/auth/login" className="hover:text-white">Entrar</a>
           </nav>
-          <div className="text-xs leading-relaxed text-slate-400 sm:ml-auto sm:text-right">
-            <p>[Preencher: e-mail de contato da empresa]</p>
-            <p>[Preencher: razão social · CNPJ · endereço]</p>
-          </div>
         </div>
-        <p className="mx-auto mt-6 max-w-6xl px-4 text-xs text-slate-400 sm:px-6">
+        <p className="mx-auto mt-6 max-w-6xl px-4 text-xs text-slate-300 sm:px-6">
           © 2026 Fluana. Demonstração com dados fictícios.
         </p>
       </footer>
@@ -965,11 +989,11 @@ function LandingForm({
         disabled={enviando}
         className="mt-5 w-full bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d]"
       >
-        {enviando ? "Enviando..." : "Quero ver a Fluana funcionando"}
+        {enviando ? "Enviando..." : "Agendar demonstração"}
         <ArrowRight className="ml-2 h-4 w-4" />
       </Button>
       <p className="mt-3 text-center text-[11px] text-slate-500">
-        Sem custo para conhecer · Sem compromisso · Resposta em horário comercial
+        Você recebe a confirmação no seu WhatsApp.
       </p>
     </form>
   )

@@ -20,10 +20,8 @@ export default function TermosPage() {
         <h1 className="font-display text-3xl font-semibold tracking-tight text-slate-900">
           Termos de Uso
         </h1>
-        <p className="mt-3 text-sm text-slate-500">
-          [Preencher: razão social, CNPJ e endereço da empresa antes da
-          publicação.]
-        </p>
+        {/* TODO(dono): identificar razão social, CNPJ e endereço da empresa
+            nesta página antes de divulgar o link. */}
 
         <div className="mt-8 space-y-6 text-sm leading-relaxed text-slate-600">
           <section>
@@ -77,7 +75,8 @@ export default function TermosPage() {
               Contato
             </h2>
             <p className="mt-2">
-              [Preencher: e-mail de contato da empresa antes da publicação.]
+              Use o formulário desta página para falar com nossa equipe
+              comercial.
             </p>
           </section>
         </div>
