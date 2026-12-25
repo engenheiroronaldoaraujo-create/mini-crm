@@ -30,7 +30,7 @@ export function Logo({
       alt="Fluana"
       width={256}
       height={256}
-      className={cn("h-10 w-10 shrink-0 rounded-[22%]", className)}
+      className={cn("h-10 w-10 shrink-0 self-start rounded-[22%]", className)}
       priority
     />
   ) : light ? (
@@ -44,7 +44,7 @@ export function Logo({
       width={withTagline ? 548 : 529}
       height={withTagline ? 253 : 147}
       className={cn(
-        withTagline ? "h-12 w-auto shrink-0" : "h-9 w-auto shrink-0",
+        withTagline ? "h-12 w-auto shrink-0 self-start" : "h-9 w-auto shrink-0 self-start",
         className
       )}
       priority
@@ -58,7 +58,7 @@ export function Logo({
       width={withTagline ? 548 : 529}
       height={withTagline ? 253 : 147}
       className={cn(
-        withTagline ? "h-12 w-auto shrink-0" : "h-9 w-auto shrink-0",
+        withTagline ? "h-12 w-auto shrink-0 self-start" : "h-9 w-auto shrink-0 self-start",
         className
       )}
       priority
