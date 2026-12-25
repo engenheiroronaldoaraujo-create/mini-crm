@@ -21,6 +21,10 @@ export interface MensagemRecebida {
   tipo: "texto" | "audio" | "imagem" | "arquivo" | "sistema"
   /** Preenchido quando a mensagem veio de clique em anúncio (externalAdReply) */
   anuncio: AnuncioReferral | null
+  mediaUrl: string | null
+  mimeType: string | null
+  durationSeconds: number | null
+  messageKey: { remoteJid: string; id: string; fromMe: boolean } | null
 }
 
 type Registro = Record<string, unknown>
@@ -122,6 +126,16 @@ export function extrairMensagem(payload: unknown): MensagemRecebida | null {
 
   const { texto, tipo } = extrairTextoETipo(mensagem)
 
+  const audio = comoRegistro(mensagem.audioMessage)
+  const imagem = comoRegistro(mensagem.imageMessage)
+  const documento = comoRegistro(mensagem.documentMessage)
+  const midia = audio ?? imagem ?? documento
+  const segundosBrutos = audio?.seconds
+  const durationSeconds =
+    typeof segundosBrutos === "number" && segundosBrutos > 0
+      ? Math.round(segundosBrutos)
+      : null
+
   return {
     messageId,
     contato,
@@ -132,6 +146,12 @@ export function extrairMensagem(payload: unknown): MensagemRecebida | null {
     texto,
     tipo,
     anuncio: extrairAnuncio(mensagem),
+    mediaUrl: midia
+      ? comoTexto(midia.url) ?? comoTexto(midia.directPath)
+      : null,
+    mimeType: midia ? comoTexto(midia.mimetype) ?? comoTexto(midia.mimeType) : null,
+    durationSeconds,
+    messageKey: { remoteJid, id: messageId, fromMe: chave.fromMe === true },
   }
 }
 

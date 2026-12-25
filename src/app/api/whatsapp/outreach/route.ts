@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
-import { enviarTextoWhatsApp, evolutionConfigurada } from "@/lib/whatsapp/evolution"
+import {
+  enviarAudioWhatsApp,
+  enviarTextoWhatsApp,
+  evolutionConfigurada,
+} from "@/lib/whatsapp/evolution"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { gerarAudioIA } from "@/lib/whatsapp/ia"
+import { obterConfiguracaoPlataformaIA } from "@/lib/server/platform"
+import { salvarAudioWhatsApp } from "@/lib/server/audio-storage"
 import { obterContextoUsuario } from "@/lib/server/workspace"
 import { contatoEstaSuprimido } from "@/lib/server/optout"
 import { verificarLimiteMensagens } from "@/lib/server/quota"
@@ -42,7 +50,7 @@ export async function POST(request: Request) {
   }
   const workspaceId = contexto.workspaceId
 
-  let corpo: { leadIds?: string[]; mensagem?: string }
+  let corpo: { leadIds?: string[]; mensagem?: string; formato?: string }
   try {
     corpo = await request.json()
   } catch {
@@ -81,6 +89,29 @@ export async function POST(request: Request) {
       { erro: "Workspace sem instância de WhatsApp ativa." },
       { status: 409 }
     )
+  }
+
+  const formatoAudio = corpo.formato === "audio"
+  let agenteVoz: {
+    voice_enabled: boolean
+    voice_name: string | null
+    voice_speed: number
+  } | null = null
+  let configIAAudio: Awaited<ReturnType<typeof obterConfiguracaoPlataformaIA>> | null = null
+  const adminOutreach = createAdminClient()
+  if (formatoAudio && adminOutreach) {
+    const { data: agentes } = await supabase
+      .from("ai_agents")
+      .select("voice_enabled, voice_name, voice_speed")
+      .eq("workspace_id", workspaceId)
+      .eq("tipo", "sdr_whatsapp")
+      .eq("ativo", true)
+      .order("created_at", { ascending: false })
+      .limit(1)
+    agenteVoz = agentes?.[0] ?? null
+    if (agenteVoz?.voice_enabled !== false) {
+      configIAAudio = await obterConfiguracaoPlataformaIA(adminOutreach)
+    }
   }
 
   const resultados: Array<{ leadId: string; ok: boolean; erro?: string }> = []
@@ -180,9 +211,66 @@ export async function POST(request: Request) {
         throw new Error("Não foi possível registrar a mensagem antes do envio")
       }
 
-      let messageId: string
+      let messageId = ""
+      let enviouAudio = false
+      if (formatoAudio && agenteVoz && configIAAudio && adminOutreach && texto.length <= 900) {
+        try {
+          const vozCatalogo =
+            configIAAudio.vozes.find((voz) => voz.id === agenteVoz.voice_name) ||
+            configIAAudio.vozes[0]
+          const audio = await gerarAudioIA({
+            texto,
+            vozProvedor: vozCatalogo?.provider_voice || "nova",
+            velocidade: Number(agenteVoz.voice_speed || 1),
+            provider: configIAAudio.ttsProvider,
+            modelo: configIAAudio.ttsModelo,
+            apiKey: configIAAudio.apiKey,
+            baseUrl: configIAAudio.baseUrl,
+            geminiApiKey: process.env.GEMINI_API_KEY,
+            custoPorMinutoUsd: configIAAudio.ttsCustoMinUsd,
+          })
+          messageId = await enviarAudioWhatsApp(
+            instancia,
+            contato,
+            audio.buffer.toString("base64")
+          )
+          const caminhoAudio = await salvarAudioWhatsApp(adminOutreach, {
+            workspaceId,
+            conversationId: conversa.id,
+            messageId,
+            buffer: audio.buffer,
+            mimeType: audio.mimeType,
+          }).catch(() => null)
+          await supabase
+            .from("conversation_messages")
+            .update({
+              tipo: "audio",
+              transcricao: texto,
+              midia_url: caminhoAudio,
+              audio_duration_s: Math.round(audio.minutos * 60),
+              transcription_status: "pronta",
+            })
+            .eq("id", registro.id)
+            .eq("workspace_id", workspaceId)
+          await adminOutreach.from("usage_records").insert({
+            workspace_id: workspaceId,
+            provedor: configIAAudio.ttsProvider,
+            recurso: "sintese_audio",
+            quantidade: audio.minutos,
+            unidade: "minutos",
+            custo_usd: audio.custoUsd,
+            referencia_id: conversa.id,
+          })
+          enviouAudio = true
+        } catch (erroAudio) {
+          console.error("[whatsapp/outreach] audio falhou, usando texto:", erroAudio)
+          enviouAudio = false
+        }
+      }
       try {
-        messageId = await enviarTextoWhatsApp(instancia, contato, texto)
+        if (!enviouAudio) {
+          messageId = await enviarTextoWhatsApp(instancia, contato, texto)
+        }
       } catch (erro) {
         await supabase
           .from("conversation_messages")

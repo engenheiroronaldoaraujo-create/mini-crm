@@ -31,6 +31,13 @@ export async function ehDonoPlataforma(
   return Boolean(data)
 }
 
+export interface VozCatalogo {
+  id: string
+  rotulo: string
+  provider_voice: string
+  idioma?: string
+}
+
 export interface ConfiguracaoPlataformaIA {
   provider: string
   baseUrl: string
@@ -41,7 +48,21 @@ export interface ConfiguracaoPlataformaIA {
   origemChave: "database" | "env" | "none"
   limiteGlobalUsd: number
   automacaoAtiva: boolean
+  transcricaoProvider: string
+  transcricaoModelo: string
+  transcricaoCustoMinUsd: number
+  ttsProvider: string
+  ttsModelo: string
+  ttsCustoMinUsd: number
+  vozes: VozCatalogo[]
 }
+
+export const VOZES_PADRAO: VozCatalogo[] = [
+  { id: "feminina-calma", rotulo: "Feminina calma", provider_voice: "nova", idioma: "pt-BR" },
+  { id: "feminina-clara", rotulo: "Feminina clara", provider_voice: "shimmer", idioma: "pt-BR" },
+  { id: "masculina-natural", rotulo: "Masculina natural", provider_voice: "onyx", idioma: "pt-BR" },
+  { id: "neutra", rotulo: "Neutra", provider_voice: "alloy", idioma: "pt-BR" },
+]
 
 const MODELO_FALLBACK = "google/gemini-2.0-flash"
 const BASE_URL_FALLBACK = "https://openrouter.ai/api/v1"
@@ -59,13 +80,20 @@ export async function obterConfiguracaoPlataformaIA(
     ai_api_key_ciphertext: string | null
     ai_global_monthly_limit_usd: number
     ai_automation_enabled: boolean
+    transcription_provider: string
+    transcription_model: string
+    transcription_cost_per_min_usd: number
+    tts_provider: string
+    tts_model: string
+    tts_cost_per_min_usd: number
+    voice_catalog: unknown
   } | null = null
 
   if (admin) {
     const { data, error } = await admin
       .from("platform_settings")
       .select(
-        "ai_provider, ai_base_url, ai_model_default, ai_model_fast, ai_model_reasoning, ai_api_key_ciphertext, ai_global_monthly_limit_usd, ai_automation_enabled"
+        "ai_provider, ai_base_url, ai_model_default, ai_model_fast, ai_model_reasoning, ai_api_key_ciphertext, ai_global_monthly_limit_usd, ai_automation_enabled, transcription_provider, transcription_model, transcription_cost_per_min_usd, tts_provider, tts_model, tts_cost_per_min_usd, voice_catalog"
       )
       .eq("id", true)
       .maybeSingle()
@@ -103,6 +131,24 @@ export async function obterConfiguracaoPlataformaIA(
     origemChave,
     limiteGlobalUsd: Number(row?.ai_global_monthly_limit_usd || 0),
     automacaoAtiva: Boolean(row?.ai_automation_enabled),
+    transcricaoProvider: row?.transcription_provider?.trim() || "openrouter",
+    transcricaoModelo: row?.transcription_model?.trim() || "openai/whisper-large-v3",
+    transcricaoCustoMinUsd: Number(row?.transcription_cost_per_min_usd ?? 0.006),
+    ttsProvider: row?.tts_provider?.trim() || "openrouter",
+    ttsModelo: row?.tts_model?.trim() || "openai/gpt-4o-mini-tts",
+    ttsCustoMinUsd: Number(row?.tts_cost_per_min_usd ?? 0.015),
+    vozes: (() => {
+      const catalogo = row?.voice_catalog
+      if (!Array.isArray(catalogo) || !catalogo.length) return VOZES_PADRAO
+      const validas = catalogo.filter(
+        (item): item is VozCatalogo =>
+          !!item &&
+          typeof item === "object" &&
+          typeof (item as VozCatalogo).id === "string" &&
+          typeof (item as VozCatalogo).provider_voice === "string"
+      )
+      return validas.length ? validas : VOZES_PADRAO
+    })(),
   }
 }
 
@@ -120,7 +166,7 @@ export async function verificarLimiteGlobalIA(
   const { data, error } = await admin
     .from("usage_records")
     .select("custo_usd")
-    .in("recurso", ["whatsapp_resposta_ia", "resumo_conversa_ia"])
+    .in("recurso", ["whatsapp_resposta_ia", "resumo_conversa_ia", "transcricao_audio", "sintese_audio"])
     .gte("created_at", inicioMes)
   if (error) {
     console.error("[platform] falha ao somar consumo global:", error.message)

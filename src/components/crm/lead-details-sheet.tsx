@@ -111,6 +111,7 @@ export function LeadDetailsSheet({
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
   const [ligandoIA, setLigandoIA] = useState(false)
   const [chamandoWhats, setChamandoWhats] = useState(false)
+  const [formatoWhatsLead, setFormatoWhatsLead] = useState<"texto" | "audio">("texto")
   const { rows: tagsDosLeads, atribuir } = useTagsDosLeads()
   const { ultimoPorLead } = useStageHistory()
   const { membros, podeEditar, podeGerenciar, usuario } = useEquipe()
@@ -424,7 +425,7 @@ export function LeadDetailsSheet({
       const resposta = await fetch("/api/voice/outreach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadIds: [leadId] }),
+        body: JSON.stringify({ leadIds: [leadId], formato: formatoWhatsLead }),
       })
       const dados = await resposta.json().catch(() => null)
       if (!resposta.ok || !dados?.ok || Number(dados?.enviados) === 0) {
@@ -453,7 +454,7 @@ export function LeadDetailsSheet({
       const resposta = await fetch("/api/whatsapp/outreach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadIds: [leadId] }),
+        body: JSON.stringify({ leadIds: [leadId], formato: formatoWhatsLead }),
       })
       const dados = await resposta.json().catch(() => null)
       if (!resposta.ok || !dados?.ok || Number(dados?.enviados) === 0) {
@@ -520,6 +521,17 @@ export function LeadDetailsSheet({
                     <MessageCircle className="mr-1 h-4 w-4 text-emerald-600" />
                     {chamandoWhats ? "Enviando..." : "Chamar no WhatsApp"}
                   </Button>
+                )}
+                {lead.phone && (
+                  <Select value={formatoWhatsLead} onValueChange={(v) => setFormatoWhatsLead(v as "texto" | "audio")}>
+                    <SelectTrigger className="w-[104px]" aria-label="Formato da mensagem">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="texto">Texto</SelectItem>
+                      <SelectItem value="audio">Áudio</SelectItem>
+                    </SelectContent>
+                  </Select>
                 )}
                 <Button
                   variant="outline"

@@ -498,6 +498,9 @@ export type Database = {
           tokens_in: number | null
           tokens_out: number | null
           custo_usd: number | null
+          audio_duration_s: number | null
+          transcription_status: string
+          transcription_confidence: number | null
           delivery_status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
           delivery_error: string | null
           updated_at: string
@@ -516,6 +519,9 @@ export type Database = {
           tokens_in?: number | null
           tokens_out?: number | null
           custo_usd?: number | null
+          audio_duration_s?: number | null
+          transcription_status?: string
+          transcription_confidence?: number | null
           delivery_status?: 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
           delivery_error?: string | null
           updated_at?: string
@@ -534,6 +540,9 @@ export type Database = {
           tokens_in?: number | null
           tokens_out?: number | null
           custo_usd?: number | null
+          audio_duration_s?: number | null
+          transcription_status?: string
+          transcription_confidence?: number | null
           delivery_status?: 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
           delivery_error?: string | null
           updated_at?: string
@@ -556,6 +565,10 @@ export type Database = {
           limite_min_mes: number | null
           transfer_rules: Json
           ativo: boolean
+          voice_enabled: boolean
+          voice_reply_mode: string
+          voice_name: string | null
+          voice_speed: number
           versao_ativa: number
           created_at: string
         }
@@ -573,6 +586,10 @@ export type Database = {
           limite_min_mes?: number | null
           transfer_rules?: Json
           ativo?: boolean
+          voice_enabled?: boolean
+          voice_reply_mode?: string
+          voice_name?: string | null
+          voice_speed?: number
           versao_ativa?: number
           created_at?: string
         }
@@ -590,6 +607,10 @@ export type Database = {
           limite_min_mes?: number | null
           transfer_rules?: Json
           ativo?: boolean
+          voice_enabled?: boolean
+          voice_reply_mode?: string
+          voice_name?: string | null
+          voice_speed?: number
           versao_ativa?: number
           created_at?: string
         }
@@ -1767,6 +1788,13 @@ export type Database = {
           ai_api_key_hint: string | null
           ai_global_monthly_limit_usd: number
           ai_automation_enabled: boolean
+          transcription_provider: string
+          transcription_model: string
+          transcription_cost_per_min_usd: number
+          tts_provider: string
+          tts_model: string
+          tts_cost_per_min_usd: number
+          voice_catalog: Json
           updated_by: string | null
           updated_at: string
         }
@@ -1781,6 +1809,13 @@ export type Database = {
           ai_api_key_hint?: string | null
           ai_global_monthly_limit_usd?: number
           ai_automation_enabled?: boolean
+          transcription_provider?: string
+          transcription_model?: string
+          transcription_cost_per_min_usd?: number
+          tts_provider?: string
+          tts_model?: string
+          tts_cost_per_min_usd?: number
+          voice_catalog?: Json
           updated_by?: string | null
           updated_at?: string
         }
@@ -1795,6 +1830,13 @@ export type Database = {
           ai_api_key_hint?: string | null
           ai_global_monthly_limit_usd?: number
           ai_automation_enabled?: boolean
+          transcription_provider?: string
+          transcription_model?: string
+          transcription_cost_per_min_usd?: number
+          tts_provider?: string
+          tts_model?: string
+          tts_cost_per_min_usd?: number
+          voice_catalog?: Json
           updated_by?: string | null
           updated_at?: string
         }

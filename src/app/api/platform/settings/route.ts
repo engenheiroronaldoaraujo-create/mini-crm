@@ -108,27 +108,57 @@ export async function GET() {
   )
   const consumoPorWorkspace = new Map<
     string,
-    { custoTextoUsd: number; minutosVoz: number; custoTotalUsd: number }
+    {
+      custoTextoUsd: number
+      minutosVoz: number
+      custoTotalUsd: number
+      minutosTranscritos: number
+      custoTranscricaoUsd: number
+      minutosSintetizados: number
+      custoSinteseUsd: number
+    }
   >()
   let custoTextoGlobalUsd = 0
+  const audioGlobal = {
+    minutosTranscritos: 0,
+    custoTranscricaoUsd: 0,
+    minutosSintetizados: 0,
+    custoSinteseUsd: 0,
+  }
 
   for (const uso of usos.data ?? []) {
     const atual = consumoPorWorkspace.get(uso.workspace_id) ?? {
       custoTextoUsd: 0,
       minutosVoz: 0,
       custoTotalUsd: 0,
+      minutosTranscritos: 0,
+      custoTranscricaoUsd: 0,
+      minutosSintetizados: 0,
+      custoSinteseUsd: 0,
     }
     const custo = Number(uso.custo_usd || 0)
+    const quantidade = Number(uso.quantidade || 0)
+    const minutos =
+      uso.unidade === "minutos" ? quantidade : quantidade / 60
     atual.custoTotalUsd += custo
     if (["whatsapp_resposta_ia", "resumo_conversa_ia"].includes(uso.recurso)) {
       atual.custoTextoUsd += custo
+      custoTextoGlobalUsd += custo
+    }
+    if (uso.recurso === "transcricao_audio") {
+      atual.minutosTranscritos += minutos
+      atual.custoTranscricaoUsd += custo
+      audioGlobal.minutosTranscritos += minutos
+      audioGlobal.custoTranscricaoUsd += custo
+    }
+    if (uso.recurso === "sintese_audio") {
+      atual.minutosSintetizados += minutos
+      atual.custoSinteseUsd += custo
+      audioGlobal.minutosSintetizados += minutos
+      audioGlobal.custoSinteseUsd += custo
     }
     if (uso.recurso === "voz_live") {
-      const quantidade = Number(uso.quantidade || 0)
-      atual.minutosVoz += uso.unidade === "minutos" ? quantidade : quantidade / 60
-    }
-    if (["whatsapp_resposta_ia", "resumo_conversa_ia"].includes(uso.recurso)) {
-      custoTextoGlobalUsd += custo
+      atual.minutosVoz += minutos
     }
     consumoPorWorkspace.set(uso.workspace_id, atual)
   }
@@ -145,10 +175,18 @@ export async function GET() {
       keySource: configIA.origemChave,
       globalMonthlyLimitUsd: configIA.limiteGlobalUsd,
       automationEnabled: configIA.automacaoAtiva,
+      transcriptionProvider: configIA.transcricaoProvider,
+      transcriptionModel: configIA.transcricaoModelo,
+      transcriptionCostPerMinUsd: configIA.transcricaoCustoMinUsd,
+      ttsProvider: configIA.ttsProvider,
+      ttsModel: configIA.ttsModelo,
+      ttsCostPerMinUsd: configIA.ttsCustoMinUsd,
+      voiceCatalog: configIA.vozes,
       updatedAt: settings.data?.updated_at ?? null,
     },
     usage: {
       textCostMonthUsd: custoTextoGlobalUsd,
+      audio: audioGlobal,
     },
     plans: planos.data ?? [],
     onboardingAlerts: (onboarding.data ?? []).map((item) => ({
@@ -167,6 +205,10 @@ export async function GET() {
         custoTextoUsd: 0,
         minutosVoz: 0,
         custoTotalUsd: 0,
+        minutosTranscritos: 0,
+        custoTranscricaoUsd: 0,
+        minutosSintetizados: 0,
+        custoSinteseUsd: 0,
       }
       return {
         id: workspace.id,
@@ -181,6 +223,10 @@ export async function GET() {
         spentTextUsd: consumo.custoTextoUsd,
         spentVoiceMinutes: consumo.minutosVoz,
         spentTotalUsd: consumo.custoTotalUsd,
+        transcribedMinutes: consumo.minutosTranscritos,
+        transcriptionCostUsd: consumo.custoTranscricaoUsd,
+        synthesizedMinutes: consumo.minutosSintetizados,
+        synthesisCostUsd: consumo.custoSinteseUsd,
         subscription: (() => {
           const sub = (assinaturas.data ?? []).find(
             (item) => item.workspace_id === workspace.id
@@ -255,6 +301,36 @@ export async function PUT(request: Request) {
     return NextResponse.json({ erro: "Chave de API inválida." }, { status: 400 })
   }
 
+  const textoValido = (valor: unknown, limite = 120) =>
+    typeof valor === "string" ? valor.trim().slice(0, limite) : ""
+  const transcriptionProvider = textoValido(body.transcriptionProvider, 40)
+  const transcriptionModel = textoValido(body.transcriptionModel, 200)
+  const ttsProvider = textoValido(body.ttsProvider, 40)
+  const ttsModel = textoValido(body.ttsModel, 200)
+  const custoValido = (valor: unknown) => {
+    const numero = Number(valor)
+    return Number.isFinite(numero) && numero >= 0 && numero <= 100 ? numero : null
+  }
+  const transcriptionCost =
+    body.transcriptionCostPerMinUsd === undefined
+      ? null
+      : custoValido(body.transcriptionCostPerMinUsd)
+  const ttsCost =
+    body.ttsCostPerMinUsd === undefined ? null : custoValido(body.ttsCostPerMinUsd)
+  if (
+    (body.transcriptionProvider !== undefined && !transcriptionProvider) ||
+    (body.transcriptionModel !== undefined && !transcriptionModel) ||
+    (body.ttsProvider !== undefined && !ttsProvider) ||
+    (body.ttsModel !== undefined && !ttsModel) ||
+    (body.transcriptionCostPerMinUsd !== undefined && transcriptionCost === null) ||
+    (body.ttsCostPerMinUsd !== undefined && ttsCost === null)
+  ) {
+    return NextResponse.json(
+      { erro: "Configuração de áudio inválida (provedor, modelo e custo/min)." },
+      { status: 400 }
+    )
+  }
+
   const patch: {
     ai_provider: string
     ai_base_url: string
@@ -267,6 +343,12 @@ export async function PUT(request: Request) {
     updated_at: string
     ai_api_key_ciphertext?: string | null
     ai_api_key_hint?: string | null
+    transcription_provider?: string
+    transcription_model?: string
+    transcription_cost_per_min_usd?: number
+    tts_provider?: string
+    tts_model?: string
+    tts_cost_per_min_usd?: number
   } = {
     ai_provider: provider.toLowerCase(),
     ai_base_url: baseUrl,
@@ -278,6 +360,13 @@ export async function PUT(request: Request) {
     updated_by: user.id,
     updated_at: new Date().toISOString(),
   }
+
+  if (transcriptionProvider) patch.transcription_provider = transcriptionProvider.toLowerCase()
+  if (transcriptionModel) patch.transcription_model = transcriptionModel
+  if (transcriptionCost !== null) patch.transcription_cost_per_min_usd = transcriptionCost
+  if (ttsProvider) patch.tts_provider = ttsProvider.toLowerCase()
+  if (ttsModel) patch.tts_model = ttsModel
+  if (ttsCost !== null) patch.tts_cost_per_min_usd = ttsCost
 
   if (apiKey) {
     try {
@@ -323,6 +412,14 @@ export async function PUT(request: Request) {
       automation_enabled: automationEnabled,
       chave_atualizada: Boolean(apiKey),
       chave_removida: !apiKey && removeApiKey,
+      ...(transcriptionProvider ? { transcription_provider: transcriptionProvider } : {}),
+      ...(transcriptionModel ? { transcription_model: transcriptionModel } : {}),
+      ...(transcriptionCost !== null
+        ? { transcription_cost_per_min_usd: transcriptionCost }
+        : {}),
+      ...(ttsProvider ? { tts_provider: ttsProvider } : {}),
+      ...(ttsModel ? { tts_model: ttsModel } : {}),
+      ...(ttsCost !== null ? { tts_cost_per_min_usd: ttsCost } : {}),
     } as Json,
   })
 

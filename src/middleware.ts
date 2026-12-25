@@ -57,8 +57,10 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/api/landing/")
   // O webhook da Evolution não tem sessão: autentica pelo segredo compartilhado na rota.
   const ehWebhook = request.nextUrl.pathname.startsWith("/api/whatsapp/webhook")
+  // O cron de retenção não tem sessão: autentica pelo CRON_SECRET na rota (fechado sem ele).
+  const ehCron = request.nextUrl.pathname === "/api/cron/audio-retention"
 
-  if (!user && !ehLanding && !request.nextUrl.pathname.startsWith("/auth") && !ehConvite && !ehWebhook) {
+  if (!user && !ehLanding && !request.nextUrl.pathname.startsWith("/auth") && !ehConvite && !ehWebhook && !ehCron) {
     return NextResponse.redirect(new URL("/auth/login", request.url))
   }
 

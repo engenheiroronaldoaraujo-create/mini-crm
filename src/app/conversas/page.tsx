@@ -1,12 +1,13 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { formatDistanceToNow } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import {
   ArrowLeft,
   Bot,
+  Copy,
   MessageSquarePlus,
   Search,
   Send,
@@ -355,9 +356,41 @@ export default function ConversasPage() {
                           : "rounded-bl-md border border-slate-200 bg-white text-slate-800"
                       }`}
                     >
+                      {mensagem.tipo === "audio" && (
+                        <AudioPlayer messageId={mensagem.id} minha={minha} />
+                      )}
                       <p className="whitespace-pre-line break-words">
                         {mensagem.conteudo ?? mensagem.transcricao ?? `[${mensagem.tipo}]`}
                       </p>
+                      {mensagem.tipo === "audio" && mensagem.transcription_status === "transcrevendo" && (
+                        <span className="mt-1 block text-[10px] italic opacity-70">
+                          Transcrevendo áudio…
+                        </span>
+                      )}
+                      {mensagem.tipo === "audio" && mensagem.transcription_status === "falhou" && (
+                        <span className="mt-1 block text-[10px] italic text-amber-600">
+                          Transcrição indisponível — conversa com a equipe.
+                        </span>
+                      )}
+                      {mensagem.tipo === "audio" &&
+                        (mensagem.transcricao || mensagem.conteudo) && (
+                          <button
+                            type="button"
+                            className={`mt-1 inline-flex items-center gap-1 text-[10px] font-semibold ${minha ? "text-white/80 hover:text-white" : "text-slate-400 hover:text-slate-600"}`}
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(
+                                  mensagem.transcricao || mensagem.conteudo || ""
+                                )
+                                toast({ title: "Transcrição copiada." })
+                              } catch {
+                                toast({ title: "Não foi possível copiar.", variant: "destructive" })
+                              }
+                            }}
+                          >
+                            <Copy className="h-3 w-3" /> Copiar transcrição
+                          </button>
+                        )}
                       <span
                         className={`mt-1 block text-right text-[10px] ${
                           minha ? "text-white/70" : "text-slate-400"
@@ -607,5 +640,46 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
       <span className="text-xs text-slate-500">{rotulo}</span>
       <span className="text-right text-xs font-semibold text-slate-800">{valor}</span>
     </div>
+  )
+}
+
+
+function AudioPlayer({ messageId, minha }: { messageId: string; minha: boolean }) {
+  const [url, setUrl] = useState<string | null>(null)
+  const [erro, setErro] = useState(false)
+
+  useEffect(() => {
+    let ativo = true
+    fetch(`/api/whatsapp/audio?messageId=${encodeURIComponent(messageId)}`)
+      .then(async (resposta) => {
+        if (!resposta.ok) throw new Error("audio")
+        const corpo = await resposta.json().catch(() => null)
+        if (ativo && corpo?.url) setUrl(corpo.url)
+        else if (ativo) setErro(true)
+      })
+      .catch(() => {
+        if (ativo) setErro(true)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [messageId])
+
+  if (erro) {
+    return (
+      <span className={`mb-1 block text-[10px] ${minha ? "text-white/70" : "text-slate-400"}`}>
+        Áudio indisponível (expirado ou removido)
+      </span>
+    )
+  }
+  if (!url) {
+    return (
+      <span className={`mb-1 block text-[10px] ${minha ? "text-white/70" : "text-slate-400"}`}>
+        Carregando áudio…
+      </span>
+    )
+  }
+  return (
+    <audio controls preload="none" src={url} className="mb-1.5 h-8 w-52 max-w-full" />
   )
 }

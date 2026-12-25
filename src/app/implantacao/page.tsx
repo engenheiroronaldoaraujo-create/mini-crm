@@ -758,7 +758,7 @@ export default function ImplantacaoPage() {
                 disabled={!podeGerenciar}
               />
               <CampoNumero
-                rotulo="Retenção de gravações (dias)"
+                rotulo="Retenção de gravações e áudios do WhatsApp (dias)"
                 valor={config.recording_retention_days}
                 onChange={(valor) =>
                   setConfig({ ...config, recording_retention_days: valor })

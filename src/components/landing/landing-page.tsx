@@ -211,6 +211,62 @@ const FAQ = [
   },
 ]
 
+
+const PLANOS = [
+  {
+    slug: "essencial",
+    nome: "Essencial",
+    destaque: "Para começar a responder rápido",
+    preco: "297",
+    implantacao: "Onboarding guiado incluído · Implantação assistida opcional: R$ 594",
+    anual: "Anual: pague 10 meses, use 12.",
+    itens: [
+      "3 usuários · 1 workspace",
+      "500 conversas de IA por mês",
+      "1 agente ativo (chat) + 1 funil",
+      "1 número de WhatsApp",
+      "Texto e áudio no WhatsApp com IA",
+      "Agenda, CRM e caixa de entrada",
+    ],
+  },
+  {
+    slug: "profissional",
+    nome: "Profissional",
+    destaque: "Para operação comercial diária",
+    preco: "597",
+    implantacao: "Implantação assistida: R$ 1.194 (2× R$ 597)",
+    anual: "Anual: pague 10/use 12 com implantação paga, ou plano de 12 meses com implantação grátis.",
+    principal: true,
+    itens: [
+      "8 usuários · 1 workspace",
+      "1.500 conversas de IA por mês",
+      "2 agentes ativos (chat + voz) · 3 funis",
+      "2 números de WhatsApp",
+      "Telefonia SIP + discador power-assistido",
+      "Transferência ao vivo para o consultor",
+      "Relatórios de campanha e ROI",
+      "Gravações por 6 meses",
+    ],
+  },
+  {
+    slug: "performance",
+    nome: "Performance",
+    destaque: "Para escalar vários canais e equipes",
+    preco: "997",
+    implantacao: "Implantação assistida: R$ 1.994 (2× R$ 997)",
+    anual: "Anual: pague 10/use 12 com implantação paga, ou plano de 12 meses com implantação grátis.",
+    itens: [
+      "15 usuários · 3 workspaces",
+      "4.000 conversas de IA por mês",
+      "4 agentes ativos · funis ilimitados",
+      "3 números de WhatsApp",
+      "Tudo do Profissional",
+      "Auditoria completa da operação",
+      "Gravações por 12 meses",
+    ],
+  },
+]
+
 export function LandingPage() {
   const [faqAberta, setFaqAberta] = useState(0)
   const inicioForm = useRef(false)
@@ -241,7 +297,7 @@ export function LandingPage() {
             <a href="#como-funciona" className="hover:text-slate-900">Como funciona</a>
             <a href="#canais" className="hover:text-slate-900">WhatsApp e voz</a>
             <a href="#discador" className="hover:text-slate-900">Discador</a>
-            <a href="#planos" className="hover:text-slate-900">Piloto</a>
+            <a href="#planos" className="hover:text-slate-900">Planos</a>
             <a href="#faq" className="hover:text-slate-900">FAQ</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
@@ -516,45 +572,44 @@ export function LandingPage() {
 
       {/* Planos */}
       <section id="planos" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <p className="eyebrow text-center">Piloto assistido</p>
+        <p className="eyebrow text-center">Planos</p>
         <h2 className="mt-2 text-center font-display text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-          Comece com um piloto. Escale com prova.
+          Preço claro, sem surpresa na franquia
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-center text-slate-600">
-          Implantação acompanhada, IA configurada pela Fluana e franquias claras
-          de IA/voz/mensagens. O investimento é montado na demonstração, conforme
-          canais e volume.
+          IA nativa configurada pela Fluana, franquia de conversas de IA visível
+          no seu painel e implantação conforme o plano. A conversa por áudio no
+          WhatsApp entra em todos os planos, dentro da mesma franquia de
+          conversas — sem franquia separada de minutos.
         </p>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
-          {[
-            {
-              titulo: "Piloto",
-              destaque: "Valide em semanas",
-              itens: ["1 número de WhatsApp", "Agente de IA configurado", "Agenda e CRM básicos", "Relatório de resultados"],
-            },
-            {
-              titulo: "Plataforma + IA",
-              destaque: "Para operações diárias",
-              itens: ["WhatsApp e telefone", "Discador power-assistido", "Equipe com papéis e filas", "Franquias mensais claras"],
-              principal: true,
-            },
-            {
-              titulo: "Operação completa",
-              destaque: "Vários canais e unidades",
-              itens: ["Múltiplos números/troncos", "Automações e relatórios avançados", "Suporte operacional Fluana", "Expansão por workspace"],
-            },
-          ].map((plano) => (
+          {PLANOS.map((plano) => (
             <div
-              key={plano.titulo}
-              className={`rounded-3xl border p-6 shadow-sm ${
+              key={plano.slug}
+              className={`relative flex flex-col rounded-3xl border p-6 shadow-sm ${
                 plano.principal
                   ? "border-[#0A1A3D] bg-[#0A1A3D] text-white"
                   : "border-slate-200 bg-white"
               }`}
             >
-              <h3 className="font-extrabold">{plano.titulo}</h3>
+              {plano.principal && (
+                <Badge className="absolute -top-3 left-6 bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 text-[10px] text-white hover:bg-pink-500">
+                  Mais escolhido
+                </Badge>
+              )}
+              <h3 className="font-extrabold">{plano.nome}</h3>
               <p className={plano.principal ? "text-slate-300" : "text-slate-500"}>{plano.destaque}</p>
-              <ul className="mt-4 space-y-2 text-sm">
+              <p className="mt-4">
+                <span className="align-top text-sm font-bold">R$</span>{" "}
+                <span className="font-display text-4xl font-semibold tracking-tight">
+                  {plano.preco}
+                </span>
+                <span className={plano.principal ? "text-slate-300" : "text-slate-500"}>/mês</span>
+              </p>
+              <p className={`mt-1 text-xs ${plano.principal ? "text-slate-400" : "text-slate-500"}`}>
+                {plano.implantacao}
+              </p>
+              <ul className="mt-4 flex-1 space-y-2 text-sm">
                 {plano.itens.map((item) => (
                   <li key={item} className="flex gap-2">
                     <Check className={`mt-0.5 h-4 w-4 shrink-0 ${plano.principal ? "text-orange-300" : "text-emerald-600"}`} />
@@ -562,15 +617,27 @@ export function LandingPage() {
                   </li>
                 ))}
               </ul>
+              <p className={`mt-4 rounded-xl px-3 py-2 text-xs leading-relaxed ${plano.principal ? "bg-white/10 text-slate-200" : "bg-slate-50 text-slate-500"}`}>
+                {plano.anual}
+              </p>
               <Button
-                className={`mt-6 w-full ${plano.principal ? "bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 text-white hover:opacity-95" : "bg-[#0A1A3D] text-white hover:bg-[#12294d]"}`}
-                onClick={() => irParaDemo("plano")}
+                className={`mt-4 w-full ${plano.principal ? "bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 text-white hover:opacity-95" : "bg-[#0A1A3D] text-white hover:bg-[#12294d]"}`}
+                onClick={() => irParaDemo(`plano_${plano.slug}`)}
               >
-                Montar meu piloto
+                Agendar demonstração
               </Button>
             </div>
           ))}
         </div>
+        <p className="mx-auto mt-6 max-w-3xl text-center text-xs leading-relaxed text-slate-500">
+          Precisa passar da franquia? Pacotes extras sob demanda (ex.: +500
+          conversas de IA por R$ 99/mês, usuário ou número de WhatsApp
+          adicional) — ativação manual pela Fluana, nada cobrado
+          automaticamente. Plano mensal sem fidelidade; plano anual com
+          fidelidade de 12 meses (multa proporcional em caso de cancelamento).
+          Voz por telefone (SIP) e Cloud API oficial da Meta são configurados
+          pela sua empresa, com custo do provedor por sua conta.
+        </p>
       </section>
 
       {/* FAQ */}

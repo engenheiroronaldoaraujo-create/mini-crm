@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { enviarTextoWhatsApp } from "@/lib/whatsapp/evolution"
-import { gerarRespostaIA, resumirConversaIA } from "@/lib/whatsapp/ia"
+import {
+  baixarMidiaEvolution,
+  enviarAudioWhatsApp,
+  enviarTextoWhatsApp,
+} from "@/lib/whatsapp/evolution"
+import {
+  gerarAudioIA,
+  gerarRespostaIA,
+  resumirConversaIA,
+  transcreverAudioIA,
+} from "@/lib/whatsapp/ia"
 import {
   extrairInstancia,
   extrairMensagem,
@@ -25,6 +34,7 @@ import {
   verificarFranquiaConversasIA,
 } from "@/lib/server/plans"
 import type { Database, Json } from "@/lib/supabase/database.types"
+import { salvarAudioWhatsApp } from "@/lib/server/audio-storage"
 
 const INSTANCIA_PADRAO =
   process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE || "uana"
@@ -409,7 +419,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, duplicada: true })
   }
 
-  const { error: erroMensagem } = await supabase
+  const { data: mensagemInserida, error: erroMensagem } = await supabase
     .from("conversation_messages")
     .insert({
       workspace_id: workspaceId,
@@ -419,15 +429,58 @@ export async function POST(request: Request) {
       tipo: msg.tipo,
       conteudo: msg.texto,
       delivery_status: "delivered",
+      audio_duration_s: msg.durationSeconds,
+      transcription_status:
+        msg.tipo === "audio" ? "transcrevendo" : "nao_aplicavel",
     })
+    .select("id")
+    .single()
   if (erroMensagem) {
     console.error("[whatsapp-webhook] falha na mensagem:", erroMensagem.message)
     return NextResponse.json({ erro: "Falha ao registrar a mensagem." }, { status: 500 })
   }
 
-  // 6) Resposta da IA (triggers de handoff/opt-out já rodaram na inserção).
+  // 6) Áudio recebido: baixa, salva privado e transcreve antes da IA.
+  let textoParaIA: string | null = msg.tipo === "texto" ? msg.texto : null
+  let confiancaTranscricao: number | null = null
+  if (msg.tipo === "audio") {
+    const resultadoAudio = await processarAudioRecebido({
+      workspaceId,
+      conversaId,
+      mensagemDbId: mensagemInserida?.id ?? null,
+      instancia,
+      contato: msg.contato,
+      messageKey: msg.messageKey,
+      messageId: msg.messageId,
+      mimeType: msg.mimeType || "audio/ogg",
+      duracaoSegundos: msg.durationSeconds,
+    })
+    if (!resultadoAudio) {
+      return NextResponse.json({
+        ok: true,
+        conversaId,
+        leadId,
+        anuncio: Boolean(msg.anuncio),
+        iaRespondida: false,
+        audioFalhou: true,
+      })
+    }
+    textoParaIA = resultadoAudio.texto
+    confiancaTranscricao = resultadoAudio.confianca
+    if (resultadoAudio.bloqueado) {
+      return NextResponse.json({
+        ok: true,
+        conversaId,
+        leadId,
+        anuncio: Boolean(msg.anuncio),
+        iaRespondida: false,
+      })
+    }
+  }
+
+  // 7) Resposta da IA (triggers de handoff/opt-out já rodaram na inserção).
   let iaRespondida = false
-  if (msg.tipo === "texto" && msg.texto?.trim()) {
+  if (textoParaIA?.trim()) {
     try {
       iaRespondida = await responderComIA({
         workspaceId,
@@ -436,6 +489,9 @@ export async function POST(request: Request) {
         instancia,
         leadId,
         nomeContato: msg.pushName,
+        entradaAudio: msg.tipo === "audio",
+        baixaConfianca:
+          confiancaTranscricao !== null && confiancaTranscricao < 0.5,
       })
     } catch (erro) {
       console.error("[whatsapp-webhook] IA:", erro)
@@ -451,6 +507,167 @@ export async function POST(request: Request) {
   })
 }
 
+
+async function processarAudioRecebido(params: {
+  workspaceId: string
+  conversaId: string
+  mensagemDbId: string | null
+  instancia: string
+  contato: string
+  messageKey: { remoteJid: string; id: string; fromMe: boolean } | null
+  messageId: string
+  mimeType: string
+  duracaoSegundos: number | null
+}): Promise<{ texto: string; confianca: number | null; bloqueado?: boolean } | null> {
+  const supabase = createAdminClient()
+  if (!supabase) return null
+  const configIA = await obterConfiguracaoPlataformaIA(supabase)
+
+  const falharParaHumano = async (motivo: string) => {
+    if (params.mensagemDbId) {
+      await supabase
+        .from("conversation_messages")
+        .update({ transcription_status: "falhou" })
+        .eq("id", params.mensagemDbId)
+        .eq("workspace_id", params.workspaceId)
+    }
+    await supabase
+      .from("conversations")
+      .update({ status: "pendente" })
+      .eq("id", params.conversaId)
+      .eq("workspace_id", params.workspaceId)
+    await supabase.from("conversation_assignments").insert({
+      workspace_id: params.workspaceId,
+      conversation_id: params.conversaId,
+      de: "ai",
+      para: "humano",
+      motivo,
+    })
+    await supabase.from("audit_log").insert({
+      workspace_id: params.workspaceId,
+      acao: "audio_transcricao_falhou",
+      entidade: "conversation_message",
+      entidade_id: params.mensagemDbId,
+      detalhe: { message_id: params.messageId },
+    })
+  }
+
+  try {
+    let midia: Awaited<ReturnType<typeof baixarMidiaEvolution>> | null = null
+    let erroDownload: unknown = null
+    for (let tentativa = 0; tentativa < 2 && !midia; tentativa++) {
+      try {
+        midia = await baixarMidiaEvolution(
+          params.instancia,
+          params.messageKey,
+          params.messageId
+        )
+      } catch (erro) {
+        erroDownload = erro
+      }
+    }
+    if (!midia) throw erroDownload || new Error("download do audio falhou")
+
+    const buffer = Buffer.from(midia.base64, "base64")
+    const mimeEfetivo = midia.mimeType || params.mimeType
+    let caminhoAudio: string | null = null
+    try {
+      caminhoAudio = await salvarAudioWhatsApp(supabase, {
+        workspaceId: params.workspaceId,
+        conversationId: params.conversaId,
+        messageId: params.messageId,
+        buffer,
+        mimeType: mimeEfetivo,
+      })
+    } catch (erro) {
+      console.error("[whatsapp-webhook] falha ao salvar audio:", erro)
+    }
+
+    let transcricao: Awaited<ReturnType<typeof transcreverAudioIA>> | null = null
+    let erroTranscricao: unknown = null
+    for (let tentativa = 0; tentativa < 2 && !transcricao; tentativa++) {
+      try {
+        transcricao = await transcreverAudioIA({
+          audioBase64: midia.base64,
+          mimeType: mimeEfetivo,
+          duracaoSegundos: params.duracaoSegundos,
+          provider: configIA.transcricaoProvider,
+          modelo: configIA.transcricaoModelo,
+          apiKey: configIA.apiKey,
+          baseUrl: configIA.baseUrl,
+          geminiApiKey: process.env.GEMINI_API_KEY,
+          custoPorMinutoUsd: configIA.transcricaoCustoMinUsd,
+        })
+      } catch (erro) {
+        erroTranscricao = erro
+      }
+    }
+    if (!transcricao) throw erroTranscricao || new Error("transcricao falhou")
+
+    await supabase.from("usage_records").insert({
+      workspace_id: params.workspaceId,
+      provedor: configIA.transcricaoProvider,
+      recurso: "transcricao_audio",
+      quantidade: transcricao.minutos,
+      unidade: "minutos",
+      custo_usd: transcricao.custoUsd,
+      referencia_id: params.conversaId,
+    })
+
+    if (params.mensagemDbId) {
+      await supabase
+        .from("conversation_messages")
+        .update({
+          conteudo: transcricao.texto,
+          transcricao: transcricao.texto,
+          midia_url: caminhoAudio,
+          audio_duration_s: params.duracaoSegundos,
+          transcription_status: "pronta",
+          transcription_confidence: transcricao.confianca,
+        })
+        .eq("id", params.mensagemDbId)
+        .eq("workspace_id", params.workspaceId)
+    }
+
+    const textoLower = transcricao.texto.toLowerCase()
+    if (/(^|[^a-z])(parar|sair|descadastrar|não quero receber|nao quero receber|não me ligue|nao me ligue)/.test(textoLower)) {
+      await supabase.from("opt_outs").insert({
+        workspace_id: params.workspaceId,
+        canal: "whatsapp",
+        contato: params.contato,
+        motivo: "pedido em audio no WhatsApp",
+      })
+      await supabase
+        .from("conversations")
+        .update({ status: "encerrada" })
+        .eq("id", params.conversaId)
+        .eq("workspace_id", params.workspaceId)
+      return { texto: transcricao.texto, confianca: transcricao.confianca, bloqueado: true }
+    }
+    if (/(falar com|atendente|humano|pessoa|vendedor|consultor|suporte)/.test(textoLower)) {
+      await supabase
+        .from("conversations")
+        .update({ status: "pendente" })
+        .eq("id", params.conversaId)
+        .eq("workspace_id", params.workspaceId)
+      await supabase.from("conversation_assignments").insert({
+        workspace_id: params.workspaceId,
+        conversation_id: params.conversaId,
+        de: "ai",
+        para: "humano",
+        motivo: "pedido de atendimento humano (audio)",
+      })
+      return { texto: transcricao.texto, confianca: transcricao.confianca, bloqueado: true }
+    }
+
+    return { texto: transcricao.texto, confianca: transcricao.confianca }
+  } catch (erro) {
+    console.error("[whatsapp-webhook] audio:", erro)
+    await falharParaHumano("falha na transcricao do audio").catch(() => undefined)
+    return null
+  }
+}
+
 async function responderComIA(params: {
   workspaceId: string
   conversaId: string
@@ -458,6 +675,8 @@ async function responderComIA(params: {
   instancia: string
   leadId: string | null
   nomeContato: string | null
+  entradaAudio?: boolean
+  baixaConfianca?: boolean
 }): Promise<boolean> {
   const supabase = createAdminClient()
   if (!supabase) return false
@@ -511,9 +730,29 @@ async function responderComIA(params: {
     supabase,
     configIA.limiteGlobalUsd
   )
+  let responderSoTexto = false
   if (!limiteGlobal.permitido) {
-    console.warn("[whatsapp-webhook] IA global pausada:", limiteGlobal.motivo)
-    return false
+    responderSoTexto = true
+    console.warn("[whatsapp-webhook] teto global de IA: respondendo só em texto")
+    const chaveTeto = `teto-global-texto-${params.workspaceId}-${new Date().toISOString().slice(0, 7)}`
+    const { data: jaAlertou } = await supabase
+      .from("automation_executions")
+      .select("id")
+      .eq("workspace_id", params.workspaceId)
+      .eq("chave_idempotencia", chaveTeto)
+      .maybeSingle()
+    if (!jaAlertou) {
+      await supabase.from("automation_executions").insert({
+        workspace_id: params.workspaceId,
+        workflow: "teto_global_ia",
+        chave_idempotencia: chaveTeto,
+        status: "ok",
+      })
+      await supabase.from("platform_audit_log").insert({
+        acao: "teto_global_ia_texto",
+        detalhe: { workspace_id: params.workspaceId, motivo: limiteGlobal.motivo },
+      })
+    }
   }
 
   const [limiteIA, limiteMensagens] = await Promise.all([
@@ -613,7 +852,14 @@ async function responderComIA(params: {
   // plataforma. O agente do workspace controla apenas comportamento.
   const modeloAgente = configIA.modeloPadrao
 
-  const resposta = await gerarRespostaIA({
+  const resposta = params.baixaConfianca
+    ? {
+        texto:
+          "Não consegui ouvir seu áudio com clareza. Pode repetir ou escrever, por favor?",
+        tokensTotal: 0,
+        custoUsd: 0,
+      }
+    : await gerarRespostaIA({
     modelo: modeloAgente,
     temperatura: agente.temperatura,
     systemPrompt: agente.system_prompt,
@@ -622,28 +868,137 @@ async function responderComIA(params: {
     nomeContato: params.nomeContato,
     apiKey: configIA.apiKey,
     baseUrl: configIA.baseUrl,
-  })
+      })
 
-  const messageId = await enviarTextoWhatsApp(
-    params.instancia,
-    params.contato,
-    resposta.texto
-  )
+  const modoVozAgente = (agente.voice_reply_mode as string) || "espelhar"
+  const vozAtiva = agente.voice_enabled !== false
+  const querAudio =
+    !responderSoTexto &&
+    vozAtiva &&
+    (modoVozAgente === "audio" ||
+      (modoVozAgente === "espelhar" && Boolean(params.entradaAudio)))
 
-  const { error: erroMsg } = await supabase.from("conversation_messages").insert({
-    workspace_id: params.workspaceId,
-    conversation_id: params.conversaId,
-    message_id: messageId,
-    direcao: "saida",
-    tipo: "texto",
-    conteudo: resposta.texto,
-    delivery_status: "sent",
-  })
-  if (erroMsg) {
-    console.error(
-      "[whatsapp-webhook] resposta enviada, mas não registrada:",
-      erroMsg.message
+  const enviarTextoERegistrar = async (textoEnvio: string) => {
+    const messageId = await enviarTextoWhatsApp(
+      params.instancia,
+      params.contato,
+      textoEnvio
     )
+    const { error: erroMsg } = await supabase.from("conversation_messages").insert({
+      workspace_id: params.workspaceId,
+      conversation_id: params.conversaId,
+      message_id: messageId,
+      direcao: "saida",
+      tipo: "texto",
+      conteudo: textoEnvio,
+      delivery_status: "sent",
+    })
+    if (erroMsg) {
+      console.error(
+        "[whatsapp-webhook] resposta enviada, mas não registrada:",
+        erroMsg.message
+      )
+    }
+  }
+
+  let enviouAudio = false
+  if (querAudio) {
+    try {
+      let textoFalado = resposta.texto
+      const primeiraResposta =
+        !historico.some((turno) => turno.direcao === "saida") &&
+        config.disclosure_text?.trim()
+      if (primeiraResposta) {
+        textoFalado = `${config.disclosure_text.trim()} ${textoFalado}`
+      }
+      const longo = textoFalado.length > 700
+      if (longo) {
+        try {
+          const resumoAudio = await gerarRespostaIA({
+            modelo: configIA.modeloRapido,
+            temperatura: 0.2,
+            systemPrompt:
+              "Resuma a resposta abaixo para ser falada em até cerca de 60 segundos (máx. 450 caracteres), mantendo os pontos principais. Responda só o resumo, sem markdown.",
+            conhecimento: null,
+            historico: [{ direcao: "saida", conteudo: resposta.texto }],
+            nomeContato: params.nomeContato,
+            apiKey: configIA.apiKey,
+            baseUrl: configIA.baseUrl,
+          })
+          if (resumoAudio.texto.trim()) textoFalado = resumoAudio.texto.trim()
+        } catch {
+          textoFalado = textoFalado.slice(0, 450)
+        }
+      }
+
+      const vozCatalogo =
+        configIA.vozes.find((voz) => voz.id === agente.voice_name) ||
+        configIA.vozes[0]
+      const audio = await gerarAudioIA({
+        texto: textoFalado,
+        vozProvedor: vozCatalogo?.provider_voice || "nova",
+        velocidade: Number(agente.voice_speed || 1),
+        provider: configIA.ttsProvider,
+        modelo: configIA.ttsModelo,
+        apiKey: configIA.apiKey,
+        baseUrl: configIA.baseUrl,
+        geminiApiKey: process.env.GEMINI_API_KEY,
+        custoPorMinutoUsd: configIA.ttsCustoMinUsd,
+      })
+      const audioMessageId = await enviarAudioWhatsApp(
+        params.instancia,
+        params.contato,
+        audio.buffer.toString("base64")
+      )
+      let caminhoAudio: string | null = null
+      try {
+        caminhoAudio = await salvarAudioWhatsApp(supabase, {
+          workspaceId: params.workspaceId,
+          conversationId: params.conversaId,
+          messageId: audioMessageId,
+          buffer: audio.buffer,
+          mimeType: audio.mimeType,
+        })
+      } catch (erro) {
+        console.error("[whatsapp-webhook] falha ao salvar audio de saida:", erro)
+      }
+      await supabase.from("conversation_messages").insert({
+        workspace_id: params.workspaceId,
+        conversation_id: params.conversaId,
+        message_id: audioMessageId,
+        direcao: "saida",
+        tipo: "audio",
+        conteudo: textoFalado,
+        transcricao: textoFalado,
+        midia_url: caminhoAudio,
+        audio_duration_s: Math.round(audio.minutos * 60),
+        transcription_status: "pronta",
+        delivery_status: "sent",
+      })
+      await supabase.from("usage_records").insert({
+        workspace_id: params.workspaceId,
+        provedor: configIA.ttsProvider,
+        recurso: "sintese_audio",
+        quantidade: audio.minutos,
+        unidade: "minutos",
+        custo_usd: audio.custoUsd,
+        referencia_id: params.conversaId,
+      })
+      enviouAudio = true
+
+      const precisaTexto =
+        longo || /(https?:\/\/|R\$)/.test(resposta.texto)
+      if (precisaTexto) {
+        await enviarTextoERegistrar(resposta.texto)
+      }
+    } catch (erro) {
+      console.error("[whatsapp-webhook] audio falhou, caindo para texto:", erro)
+      enviouAudio = false
+    }
+  }
+
+  if (!enviouAudio) {
+    await enviarTextoERegistrar(resposta.texto)
   }
 
   await registrarConversaIA(supabase, {
@@ -652,15 +1007,17 @@ async function responderComIA(params: {
     contato: params.contato,
   })
 
-  await supabase.from("usage_records").insert({
-    workspace_id: params.workspaceId,
-    provedor: "openrouter",
-    recurso: "whatsapp_resposta_ia",
-    quantidade: resposta.tokensTotal,
-    unidade: "tokens",
-    custo_usd: resposta.custoUsd,
-    referencia_id: params.conversaId,
-  })
+  if (resposta.tokensTotal > 0) {
+    await supabase.from("usage_records").insert({
+      workspace_id: params.workspaceId,
+      provedor: "openrouter",
+      recurso: "whatsapp_resposta_ia",
+      quantidade: resposta.tokensTotal,
+      unidade: "tokens",
+      custo_usd: resposta.custoUsd,
+      referencia_id: params.conversaId,
+    })
+  }
 
   if (params.leadId) {
     await supabase

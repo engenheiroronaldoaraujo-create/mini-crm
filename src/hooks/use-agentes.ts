@@ -21,6 +21,10 @@ export interface NovoAgente {
   horario_inicio?: string | null
   horario_fim?: string | null
   limite_min_mes?: number | null
+  voice_enabled?: boolean
+  voice_reply_mode?: string
+  voice_name?: string | null
+  voice_speed?: number
 }
 
 export function useAgentes() {
@@ -55,6 +59,10 @@ export function useAgentes() {
           horario_inicio: dados.horario_inicio || null,
           horario_fim: dados.horario_fim || null,
           limite_min_mes: dados.limite_min_mes || null,
+          voice_enabled: dados.voice_enabled ?? true,
+          voice_reply_mode: dados.voice_reply_mode || "espelhar",
+          voice_name: dados.voice_name || null,
+          voice_speed: dados.voice_speed || 1,
           ativo: false,
           versao_ativa: 1,
         })

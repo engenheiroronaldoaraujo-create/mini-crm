@@ -34,10 +34,23 @@ interface PlatformSettingsData {
     keySource: "database" | "env" | "none"
     globalMonthlyLimitUsd: number
     automationEnabled: boolean
+    transcriptionProvider: string
+    transcriptionModel: string
+    transcriptionCostPerMinUsd: number
+    ttsProvider: string
+    ttsModel: string
+    ttsCostPerMinUsd: number
+    voiceCatalog: Array<{ id: string; rotulo: string; provider_voice: string }>
     updatedAt: string | null
   }
   usage: {
     textCostMonthUsd: number
+    audio: {
+      minutosTranscritos: number
+      custoTranscricaoUsd: number
+      minutosSintetizados: number
+      custoSinteseUsd: number
+    }
   }
   workspaces: WorkspaceQuota[]
   audit: Array<{
@@ -61,6 +74,10 @@ interface WorkspaceQuota {
   spentTextUsd: number
   spentVoiceMinutes: number
   spentTotalUsd: number
+  transcribedMinutes: number
+  transcriptionCostUsd: number
+  synthesizedMinutes: number
+  synthesisCostUsd: number
 }
 
 interface FormPlataforma {
@@ -71,6 +88,12 @@ interface FormPlataforma {
   modelReasoning: string
   globalMonthlyLimitUsd: number
   automationEnabled: boolean
+  transcriptionProvider: string
+  transcriptionModel: string
+  transcriptionCostPerMinUsd: number
+  ttsProvider: string
+  ttsModel: string
+  ttsCostPerMinUsd: number
 }
 
 const FORM_INICIAL: FormPlataforma = {
@@ -81,6 +104,12 @@ const FORM_INICIAL: FormPlataforma = {
   modelReasoning: "google/gemini-2.0-flash",
   globalMonthlyLimitUsd: 0,
   automationEnabled: false,
+  transcriptionProvider: "openrouter",
+  transcriptionModel: "openai/whisper-large-v3",
+  transcriptionCostPerMinUsd: 0.006,
+  ttsProvider: "openrouter",
+  ttsModel: "openai/gpt-4o-mini-tts",
+  ttsCostPerMinUsd: 0.015,
 }
 
 export default function PlataformaPage() {
@@ -113,6 +142,12 @@ export default function PlataformaPage() {
       modelReasoning: data.settings.modelReasoning,
       globalMonthlyLimitUsd: Number(data.settings.globalMonthlyLimitUsd || 0),
       automationEnabled: data.settings.automationEnabled,
+      transcriptionProvider: data.settings.transcriptionProvider || "openrouter",
+      transcriptionModel: data.settings.transcriptionModel || "openai/whisper-large-v3",
+      transcriptionCostPerMinUsd: Number(data.settings.transcriptionCostPerMinUsd ?? 0.006),
+      ttsProvider: data.settings.ttsProvider || "openrouter",
+      ttsModel: data.settings.ttsModel || "openai/gpt-4o-mini-tts",
+      ttsCostPerMinUsd: Number(data.settings.ttsCostPerMinUsd ?? 0.015),
     })
   }, [data?.settings?.updatedAt, data])
 
@@ -355,8 +390,9 @@ export default function PlataformaPage() {
                   }
                 />
                 <p className="text-[11px] text-slate-500">
-                  Zero desativa o teto global. Quando atingido, os atendimentos
-                  automáticos por IA param.
+                  Zero desativa o teto global. Quando atingido, a IA volta a
+                  responder só em texto (sem transcrição/síntese) e o dono é
+                  avisado — o atendimento não para.
                 </p>
               </div>
               <div className="flex items-end">
@@ -373,6 +409,86 @@ export default function PlataformaPage() {
                   />
                   Habilitar automações com IA
                 </label>
+              </div>
+            </div>
+
+            <div className="space-y-3 border-t border-slate-100 pt-4">
+              <p className="text-sm font-bold text-slate-900">
+                Áudio no WhatsApp (transcrição e síntese nativas)
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Invisível para o cliente: ele só vê a franquia de conversas.
+                Custo por minuto é a estimativa interna somada ao teto global.
+                Provedor <b>gemini</b> usa a API do Google; os demais usam o
+                endpoint compatível da plataforma.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label>Provedor de transcrição</Label>
+                  <select
+                    value={form.transcriptionProvider}
+                    onChange={(e) => setForm({ ...form, transcriptionProvider: e.target.value })}
+                    className="flex h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
+                  >
+                    <option value="openrouter">OpenRouter</option>
+                    <option value="openai">OpenAI compatível</option>
+                    <option value="gemini">Google Gemini</option>
+                    <option value="custom">Outro compatível</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Modelo de transcrição</Label>
+                  <Input
+                    value={form.transcriptionModel}
+                    onChange={(e) => setForm({ ...form, transcriptionModel: e.target.value })}
+                    placeholder="openai/whisper-large-v3"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Custo estimado transcrição (US$/min)</Label>
+                  <Input
+                    type="number" min="0" step="0.001"
+                    value={form.transcriptionCostPerMinUsd}
+                    onChange={(e) => setForm({ ...form, transcriptionCostPerMinUsd: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Provedor de síntese (voz)</Label>
+                  <select
+                    value={form.ttsProvider}
+                    onChange={(e) => setForm({ ...form, ttsProvider: e.target.value })}
+                    className="flex h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
+                  >
+                    <option value="openrouter">OpenRouter</option>
+                    <option value="openai">OpenAI compatível</option>
+                    <option value="gemini">Google Gemini</option>
+                    <option value="custom">Outro compatível</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Modelo de síntese</Label>
+                  <Input
+                    value={form.ttsModel}
+                    onChange={(e) => setForm({ ...form, ttsModel: e.target.value })}
+                    placeholder="openai/gpt-4o-mini-tts"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Custo estimado síntese (US$/min)</Label>
+                  <Input
+                    type="number" min="0" step="0.001"
+                    value={form.ttsCostPerMinUsd}
+                    onChange={(e) => setForm({ ...form, ttsCostPerMinUsd: Number(e.target.value) })}
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Catálogo de vozes atual: {(data.settings.voiceCatalog ?? []).map((v) => v.rotulo).join(", ") || "padrão"}.
+                Voz é sintética padrão da plataforma — clonagem só com autorização registrada do titular.
+              </p>
+              <div className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+                <p>Transcrito no mês: <b>{data.usage.audio.minutosTranscritos.toFixed(1)} min</b> · {formatUSD(data.usage.audio.custoTranscricaoUsd)}</p>
+                <p>Sintetizado no mês: <b>{data.usage.audio.minutosSintetizados.toFixed(1)} min</b> · {formatUSD(data.usage.audio.custoSinteseUsd)}</p>
               </div>
             </div>
 
@@ -424,7 +540,10 @@ export default function PlataformaPage() {
               </div>
               <p className="text-xs text-slate-500">
                 Soma dos recursos `whatsapp_resposta_ia` e `resumo_conversa_ia`
-                no mês corrente. Custo por workspace aparece abaixo.
+                no mês corrente. Áudio: {data.usage.audio.minutosTranscritos.toFixed(1)} min
+                transcritos + {data.usage.audio.minutosSintetizados.toFixed(1)} min
+                sintetizados ({formatUSD(data.usage.audio.custoTranscricaoUsd + data.usage.audio.custoSinteseUsd)}),
+                somados ao teto global. Custo por workspace aparece abaixo.
               </p>
             </CardContent>
           </Card>
@@ -612,6 +731,11 @@ function WorkspaceQuotaRow({
           </Badge>
           <Badge variant="outline">
             Custo total: {formatUSD(workspace.spentTotalUsd)}
+          </Badge>
+          <Badge variant="outline">
+            Áudio: {workspace.transcribedMinutes.toFixed(1)} min transcritos ·{" "}
+            {workspace.synthesizedMinutes.toFixed(1)} min sintetizados ·{" "}
+            {formatUSD(workspace.transcriptionCostUsd + workspace.synthesisCostUsd)}
           </Badge>
         </div>
       </div>

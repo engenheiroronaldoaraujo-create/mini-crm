@@ -77,7 +77,7 @@ export async function verificarLimiteIA(
     .from("usage_records")
     .select("custo_usd")
     .eq("workspace_id", workspaceId)
-    .in("recurso", ["whatsapp_resposta_ia", "resumo_conversa_ia"])
+    .in("recurso", ["whatsapp_resposta_ia", "resumo_conversa_ia", "transcricao_audio", "sintese_audio"])
     .gte("created_at", inicioDoMesISO())
   if (error) {
     console.error("[quota] falha ao somar custo de IA:", error.message)

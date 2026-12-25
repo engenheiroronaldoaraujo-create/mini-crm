@@ -120,6 +120,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const [motivoPerdaLote, setMotivoPerdaLote] = useState<string>(MOTIVOS_PERDA[0].value)
   const [enviandoIA, setEnviandoIA] = useState(false)
   const [enviandoWhats, setEnviandoWhats] = useState(false)
+  const [formatoWhats, setFormatoWhats] = useState<"texto" | "audio">("texto")
   const [confirmarExclusaoLote, setConfirmarExclusaoLote] = useState(false)
   const [novoPipeline, setNovoPipeline] = useState("")
   const [dialogoPipeline, setDialogoPipeline] = useState(false)
@@ -397,12 +398,21 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
 
   async function chamarNoWhatsApp() {
     if (!selecionados.length || enviandoWhats) return
+    if (
+      formatoWhats === "audio" &&
+      selecionados.length > 1 &&
+      !window.confirm(
+        "Enviar áudio ativo em volume pode levar ao bloqueio do número pela Evolution/WhatsApp. Continuar?"
+      )
+    ) {
+      return
+    }
     setEnviandoWhats(true)
     try {
       const resposta = await fetch("/api/whatsapp/outreach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadIds: selecionados }),
+        body: JSON.stringify({ leadIds: selecionados, formato: formatoWhats }),
       })
       const dados = await resposta.json().catch(() => null)
       if (!resposta.ok || !dados?.ok || Number(dados?.enviados) === 0) {
@@ -876,6 +886,15 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
             <MessageCircle className="mr-1 h-4 w-4 text-emerald-600" />
             {enviandoWhats ? "Enviando..." : "Chamar no WhatsApp"}
           </Button>
+          <Select value={formatoWhats} onValueChange={(v) => setFormatoWhats(v as "texto" | "audio")}>
+            <SelectTrigger className="w-[118px]" aria-label="Formato da primeira mensagem">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="texto">Texto</SelectItem>
+              <SelectItem value="audio">Áudio</SelectItem>
+            </SelectContent>
+          </Select>
           <Button variant="outline" size="sm" onClick={exportarSelecionados}>
             <Download className="mr-1 h-4 w-4" />
             Exportar

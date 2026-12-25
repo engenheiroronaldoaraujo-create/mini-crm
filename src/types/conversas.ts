@@ -42,6 +42,9 @@ export interface Mensagem {
   conteudo: string | null
   midia_url: string | null
   transcricao: string | null
+  audio_duration_s?: number | null
+  transcription_status?: string
+  transcription_confidence?: number | null
   custo_usd: number
   delivery_status?: "pending" | "sent" | "delivered" | "read" | "failed"
   delivery_error?: string | null

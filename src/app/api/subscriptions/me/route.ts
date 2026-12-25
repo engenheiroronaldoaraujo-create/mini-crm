@@ -5,6 +5,7 @@ import {
   contarConversasIA,
   obterLimitesEfetivos,
 } from "@/lib/server/plans"
+import { obterConfiguracaoPlataformaIA } from "@/lib/server/platform"
 
 export const dynamic = "force-dynamic"
 
@@ -53,6 +54,7 @@ export async function GET() {
   ])
 
   const conversasIA = await contarConversasIA(supabase, workspaceId, desde)
+  const configIA = await obterConfiguracaoPlataformaIA()
 
   return NextResponse.json({
     assinatura: assinatura ?? null,
@@ -66,5 +68,7 @@ export async function GET() {
       ai_conversations: conversasIA,
     },
     onboarding: onboarding.data ?? null,
+    // Catálogo de vozes (só id/rótulo — o mapeamento ao provedor fica no servidor)
+    vozes: configIA.vozes.map((voz) => ({ id: voz.id, rotulo: voz.rotulo })),
   })
 }

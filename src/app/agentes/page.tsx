@@ -19,6 +19,7 @@ import {
 } from "@/types/agentes"
 import { useAgentes, useConhecimento, useVersoes } from "@/hooks/use-agentes"
 import { useEquipe } from "@/hooks/use-equipe"
+import { usePlano } from "@/hooks/use-plano"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -57,7 +58,18 @@ interface FormAgente {
   horario_inicio: string
   horario_fim: string
   limite_min_mes: string
+  voice_enabled: boolean
+  voice_reply_mode: string
+  voice_name: string
+  voice_speed: string
 }
+
+const VOZES_FALLBACK = [
+  { id: "feminina-calma", rotulo: "Feminina calma" },
+  { id: "feminina-clara", rotulo: "Feminina clara" },
+  { id: "masculina-natural", rotulo: "Masculina natural" },
+  { id: "neutra", rotulo: "Neutra" },
+]
 
 const FORM_VAZIO: FormAgente = {
   nome: "",
@@ -69,6 +81,10 @@ const FORM_VAZIO: FormAgente = {
   horario_inicio: "",
   horario_fim: "",
   limite_min_mes: "",
+  voice_enabled: true,
+  voice_reply_mode: "espelhar",
+  voice_name: "feminina-calma",
+  voice_speed: "1",
 }
 
 export default function AgentesPage() {
@@ -76,6 +92,10 @@ export default function AgentesPage() {
   const { podeEditar } = useEquipe()
   const { agentes, isLoading, criar, atualizarConfig, criarVersao, ativarVersao } =
     useAgentes()
+  const { data: planoData } = usePlano()
+  const vozes = planoData?.vozes?.length ? planoData.vozes : VOZES_FALLBACK
+  const [amostraUrl, setAmostraUrl] = useState<string | null>(null)
+  const [amostraCarregando, setAmostraCarregando] = useState(false)
 
   const [dialogo, setDialogo] = useState<"novo" | "config" | null>(null)
   const [agenteSel, setAgenteSel] = useState<Agente | null>(null)
@@ -102,8 +122,41 @@ export default function AgentesPage() {
       horario_inicio: agente.horario_inicio?.slice(0, 5) ?? "",
       horario_fim: agente.horario_fim?.slice(0, 5) ?? "",
       limite_min_mes: agente.limite_min_mes ? String(agente.limite_min_mes) : "",
+      voice_enabled: agente.voice_enabled !== false,
+      voice_reply_mode: agente.voice_reply_mode || "espelhar",
+      voice_name: agente.voice_name || "feminina-calma",
+      voice_speed: String(agente.voice_speed || 1),
     })
     setDialogo("config")
+  }
+
+  async function ouvirAmostra() {
+    setAmostraCarregando(true)
+    try {
+      const resposta = await fetch("/api/agents/voice-sample", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          voiceId: form.voice_name,
+          speed: Number(form.voice_speed || 1),
+        }),
+      })
+      if (!resposta.ok) {
+        const corpo = await resposta.json().catch(() => null)
+        throw new Error(corpo?.erro || "Não foi possível gerar a amostra.")
+      }
+      const blob = await resposta.blob()
+      if (amostraUrl) URL.revokeObjectURL(amostraUrl)
+      setAmostraUrl(URL.createObjectURL(blob))
+    } catch (erro: any) {
+      toast({
+        title: "Amostra indisponível",
+        description: erro.message || "Tente novamente.",
+        variant: "destructive",
+      })
+    } finally {
+      setAmostraCarregando(false)
+    }
   }
 
   function alternarCanal(canal: string) {
@@ -139,6 +192,10 @@ export default function AgentesPage() {
           horario_inicio: form.horario_inicio || null,
           horario_fim: form.horario_fim || null,
           limite_min_mes: form.limite_min_mes ? Number(form.limite_min_mes) : null,
+          voice_enabled: form.voice_enabled,
+          voice_reply_mode: form.voice_reply_mode,
+          voice_name: form.voice_name || null,
+          voice_speed: Math.min(2, Math.max(0.5, Number(form.voice_speed || 1))),
         },
         {
           onSuccess: () => {
@@ -166,6 +223,10 @@ export default function AgentesPage() {
             horario_inicio: form.horario_inicio || null,
             horario_fim: form.horario_fim || null,
             limite_min_mes: form.limite_min_mes ? Number(form.limite_min_mes) : null,
+            voice_enabled: form.voice_enabled,
+            voice_reply_mode: form.voice_reply_mode,
+            voice_name: form.voice_name || null,
+            voice_speed: Math.min(2, Math.max(0.5, Number(form.voice_speed || 1))),
           },
         },
         {
@@ -271,6 +332,16 @@ export default function AgentesPage() {
                 {agente.limite_min_mes ? (
                   <span className="rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-700">
                     {agente.limite_min_mes} min/mês
+                  </span>
+                ) : null}
+                {agente.tipo === "sdr_whatsapp" && agente.voice_enabled !== false ? (
+                  <span className="rounded-full bg-violet-50 px-2 py-0.5 font-semibold text-violet-700">
+                    Áudio:{" "}
+                    {agente.voice_reply_mode === "audio"
+                      ? "sempre áudio"
+                      : agente.voice_reply_mode === "texto"
+                        ? "sempre texto"
+                        : "espelhar"}
                   </span>
                 ) : null}
               </div>
@@ -461,6 +532,103 @@ export default function AgentesPage() {
                 ))}
               </div>
             </div>
+
+            {form.tipo === "sdr_whatsapp" && (
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-800">
+                    Áudio no WhatsApp
+                  </p>
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={form.voice_enabled}
+                      onChange={(e) =>
+                        setForm({ ...form, voice_enabled: e.target.checked })
+                      }
+                    />
+                    Ativar áudio
+                  </label>
+                </div>
+                {form.voice_enabled && (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Responder em</Label>
+                        <Select
+                          value={form.voice_reply_mode}
+                          onValueChange={(valor) =>
+                            setForm({ ...form, voice_reply_mode: valor })
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="espelhar">
+                              Espelhar o lead (padrão)
+                            </SelectItem>
+                            <SelectItem value="texto">Sempre texto</SelectItem>
+                            <SelectItem value="audio">Sempre áudio</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Velocidade da voz</Label>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          min="0.5"
+                          max="2"
+                          value={form.voice_speed}
+                          onChange={(e) =>
+                            setForm({ ...form, voice_speed: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label className="text-xs">Voz do agente</Label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Select
+                            value={form.voice_name}
+                            onValueChange={(valor) =>
+                              setForm({ ...form, voice_name: valor })
+                            }
+                          >
+                            <SelectTrigger className="w-56">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {vozes.map((voz) => (
+                                <SelectItem key={voz.id} value={voz.id}>
+                                  {voz.rotulo}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={ouvirAmostra}
+                            disabled={amostraCarregando}
+                          >
+                            {amostraCarregando ? "Gerando..." : "Ouvir amostra"}
+                          </Button>
+                        </div>
+                        {amostraUrl && (
+                          <audio controls src={amostraUrl} className="h-9 w-full max-w-sm" />
+                        )}
+                        <p className="text-[11px] text-slate-500">
+                          Voz sintética padrão da plataforma. Respostas longas
+                          são resumidas em áudio curto e o detalhe vai em texto.
+                        </p>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
 
             {dialogo === "novo" && (
               <div className="space-y-1 sm:col-span-2">

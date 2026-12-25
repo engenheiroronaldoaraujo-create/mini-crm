@@ -15,6 +15,10 @@ export interface Agente {
   horario_fim: string | null
   limite_min_mes: number | null
   transfer_rules: Json
+  voice_enabled?: boolean
+  voice_reply_mode?: string
+  voice_name?: string | null
+  voice_speed?: number
   ativo: boolean
   versao_ativa: number
   created_at: string

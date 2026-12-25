@@ -49,6 +49,7 @@ export interface DadosPlanoWorkspace {
   plano: PlanoCatalogo | null
   limites: Record<string, number> | null
   uso: LimitesUso
+  vozes?: Array<{ id: string; rotulo: string }>
 }
 
 export function usePlano() {
