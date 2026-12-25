@@ -246,6 +246,28 @@ export default function PlataformaPage() {
         </p>
       </div>
 
+      <div>
+        <h2 className="font-display text-xl font-semibold tracking-tight text-slate-900">
+          Clientes e assinaturas
+        </h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Cadastro de clientes, escolha do plano e cobrança da assinatura.
+        </p>
+      </div>
+
+      <PlatformSubscriptions />
+
+
+      <div>
+        <h2 className="font-display text-xl font-semibold tracking-tight text-slate-900">
+          Integrações e IA da plataforma
+        </h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Provedores e modelos que a Fluana usa. O cliente nunca vê nem
+          configura isto.
+        </p>
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Resumo
           titulo="Provedor"
@@ -597,7 +619,6 @@ export default function PlataformaPage() {
         </CardContent>
       </Card>
 
-      <PlatformSubscriptions />
 
       <Card>
         <CardHeader>

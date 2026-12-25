@@ -50,6 +50,8 @@ interface Assinatura {
   implantation_amount_brl: number
   implantation_status: string
   implantation_waived_reason: string | null
+  asaas_customer_id: string | null
+  asaas_subscription_id: string | null
   aiConversationsUsed: number
 }
 
@@ -396,6 +398,36 @@ function AssinaturaRow({
       }),
   })
 
+  const cobrar = useMutation({
+    mutationFn: async (acao: "ativar" | "cancelar") => {
+      const resposta = await fetch("/api/platform/billing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ acao, workspaceId: workspace.id }),
+      })
+      const corpo = await resposta.json().catch(() => null)
+      if (!resposta.ok) throw new Error(corpo?.erro || "Falha na cobrança Asaas.")
+      return corpo as { jaAtivo?: boolean }
+    },
+    onSuccess: (corpo, acao) => {
+      toast({
+        title:
+          acao === "ativar"
+            ? corpo.jaAtivo
+              ? "Cobrança Asaas já estava ativa."
+              : "Cobrança Asaas ativada!"
+            : "Cobrança Asaas cancelada.",
+      })
+      onSaved()
+    },
+    onError: (erro: any) =>
+      toast({
+        title: "Erro na cobrança",
+        description: erro.message || "Tente novamente.",
+        variant: "destructive",
+      }),
+  })
+
   return (
     <div className="rounded-xl border border-slate-200 p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -413,6 +445,47 @@ function AssinaturaRow({
         <Badge variant="secondary" className="text-[11px]">
           {planos.find((p) => p.slug === planSlug)?.nome || planSlug}
         </Badge>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
+        <span className="text-xs font-semibold text-slate-600">Cobrança (Asaas):</span>
+        {sub?.asaas_subscription_id ? (
+          <>
+            <Badge variant="outline" className="text-[11px] text-emerald-700">
+              ativa · {sub.asaas_subscription_id}
+            </Badge>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs text-rose-600"
+              disabled={cobrar.isPending}
+              onClick={() => {
+                if (window.confirm("Cancelar a cobrança recorrente desta empresa no Asaas?")) {
+                  cobrar.mutate("cancelar")
+                }
+              }}
+            >
+              Cancelar cobrança
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className="text-xs text-slate-400">não ativada</span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs"
+              disabled={cobrar.isPending || !sub}
+              title={!sub ? "Crie a assinatura primeiro" : undefined}
+              onClick={() => {
+                if (window.confirm("Ativar a cobrança recorrente desta empresa no Asaas, no plano escolhido?")) {
+                  cobrar.mutate("ativar")
+                }
+              }}
+            >
+              Ativar cobrança no Asaas
+            </Button>
+          </>
+        )}
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <Campo rotulo="Plano">

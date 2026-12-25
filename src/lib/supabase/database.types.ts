@@ -1641,6 +1641,8 @@ export type Database = {
           implantation_status: string
           implantation_waived_reason: string | null
           notes: string | null
+          asaas_customer_id: string | null
+          asaas_subscription_id: string | null
           created_at: string
           updated_at: string
         }
@@ -1658,6 +1660,8 @@ export type Database = {
           implantation_status?: string
           implantation_waived_reason?: string | null
           notes?: string | null
+          asaas_customer_id?: string | null
+          asaas_subscription_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -1675,6 +1679,8 @@ export type Database = {
           implantation_status?: string
           implantation_waived_reason?: string | null
           notes?: string | null
+          asaas_customer_id?: string | null
+          asaas_subscription_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -1776,7 +1782,40 @@ export type Database = {
         }
         Relationships: []
       }
-      platform_settings: {
+      billing_events: {
+      Row: {
+        id: string
+        provider: string
+        event_type: string
+        external_key: string
+        external_id: string | null
+        workspace_id: string | null
+        status: string | null
+        created_at: string
+      }
+      Insert: {
+        id?: string
+        provider?: string
+        event_type: string
+        external_key: string
+        external_id?: string | null
+        workspace_id?: string | null
+        status?: string | null
+        created_at?: string
+      }
+      Update: {
+        id?: string
+        provider?: string
+        event_type?: string
+        external_key?: string
+        external_id?: string | null
+        workspace_id?: string | null
+        status?: string | null
+        created_at?: string
+      }
+      Relationships: []
+    }
+    platform_settings: {
         Row: {
           id: boolean
           ai_provider: string
