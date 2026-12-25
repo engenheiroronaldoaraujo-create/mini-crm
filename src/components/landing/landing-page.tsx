@@ -6,16 +6,12 @@ import {
   CalendarCheck,
   Check,
   ChevronDown,
-  Clock3,
   Headphones,
   MessageCircle,
-  MonitorSmartphone,
+  Menu,
   PhoneCall,
-  PlayCircle,
   RefreshCcw,
   ShieldCheck,
-  Sparkles,
-  UserRound,
   X,
 } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
@@ -25,12 +21,6 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 
 const WHATSAPP_URL = process.env.NEXT_PUBLIC_LANDING_WHATSAPP || ""
-const GRADIENT_TEXT = {
-  backgroundImage: "linear-gradient(90deg,#7C3AED,#EC4899,#FB923C)",
-  WebkitBackgroundClip: "text",
-  backgroundClip: "text",
-  color: "transparent",
-} as const
 
 type Utm = { source: string; medium: string; campaign: string }
 
@@ -95,32 +85,29 @@ function ChatAnimado() {
   }, [])
 
   return (
-    <div className="relative mx-auto w-full max-w-sm">
-      <div className="absolute -inset-6 rounded-[2rem] bg-gradient-to-br from-violet-600/25 via-pink-500/20 to-orange-400/25 blur-2xl" aria-hidden />
-      <div className="relative overflow-hidden rounded-[1.75rem] border border-white/50 bg-white shadow-2xl shadow-navy/30">
-        <div className="flex items-center gap-3 bg-[#0A1A3D] px-4 py-3 text-white">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-pink-500 to-orange-400 text-sm font-bold">
-            S
-          </div>
+    <div className="mx-auto w-full max-w-md">
+      <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
+        <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+          <Logo compact className="h-9 w-9" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold">Atendimento · Empresa exemplo</p>
-            <p className="text-[11px] text-emerald-300">● respondeu em segundos</p>
+            <p className="truncate text-sm font-bold text-slate-900">Atendimento · Empresa exemplo</p>
+            <p className="text-[11px] text-slate-500">Assistente virtual respondeu em segundos</p>
           </div>
-          <Badge className="bg-white/10 text-[10px] text-white hover:bg-white/10">
+          <Badge variant="outline" className="shrink-0 text-[10px] text-slate-600">
             Exemplo
           </Badge>
         </div>
-        <div className="min-h-[300px] space-y-2.5 bg-[#ECE5DD] p-4">
+        <div className="min-h-[260px] space-y-2.5 bg-slate-100 p-4">
           {ROTEIRO_CHAT.slice(0, visiveis).map((mensagem, indice) => (
             <div
               key={indice}
               className={`flex ${mensagem.lado === "ia" ? "justify-start" : "justify-end"}`}
             >
               <p
-                className={`max-w-[82%] rounded-2xl px-3 py-2 text-[13px] leading-snug shadow-sm ${
+                className={`max-w-[82%] rounded-2xl px-3 py-2 text-[13px] leading-snug ${
                   mensagem.lado === "ia"
-                    ? "rounded-bl-md bg-white text-slate-800"
-                    : "rounded-br-md bg-[#D9FDD3] text-slate-800"
+                    ? "rounded-bl-md border border-slate-200 bg-white text-slate-800"
+                    : "rounded-br-md bg-[#0A1A3D] text-white"
                 }`}
               >
                 {mensagem.texto}
@@ -128,19 +115,14 @@ function ChatAnimado() {
             </div>
           ))}
         </div>
-        <div className="flex items-center gap-2 border-t border-slate-100 bg-white px-4 py-3">
-          <PhoneCall className="h-4 w-4 text-slate-400" />
-          <span className="flex-1 text-sm text-slate-400">
-            A IA continua no WhatsApp e no telefone…
-          </span>
-          <Sparkles className="h-4 w-4 text-pink-500" />
+        <div className="flex items-center gap-2 border-t border-slate-200 px-4 py-3 text-[13px] text-slate-500">
+          <PhoneCall className="h-4 w-4 shrink-0 text-slate-400" />
+          A IA continua no WhatsApp e no telefone…
         </div>
       </div>
 
-      <div className="relative mt-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-lg">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-          <CalendarCheck className="h-5 w-5" />
-        </div>
+      <div className="mt-3 flex items-center gap-3 border border-slate-300 bg-white px-4 py-3">
+        <CalendarCheck className="h-5 w-5 shrink-0 text-[#0A1A3D]" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-slate-900">
             Apresentação agendada · amanhã, 10h
@@ -149,7 +131,7 @@ function ChatAnimado() {
             Resumo da conversa já está com o consultor
           </p>
         </div>
-        <Badge className="shrink-0 bg-emerald-600 text-[10px]">Qualificado</Badge>
+        <Badge className="shrink-0 bg-[#0A1A3D] text-[10px] text-white hover:bg-[#0A1A3D]">Qualificado</Badge>
       </div>
     </div>
   )
@@ -219,7 +201,7 @@ const PLANOS = [
     destaque: "Para começar a responder rápido",
     preco: "297",
     implantacao: "Onboarding guiado incluído · Implantação assistida opcional: R$ 594",
-    anual: "Anual: pague 10 meses, use 12.",
+    anual: "Anual: pague 10, use 12 meses.",
     itens: [
       "3 usuários · 1 workspace",
       "500 conversas de IA por mês",
@@ -235,7 +217,7 @@ const PLANOS = [
     destaque: "Para operação comercial diária",
     preco: "597",
     implantacao: "Implantação assistida: R$ 1.194 (2× R$ 597)",
-    anual: "Anual: pague 10/use 12 com implantação paga, ou plano de 12 meses com implantação grátis.",
+    anual: "Anual: pague 10/use 12, ou 12 meses com implantação grátis.",
     principal: true,
     itens: [
       "8 usuários · 1 workspace",
@@ -254,7 +236,7 @@ const PLANOS = [
     destaque: "Para escalar vários canais e equipes",
     preco: "997",
     implantacao: "Implantação assistida: R$ 1.994 (2× R$ 997)",
-    anual: "Anual: pague 10/use 12 com implantação paga, ou plano de 12 meses com implantação grátis.",
+    anual: "Anual: pague 10/use 12, ou 12 meses com implantação grátis.",
     itens: [
       "15 usuários · 3 workspaces",
       "4.000 conversas de IA por mês",
@@ -269,6 +251,8 @@ const PLANOS = [
 
 export function LandingPage() {
   const [faqAberta, setFaqAberta] = useState(0)
+  const [menuAberto, setMenuAberto] = useState(false)
+  const [planoEscolhido, setPlanoEscolhido] = useState<string>("")
   const inicioForm = useRef(false)
 
   useEffect(() => {
@@ -276,146 +260,163 @@ export function LandingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  function irParaDemo(origem: string) {
-    track("cta_click", { origem })
+  function irParaDemo(origem: string, plano?: string) {
+    track("cta_click", { origem, ...(plano ? { plano } : {}) })
+    if (plano) setPlanoEscolhido(plano)
     document.getElementById("demo")?.scrollIntoView({ behavior: "smooth" })
-  }
-
-  function falarWhatsapp() {
-    track("whatsapp_click", { origem: "landing" })
   }
 
   return (
     <div className="min-h-screen bg-white text-slate-900 antialiased">
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <a href="#topo" aria-label="Fluana — início">
-            <Logo />
+            <Logo className="h-11" />
           </a>
-          <nav className="ml-6 hidden items-center gap-6 text-sm font-medium text-slate-600 lg:flex">
+          <nav className="ml-8 hidden items-center gap-6 text-sm font-medium text-slate-600 lg:flex" aria-label="Principal">
             <a href="#como-funciona" className="hover:text-slate-900">Como funciona</a>
-            <a href="#canais" className="hover:text-slate-900">WhatsApp e voz</a>
-            <a href="#discador" className="hover:text-slate-900">Discador</a>
+            <a href="#canais" className="hover:text-slate-900">Canais</a>
             <a href="#planos" className="hover:text-slate-900">Planos</a>
             <a href="#faq" className="hover:text-slate-900">FAQ</a>
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-4">
+            <a
+              href="/auth/login"
+              className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:inline"
+            >
+              Entrar
+            </a>
             <Button
               size="sm"
-              variant="outline"
-              className="hidden sm:inline-flex"
+              className="hidden bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d] sm:inline-flex"
               onClick={() => irParaDemo("header")}
             >
               Agendar demonstração
             </Button>
-            <Button asChild size="sm" className="bg-[#0A1A3D] text-white hover:bg-[#12294d]">
-              <a href="/auth/login">Entrar</a>
-            </Button>
+            <button
+              type="button"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 lg:hidden"
+              aria-expanded={menuAberto}
+              aria-label={menuAberto ? "Fechar menu" : "Abrir menu"}
+              onClick={() => setMenuAberto((atual) => !atual)}
+            >
+              {menuAberto ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </div>
+        {menuAberto && (
+          <nav className="border-t border-slate-100 bg-white px-4 py-3 lg:hidden" aria-label="Menu móvel">
+            <div className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+              {[
+                ["#como-funciona", "Como funciona"],
+                ["#canais", "Canais"],
+                ["#planos", "Planos"],
+                ["#faq", "FAQ"],
+                ["/auth/login", "Entrar"],
+              ].map(([href, rotulo]) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={() => setMenuAberto(false)}
+                  className="rounded-lg px-3 py-2.5 hover:bg-slate-50"
+                >
+                  {rotulo}
+                </a>
+              ))}
+              <Button
+                className="mt-2 bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d]"
+                onClick={() => {
+                  setMenuAberto(false)
+                  irParaDemo("menu_movel")
+                }}
+              >
+                Agendar demonstração
+              </Button>
+            </div>
+          </nav>
+        )}
       </header>
 
       {/* Hero */}
-      <section id="topo" className="relative overflow-hidden bg-[#0A1A3D] text-white">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-60"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 15% 20%, rgba(124,58,237,.35), transparent 40%), radial-gradient(circle at 85% 10%, rgba(236,72,153,.28), transparent 42%), radial-gradient(circle at 70% 90%, rgba(251,146,60,.22), transparent 45%)",
-          }}
-          aria-hidden
-        />
-        <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pb-20 pt-16 sm:px-6 lg:grid-cols-2 lg:items-center lg:pt-24">
-          <div>
-            <Badge className="border border-white/20 bg-white/10 text-white hover:bg-white/10">
-              AI Chat &amp; Voice CRM
-            </Badge>
-            <h1 className="mt-5 font-display text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">
-              Sua empresa responde em{" "}
-              <span style={GRADIENT_TEXT}>segundos</span>. No WhatsApp e no
-              telefone.
+      <section id="topo" className="bg-[#0A1A3D] text-white">
+        <div className="mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 lg:pb-16 lg:pt-16">
+          <div className="max-w-3xl">
+            <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">
+              Sua empresa responde em segundos. No WhatsApp e no telefone.
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-300">
               A Fluana atende com IA, qualifica o contato, agenda no horário da
               sua equipe e transfere para uma pessoa quando precisa — tudo
               registrado no seu CRM.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-7">
               <Button
                 size="lg"
-                className="bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 font-bold text-white shadow-lg shadow-pink-900/30 hover:opacity-95"
+                className="bg-white font-bold text-[#0A1A3D] shadow-lg hover:bg-slate-200"
                 onClick={() => irParaDemo("hero")}
               >
                 Agendar demonstração
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
-              {WHATSAPP_URL ? (
-                <Button
-                  asChild
-                  size="lg"
-                  variant="outline"
-                  className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
-                >
-                  <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" onClick={falarWhatsapp}>
-                    <MessageCircle className="mr-2 h-4 w-4" />
-                    Falar com especialista
-                  </a>
-                </Button>
-              ) : (
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
-                  onClick={() => irParaDemo("hero_whatsapp")}
-                >
-                  <MessageCircle className="mr-2 h-4 w-4" />
-                  Falar com especialista
-                </Button>
-              )}
             </div>
-            <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-300">
-              <span className="inline-flex items-center gap-1">
-                <Check className="h-3.5 w-3.5 text-emerald-400" /> Implantação assistida
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Check className="h-3.5 w-3.5 text-emerald-400" /> IA nativa configurada pela Fluana
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Check className="h-3.5 w-3.5 text-emerald-400" /> Humano no comando
-              </span>
+            <p className="mt-4 text-sm text-slate-300">
+              Implantação assistida · IA nativa configurada pela Fluana · Humano
+              assume quando o cliente pede
             </p>
           </div>
-          <ChatAnimado />
+        </div>
+      </section>
+
+      {/* Fatos do produto */}
+      <section aria-label="Fatos do produto" className="border-b border-slate-200 bg-white">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-4 gap-y-6 px-4 py-8 sm:px-6 lg:grid-cols-4">
+          {[
+            ["24h", "atendimento sem fila, mesmo fora do horário comercial"],
+            ["500 a 4.000", "conversas de IA por mês, conforme o plano"],
+            ["Texto e áudio", "no WhatsApp em todos os planos, sem franquia separada de minutos"],
+            ["Opt-out", "respeitado automaticamente em todos os canais"],
+          ].map(([valor, rotulo]) => (
+            <div key={rotulo}>
+              <p className="font-display text-xl font-semibold tracking-tight text-[#0A1A3D] sm:text-2xl">
+                {valor}
+              </p>
+              <p className="mt-1 text-sm leading-snug text-slate-600">{rotulo}</p>
+            </div>
+          ))}
         </div>
       </section>
 
       {/* Dores */}
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-        <div className="grid gap-4 md:grid-cols-3">
+        <h2 className="font-display text-3xl font-semibold tracking-tight text-slate-900">
+          Onde a venda se perde hoje
+        </h2>
+        <p className="mt-3 max-w-2xl text-slate-600">
+          Quem chama no anúncio não espera: enquanto ninguém responde, o
+          contato esfria ou vai para o concorrente.
+        </p>
+        <div className="mt-8 divide-y divide-slate-200 border-y border-slate-200">
           {[
             {
-              icone: Clock3,
               titulo: "Demora para responder",
-              texto: "Quem chama no anúncio espera outra empresa responder primeiro. A Fluana responde em segundos, 24 horas.",
+              texto: "A primeira empresa a responder leva a conversa. A Fluana responde em segundos, 24 horas.",
             },
             {
-              icone: PhoneCall,
               titulo: "Contato perdido fora do horário",
-              texto: "Mensagem sem resposta é oportunidade indo para o concorrente. A IA acolhe, qualifica e agenda.",
+              texto: "Mensagem sem resposta à noite ou no fim de semana é oportunidade indo embora. A IA acolhe, qualifica e agenda.",
             },
             {
-              icone: MonitorSmartphone,
               titulo: "Conversa presa no celular",
-              texto: "Sem histórico visível, ninguém sabe o que foi combinado — nem qual é o próximo passo. A Fluana centraliza tudo.",
+              texto: "Sem histórico visível, ninguém sabe o que foi combinado — nem qual é o próximo passo. A Fluana centraliza tudo no CRM.",
             },
-          ].map((item) => (
-            <div key={item.titulo} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0A1A3D]/5 text-[#0A1A3D]">
-                <item.icone className="h-5 w-5" />
-              </div>
-              <h3 className="mt-3 font-bold text-slate-900">{item.titulo}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-slate-600">{item.texto}</p>
+          ].map((item, indice) => (
+            <div key={item.titulo} className="grid gap-2 py-5 sm:grid-cols-[64px_240px_1fr] sm:gap-6 sm:items-baseline">
+              <span className="font-display text-sm font-semibold text-[#0A1A3D]">
+                {String(indice + 1).padStart(2, "0")}
+              </span>
+              <h3 className="font-bold text-slate-900">{item.titulo}</h3>
+              <p className="max-w-xl text-sm leading-relaxed text-slate-600">{item.texto}</p>
             </div>
           ))}
         </div>
@@ -424,99 +425,105 @@ export function LandingPage() {
       {/* Como funciona */}
       <section id="como-funciona" className="bg-slate-50 py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <p className="eyebrow text-center">Como funciona</p>
-          <h2 className="mt-2 text-center font-display text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+          <h2 className="font-display text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
             Da primeira mensagem à reunião marcada
           </h2>
-          <div className="mt-10 grid gap-3 md:grid-cols-5">
-            {PASSOS.map((passo, indice) => (
-              <div key={passo.titulo} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <span
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-extrabold text-white"
-                  style={{ backgroundImage: "linear-gradient(135deg,#7C3AED,#EC4899,#FB923C)" }}
-                >
-                  {indice + 1}
-                </span>
-                <h3 className="mt-3 text-sm font-bold text-slate-900">{passo.titulo}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-600">{passo.texto}</p>
-              </div>
-            ))}
+          <div className="relative mt-12">
+            <div
+              className="absolute left-0 right-0 top-4 hidden border-t-2 border-dashed border-slate-300 md:block"
+              aria-hidden
+            />
+            <div className="grid gap-8 md:grid-cols-5 md:gap-6">
+              {PASSOS.map((passo, indice) => (
+                <div key={passo.titulo} className="relative">
+                  <span className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-sm font-bold text-[#0A1A3D]">
+                    {indice + 1}
+                  </span>
+                  <h3 className="mt-4 font-display text-base font-semibold text-slate-900">
+                    {passo.titulo}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{passo.texto}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Canais */}
+      {/* Canais / produto em destaque */}
       <section id="canais" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <p className="eyebrow text-center">WhatsApp e voz</p>
-        <h2 className="mt-2 text-center font-display text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-          Um cérebro para todos os canais
+        <h2 className="max-w-2xl font-display text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+          WhatsApp, telefone e agenda no mesmo histórico
         </h2>
-        <div className="mt-10 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-              <MessageCircle className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 text-xl font-extrabold text-slate-900">WhatsApp com a equipe junta</h3>
-            <ul className="mt-3 space-y-2 text-sm text-slate-600">
-              {[
-                "Caixa de entrada única, com histórico completo por contato",
-                "IA responde, qualifica e registra a origem do anúncio",
-                "Pedido de humano vira pendência para sua equipe assumir",
-                "Opt-out respeitado automaticamente em todos os envios",
-              ].map((item) => (
-                <li key={item} className="flex gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="rounded-3xl bg-[#0A1A3D] p-6 text-white shadow-sm sm:p-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-orange-300">
-              <Headphones className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 text-xl font-extrabold">Telefone atendido pela IA</h3>
-            <ul className="mt-3 space-y-2 text-sm text-slate-300">
-              {[
-                "Atende e liga com voz natural, no tom da sua empresa",
-                "Navega em URA/menu eletrônico e busca o responsável certo",
-                "Grava, transcreve e resume cada conversa no lead",
-                "Agenda a apresentação direto na disponibilidade da equipe",
-              ].map((item) => (
-                <li key={item} className="flex gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-orange-300" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        {/* Discador */}
-        <div id="discador" className="mt-4 rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-orange-50 p-6 shadow-sm sm:p-8">
-          <div className="flex flex-wrap items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-violet-600 shadow-sm">
-              <RefreshCcw className="h-6 w-6" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h3 className="text-xl font-extrabold text-slate-900">
-                Discador power-assistido para recuperar quem não respondeu no chat
+        <p className="mt-3 max-w-2xl text-slate-600">
+          A mesma IA atende nos canais da sua empresa e registra tudo no lead:
+          o contexto não se perde quando a conversa muda de canal ou de
+          atendente.
+        </p>
+        <div className="mt-10 grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
+          <div className="space-y-8">
+            <div className="border-t-2 border-[#0A1A3D] pt-5">
+              <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-slate-900">
+                <MessageCircle className="h-5 w-5 text-[#0A1A3D]" />
+                WhatsApp com a equipe junta
               </h3>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
-                Selecione os leads, defina agente, janela de horário e tentativas.
-                A Fluana disca em sequência, respeita opt-out e registra cada
-                tentativa — sua equipe só entra nas conversas que valem a pena.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
-                <Badge variant="outline" className="bg-white">Campanhas pausáveis</Badge>
-                <Badge variant="outline" className="bg-white">Retry com horário agendado</Badge>
-                <Badge variant="outline" className="bg-white">Progresso em tempo real</Badge>
-              </div>
+              <ul className="mt-3 space-y-2 text-sm leading-relaxed text-slate-600">
+                {[
+                  "Caixa de entrada única, com histórico completo por contato",
+                  "IA responde em texto ou áudio, qualifica e registra a origem do anúncio",
+                  "Pedido de humano vira pendência para sua equipe assumir",
+                  "Opt-out respeitado automaticamente em todos os envios",
+                ].map((item) => (
+                  <li key={item} className="flex gap-2.5">
+                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-[#0A1A3D]" aria-hidden />
+                    {item}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <Button onClick={() => irParaDemo("discador")} className="bg-[#0A1A3D] text-white hover:bg-[#12294d]">
-              Ver funcionando
-              <PlayCircle className="ml-2 h-4 w-4" />
-            </Button>
+            <div className="border-t-2 border-slate-200 pt-5">
+              <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-slate-900">
+                <Headphones className="h-5 w-5 text-[#0A1A3D]" />
+                Telefone atendido pela IA
+              </h3>
+              <ul className="mt-3 space-y-2 text-sm leading-relaxed text-slate-600">
+                {[
+                  "Atende e liga com voz natural, no tom da sua empresa",
+                  "Navega em URA/menu eletrônico e busca o responsável certo",
+                  "Grava, transcreve e resume cada conversa no lead",
+                  "Agenda a apresentação direto na disponibilidade da equipe",
+                ].map((item) => (
+                  <li key={item} className="flex gap-2.5">
+                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-[#0A1A3D]" aria-hidden />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div id="discador" className="border-t-2 border-slate-200 pt-5">
+              <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-slate-900">
+                <RefreshCcw className="h-5 w-5 text-[#0A1A3D]" />
+                Discador power-assistido
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                Para recuperar quem não respondeu no chat: selecione os leads,
+                defina agente, janela de horário e tentativas. A Fluana disca em
+                sequência, respeita opt-out e registra cada tentativa.
+              </p>
+              <p className="mt-3 text-sm text-slate-600">
+                Disponível nos planos{" "}
+                <a href="#planos" className="font-semibold text-[#0A1A3D] underline underline-offset-2">
+                  Profissional e Performance
+                </a>
+                .
+              </p>
+            </div>
+          </div>
+          <div>
+            <ChatAnimado />
+            <p className="mt-3 text-center text-xs text-slate-500">
+              Conversa de demonstração, com dados fictícios.
+            </p>
           </div>
         </div>
       </section>
@@ -524,22 +531,22 @@ export function LandingPage() {
       {/* Agenda + humano no comando */}
       <section className="bg-slate-50 py-16">
         <div className="mx-auto grid max-w-6xl gap-4 px-4 sm:px-6 lg:grid-cols-2">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-              <CalendarCheck className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 text-xl font-extrabold text-slate-900">Agenda e CRM juntos</h3>
+          <div className="border-t-2 border-[#0A1A3D] pt-6">
+            <h3 className="flex items-center gap-2 font-display text-xl font-semibold text-slate-900">
+              <CalendarCheck className="h-5 w-5 text-[#0A1A3D]" />
+              Agenda e CRM juntos
+            </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               A IA só oferece horários reais da sua disponibilidade. Confirmação,
               remarcação e registro de comparecimento alimentam o funil — sem
               conflito de horários e sem a equipe redigitar nada.
             </p>
           </div>
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 text-xl font-extrabold text-slate-900">Humano no comando, sempre</h3>
+          <div className="border-t-2 border-slate-300 pt-6">
+            <h3 className="flex items-center gap-2 font-display text-xl font-semibold text-slate-900">
+              <ShieldCheck className="h-5 w-5 text-[#0A1A3D]" />
+              Humano no comando, sempre
+            </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               Pediu uma pessoa? A conversa chega para sua equipe com resumo,
               contexto e próximo passo. Papéis, auditoria e dados isolados por
@@ -593,39 +600,41 @@ export function LandingPage() {
               }`}
             >
               {plano.principal && (
-                <Badge className="absolute -top-3 left-6 bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 text-[10px] text-white hover:bg-pink-500">
+                <Badge className="absolute -top-3 left-6 bg-[#FF7A59] text-[10px] font-bold text-[#0A1A3D] hover:bg-[#FF7A59]">
                   Mais escolhido
                 </Badge>
               )}
               <h3 className="font-extrabold">{plano.nome}</h3>
-              <p className={plano.principal ? "text-slate-300" : "text-slate-500"}>{plano.destaque}</p>
+              <p className={plano.principal ? "text-slate-200" : "text-slate-600"}>{plano.destaque}</p>
               <p className="mt-4">
                 <span className="align-top text-sm font-bold">R$</span>{" "}
                 <span className="font-display text-4xl font-semibold tracking-tight">
                   {plano.preco}
                 </span>
-                <span className={plano.principal ? "text-slate-300" : "text-slate-500"}>/mês</span>
+                <span className={plano.principal ? "text-slate-200" : "text-slate-600"}>/mês</span>
               </p>
-              <p className={`mt-1 text-xs ${plano.principal ? "text-slate-400" : "text-slate-500"}`}>
+              <p className={`mt-1 text-xs ${plano.principal ? "text-slate-300" : "text-slate-600"}`}>
                 {plano.implantacao}
               </p>
               <ul className="mt-4 flex-1 space-y-2 text-sm">
                 {plano.itens.map((item) => (
                   <li key={item} className="flex gap-2">
-                    <Check className={`mt-0.5 h-4 w-4 shrink-0 ${plano.principal ? "text-orange-300" : "text-emerald-600"}`} />
+                    <Check className={`mt-0.5 h-4 w-4 shrink-0 ${plano.principal ? "text-white" : "text-[#0A1A3D]"}`} />
                     <span className={plano.principal ? "text-slate-200" : "text-slate-600"}>{item}</span>
                   </li>
                 ))}
               </ul>
-              <p className={`mt-4 rounded-xl px-3 py-2 text-xs leading-relaxed ${plano.principal ? "bg-white/10 text-slate-200" : "bg-slate-50 text-slate-500"}`}>
-                {plano.anual}
-              </p>
-              <Button
-                className={`mt-4 w-full ${plano.principal ? "bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 text-white hover:opacity-95" : "bg-[#0A1A3D] text-white hover:bg-[#12294d]"}`}
-                onClick={() => irParaDemo(`plano_${plano.slug}`)}
-              >
-                Agendar demonstração
-              </Button>
+              <div className="mt-auto pt-4">
+                <p className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${plano.principal ? "bg-white/10 text-slate-100" : "bg-slate-50 text-slate-600"}`}>
+                  {plano.anual}
+                </p>
+                <Button
+                  className={`mt-3 w-full ${plano.principal ? "bg-white font-bold text-[#0A1A3D] hover:bg-slate-200" : "bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d]"}`}
+                  onClick={() => irParaDemo(`plano_${plano.slug}`, plano.nome)}
+                >
+                  Agendar demonstração
+                </Button>
+              </div>
             </div>
           ))}
         </div>
@@ -643,7 +652,6 @@ export function LandingPage() {
       {/* FAQ */}
       <section id="faq" className="bg-slate-50 py-16">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
-          <p className="eyebrow text-center">Perguntas frequentes</p>
           <h2 className="mt-2 text-center font-display text-3xl font-semibold tracking-tight text-slate-900">
             Antes de agendar
           </h2>
@@ -679,7 +687,6 @@ export function LandingPage() {
       <section id="demo" className="bg-[#0A1A3D] py-16 text-white">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
           <div>
-            <p className="eyebrow !text-orange-300">Demonstração guiada</p>
             <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               Veja a Fluana atendendo como seria na sua empresa
             </h2>
@@ -701,44 +708,81 @@ export function LandingPage() {
               ))}
             </ul>
           </div>
-          <LandingForm inicioRef={inicioForm} />
+          <LandingForm inicioRef={inicioForm} plano={planoEscolhido} />
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="bg-[#071224] py-10 text-slate-400">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 sm:px-6">
-          <Logo light />
-          <p className="text-sm">AI Chat &amp; Voice CRM — atendimento com IA, humano no comando.</p>
-          <p className="ml-auto flex items-center gap-1 text-xs">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-            Conversas registradas · Opt-out respeitado · LGPD
-          </p>
+      <footer className="bg-[#071224] pb-24 pt-10 text-slate-300 sm:pb-10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-start gap-6 px-4 sm:px-6">
+          <div>
+            <Logo light className="h-10" />
+            <p className="mt-3 max-w-xs text-sm">
+              AI Chat &amp; Voice CRM — atendimento com IA, humano no comando.
+            </p>
+            <p className="mt-3 flex items-center gap-1 text-xs">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+              Conversas registradas · Opt-out respeitado · LGPD
+            </p>
+          </div>
+          <nav className="flex flex-col gap-2 text-sm" aria-label="Rodapé">
+            <a href="/privacidade" className="hover:text-white">Privacidade</a>
+            <a href="/termos" className="hover:text-white">Termos</a>
+            <a href="/auth/login" className="hover:text-white">Entrar</a>
+          </nav>
+          <div className="text-xs leading-relaxed text-slate-400 sm:ml-auto sm:text-right">
+            <p>[Preencher: e-mail de contato da empresa]</p>
+            <p>[Preencher: razão social · CNPJ · endereço]</p>
+          </div>
         </div>
-        <p className="mx-auto mt-6 max-w-6xl px-4 text-xs text-slate-500 sm:px-6">
-          © 2026 Fluana. Demonstração com dados fictícios. Recursos podem evoluir
-          sem mudar os fluxos apresentados.
+        <p className="mx-auto mt-6 max-w-6xl px-4 text-xs text-slate-400 sm:px-6">
+          © 2026 Fluana. Demonstração com dados fictícios.
         </p>
       </footer>
+
+      {/* CTA fixo no celular */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 backdrop-blur sm:hidden">
+        <Button
+          className="w-full bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d]"
+          onClick={() => irParaDemo("cta_movel_fixo")}
+        >
+          Agendar demonstração
+        </Button>
+      </div>
     </div>
   )
 }
 
 function LandingForm({
   inicioRef,
+  plano,
 }: {
   inicioRef: React.MutableRefObject<boolean>
+  plano: string
 }) {
   const [enviado, setEnviado] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState("")
+  const [planoSelecionado, setPlanoSelecionado] = useState(plano)
+  const [adiantarAberto, setAdiantarAberto] = useState(false)
+
+  useEffect(() => {
+    if (plano) {
+      setPlanoSelecionado(plano)
+      setAdiantarAberto(true)
+    }
+  }, [plano])
 
   async function enviar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    setErro("")
     setEnviando(true)
+    setErro("")
     const dados = new FormData(evento.currentTarget)
     const utm = lerUtms()
+    const mensagemPartes = [
+      planoSelecionado ? `Plano de interesse: ${planoSelecionado}` : null,
+      dados.get("mensagem") || null,
+    ].filter(Boolean)
     try {
       const resposta = await fetch("/api/landing/leads", {
         method: "POST",
@@ -748,9 +792,9 @@ function LandingForm({
           empresa: dados.get("empresa"),
           whatsapp: dados.get("whatsapp"),
           email: dados.get("email") || undefined,
-          canalPrincipal: dados.get("canalPrincipal"),
-          volume: dados.get("volume"),
-          mensagem: dados.get("mensagem") || undefined,
+          canalPrincipal: dados.get("canalPrincipal") || undefined,
+          volume: dados.get("volume") || undefined,
+          mensagem: mensagemPartes.length ? mensagemPartes.join(" | ") : undefined,
           consentimento: dados.get("consentimento") === "on",
           website: dados.get("website"),
           utmSource: utm.source || undefined,
@@ -776,11 +820,11 @@ function LandingForm({
 
   if (enviado) {
     return (
-      <div className="rounded-3xl bg-white p-8 text-center text-slate-900 shadow-2xl">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+      <div className="border border-slate-200 bg-white p-8 text-center text-slate-900">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#0A1A3D] text-white">
           <Check className="h-7 w-7" />
         </div>
-        <h3 className="mt-4 text-xl font-extrabold">Pedido recebido!</h3>
+        <h3 className="mt-4 font-display text-xl font-semibold">Pedido recebido!</h3>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">
           Já registramos seu interesse. Nossa equipe vai te chamar no WhatsApp
           para agendar a demonstração no horário comercial.
@@ -805,12 +849,9 @@ function LandingForm({
           track("demo_form_start")
         }
       }}
-      className="rounded-3xl bg-white p-6 text-slate-900 shadow-2xl sm:p-8"
+      className="border border-slate-200 bg-white p-6 text-slate-900 sm:p-8"
     >
-      <h3 className="flex items-center gap-2 text-lg font-extrabold">
-        <UserRound className="h-5 w-5 text-pink-500" />
-        Agendar demonstração
-      </h3>
+      <h3 className="font-display text-lg font-semibold">Agendar demonstração</h3>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="landing-nome" className="text-xs">Seu nome *</Label>
@@ -820,47 +861,78 @@ function LandingForm({
           <Label htmlFor="landing-empresa" className="text-xs">Empresa *</Label>
           <Input id="landing-empresa" name="empresa" required autoComplete="organization" placeholder="Nome da empresa" />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1 sm:col-span-2">
           <Label htmlFor="landing-whatsapp" className="text-xs">WhatsApp *</Label>
           <Input id="landing-whatsapp" name="whatsapp" required inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" />
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="landing-email" className="text-xs">E-mail (opcional)</Label>
-          <Input id="landing-email" name="email" type="email" autoComplete="email" placeholder="voce@empresa.com.br" />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="landing-canal" className="text-xs">Canal principal hoje</Label>
-          <select
-            id="landing-canal"
-            name="canalPrincipal"
-            className="flex h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
-            defaultValue="WhatsApp"
-          >
-            <option>WhatsApp</option>
-            <option>Telefone</option>
-            <option>WhatsApp e telefone</option>
-            <option>Instagram/redes sociais</option>
-          </select>
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="landing-volume" className="text-xs">Volume de atendimento</Label>
-          <select
-            id="landing-volume"
-            name="volume"
-            className="flex h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
-            defaultValue="Até 300/mês"
-          >
-            <option>Até 300/mês</option>
-            <option>300 a 1.000/mês</option>
-            <option>1.000 a 5.000/mês</option>
-            <option>+5.000/mês</option>
-          </select>
-        </div>
-        <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="landing-mensagem" className="text-xs">O que você quer melhorar? (opcional)</Label>
-          <Input id="landing-mensagem" name="mensagem" placeholder="Ex.: perder menos contato fora do horário" />
-        </div>
       </div>
+
+      <details
+        className="mt-4"
+        open={adiantarAberto}
+        onToggle={(evento) =>
+          setAdiantarAberto((evento.currentTarget as HTMLDetailsElement).open)
+        }
+      >
+        <summary className="cursor-pointer text-xs font-semibold text-[#0A1A3D]">
+          Quer adiantar? (opcional)
+        </summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor="landing-plano" className="text-xs">Plano de interesse</Label>
+            <select
+              id="landing-plano"
+              value={planoSelecionado}
+              onChange={(evento) => setPlanoSelecionado(evento.target.value)}
+              className="flex h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
+            >
+              <option value="">Selecione</option>
+              <option>Essencial</option>
+              <option>Profissional</option>
+              <option>Performance</option>
+              <option>Ainda não sei</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="landing-email" className="text-xs">E-mail</Label>
+            <Input id="landing-email" name="email" type="email" autoComplete="email" placeholder="voce@empresa.com.br" />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="landing-canal" className="text-xs">Canal principal hoje</Label>
+            <select
+              id="landing-canal"
+              name="canalPrincipal"
+              defaultValue=""
+              className="flex h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
+            >
+              <option value="" disabled>Selecione</option>
+              <option>WhatsApp</option>
+              <option>Telefone</option>
+              <option>WhatsApp e telefone</option>
+              <option>Instagram/redes sociais</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="landing-volume" className="text-xs">Volume de atendimento</Label>
+            <select
+              id="landing-volume"
+              name="volume"
+              defaultValue=""
+              className="flex h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
+            >
+              <option value="" disabled>Selecione</option>
+              <option>Até 300/mês</option>
+              <option>300 a 1.000/mês</option>
+              <option>1.000 a 5.000/mês</option>
+              <option>+5.000/mês</option>
+            </select>
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <Label htmlFor="landing-mensagem" className="text-xs">O que você quer melhorar?</Label>
+            <Input id="landing-mensagem" name="mensagem" placeholder="Ex.: perder menos contato fora do horário" />
+          </div>
+        </div>
+      </details>
 
       {/* Honeypot anti-spam (invisível) */}
       <div className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden>
@@ -872,8 +944,14 @@ function LandingForm({
 
       <label className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-slate-600">
         <input type="checkbox" name="consentimento" required className="mt-0.5" />
-        Autorizo a Fluana a me contatar pelo WhatsApp/e-mail sobre esta
-        demonstração, conforme a LGPD. Posso pedir para parar a qualquer momento.
+        <span>
+          Autorizo o contato pelo WhatsApp/e-mail sobre esta demonstração
+          (LGPD).{" "}
+          <a href="/privacidade" className="font-semibold underline underline-offset-2">
+            Política de Privacidade
+          </a>
+          .
+        </span>
       </label>
 
       {erro && (
@@ -885,12 +963,12 @@ function LandingForm({
       <Button
         type="submit"
         disabled={enviando}
-        className="mt-5 w-full bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 font-bold text-white hover:opacity-95"
+        className="mt-5 w-full bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d]"
       >
         {enviando ? "Enviando..." : "Quero ver a Fluana funcionando"}
         <ArrowRight className="ml-2 h-4 w-4" />
       </Button>
-      <p className="mt-3 text-center text-[11px] text-slate-400">
+      <p className="mt-3 text-center text-[11px] text-slate-500">
         Sem custo para conhecer · Sem compromisso · Resposta em horário comercial
       </p>
     </form>

@@ -54,7 +54,9 @@ export async function middleware(request: NextRequest) {
   const ehConvite = request.nextUrl.pathname.startsWith("/convite")
   const ehLanding =
     request.nextUrl.pathname === "/" ||
-    request.nextUrl.pathname.startsWith("/api/landing/")
+    request.nextUrl.pathname.startsWith("/api/landing/") ||
+    request.nextUrl.pathname === "/privacidade" ||
+    request.nextUrl.pathname === "/termos"
   // O webhook da Evolution não tem sessão: autentica pelo segredo compartilhado na rota.
   const ehWebhook = request.nextUrl.pathname.startsWith("/api/whatsapp/webhook")
   // O cron de retenção não tem sessão: autentica pelo CRON_SECRET na rota (fechado sem ele).
