@@ -73,7 +73,7 @@ export async function PATCH(request: Request) {
 
   let payload: Record<string, unknown>
   if (existente) {
-    payload = patch
+    payload = { workspace_id: workspaceId, ...patch }
   } else {
     const { data: workspace } = await admin
       .from("workspaces")
