@@ -38,6 +38,7 @@ import {
   Trash2,
   Copy,
   PhoneCall,
+  MessageCircle,
   CheckCircle2,
 } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -108,6 +109,7 @@ export function LeadDetailsSheet({
   const [editando, setEditando] = useState(false)
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
   const [ligandoIA, setLigandoIA] = useState(false)
+  const [chamandoWhats, setChamandoWhats] = useState(false)
   const { rows: tagsDosLeads, atribuir } = useTagsDosLeads()
   const { ultimoPorLead } = useStageHistory()
   const { membros, podeEditar, podeGerenciar, usuario } = useEquipe()
@@ -441,6 +443,38 @@ export function LeadDetailsSheet({
     }
   }
 
+  async function chamarNoWhatsApp() {
+    if (!lead?.phone || chamandoWhats) return
+    setChamandoWhats(true)
+    try {
+      const resposta = await fetch("/api/whatsapp/outreach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadIds: [leadId] }),
+      })
+      const dados = await resposta.json().catch(() => null)
+      if (!resposta.ok || !dados?.ok || Number(dados?.enviados) === 0) {
+        throw new Error(dados?.erro || "Nenhuma mensagem foi enviada")
+      }
+      toast({
+        title: "Conversa iniciada no WhatsApp",
+        description: `A Sofia vai falar com ${lead.name} agora. Acompanhe em Conversas.`,
+      })
+      queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["lead", leadId] })
+      queryClient.invalidateQueries({ queryKey: ["conversas"] })
+      queryClient.invalidateQueries({ queryKey: ["interactions", leadId] })
+    } catch (erro) {
+      toast({
+        title: "Erro ao chamar no WhatsApp",
+        description: erro instanceof Error ? erro.message : "Tente novamente.",
+        variant: "destructive",
+      })
+    } finally {
+      setChamandoWhats(false)
+    }
+  }
+
   const idsTagsLead = tagsDosLeads
     .filter((row) => row.lead_id === leadId)
     .map((row) => row.tag_id)
@@ -470,6 +504,17 @@ export function LeadDetailsSheet({
                   >
                     <PhoneCall className="mr-1 h-4 w-4" />
                     {ligandoIA ? "Ligando..." : "Ligar com IA"}
+                  </Button>
+                )}
+                {lead.phone && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={chamarNoWhatsApp}
+                    disabled={chamandoWhats}
+                  >
+                    <MessageCircle className="mr-1 h-4 w-4 text-emerald-600" />
+                    {chamandoWhats ? "Enviando..." : "Chamar no WhatsApp"}
                   </Button>
                 )}
                 <Button

@@ -29,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Search, X, Plus, Download, Copy, Wallet, TrendingUp, Target, Clock3, PhoneCall, Trash2, CheckSquare } from "lucide-react"
+import { Search, X, Plus, Download, Copy, Wallet, TrendingUp, Target, Clock3, PhoneCall, MessageCircle, Trash2, CheckSquare } from "lucide-react"
 import { formatBRL, normalizar } from "@/lib/utils"
 import { STATUS_LABELS } from "@/lib/labels"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -118,6 +118,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const [confirmarPerdaLote, setConfirmarPerdaLote] = useState(false)
   const [motivoPerdaLote, setMotivoPerdaLote] = useState<string>(MOTIVOS_PERDA[0].value)
   const [enviandoIA, setEnviandoIA] = useState(false)
+  const [enviandoWhats, setEnviandoWhats] = useState(false)
   const [confirmarExclusaoLote, setConfirmarExclusaoLote] = useState(false)
   const [novoPipeline, setNovoPipeline] = useState("")
   const [dialogoPipeline, setDialogoPipeline] = useState(false)
@@ -390,6 +391,40 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       })
     } finally {
       setEnviandoIA(false)
+    }
+  }
+
+  async function chamarNoWhatsApp() {
+    if (!selecionados.length || enviandoWhats) return
+    setEnviandoWhats(true)
+    try {
+      const resposta = await fetch("/api/whatsapp/outreach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadIds: selecionados }),
+      })
+      const dados = await resposta.json().catch(() => null)
+      if (!resposta.ok || !dados?.ok || Number(dados?.enviados) === 0) {
+        throw new Error(dados?.erro || "Nenhuma mensagem foi enviada")
+      }
+      const falhasIds = Array.isArray(dados.resultados)
+        ? dados.resultados.filter((item: { ok: boolean }) => !item.ok).map((item: { leadId: string }) => item.leadId)
+        : []
+      toast({
+        title: "Contato no WhatsApp iniciado",
+        description: `${dados.enviados} conversa(s) com a IA iniciada(s); ${dados.falhas} falha(s).`,
+      })
+      setSelecionados(falhasIds)
+      queryClient.invalidateQueries({ queryKey: ["leads"] })
+      queryClient.invalidateQueries({ queryKey: ["conversas"] })
+    } catch (erro) {
+      toast({
+        title: "Erro ao chamar no WhatsApp",
+        description: erro instanceof Error ? erro.message : "Tente novamente.",
+        variant: "destructive",
+      })
+    } finally {
+      setEnviandoWhats(false)
     }
   }
 
@@ -827,6 +862,15 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
           >
             <PhoneCall className="mr-1 h-4 w-4" />
             {enviandoIA ? "Enfileirando..." : "Ligar com IA"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={chamarNoWhatsApp}
+            disabled={enviandoWhats}
+          >
+            <MessageCircle className="mr-1 h-4 w-4 text-emerald-600" />
+            {enviandoWhats ? "Enviando..." : "Chamar no WhatsApp"}
           </Button>
           <Button variant="outline" size="sm" onClick={exportarSelecionados}>
             <Download className="mr-1 h-4 w-4" />
