@@ -425,7 +425,7 @@ export default function ConversaoPage() {
       campanhas: linhasCampanha,
       semContato,
       totalSemContato: semContatoTodos.length,
-      totalPendentes: data?.pendentesTotal ?? pendentes.length,
+      totalPendentes: data?.pendentesTotal ?? (data?.pendentes ?? []).length,
       proximasReunioes,
     }
   }, [data, periodo])
