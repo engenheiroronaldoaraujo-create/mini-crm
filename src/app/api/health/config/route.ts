@@ -18,7 +18,7 @@ export async function GET() {
     whatsapp: Boolean(
       process.env.EVOLUTION_URL &&
         process.env.EVOLUTION_API_KEY &&
-        process.env.EVOLUTION_INSTANCE
+        (process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE)
     ),
     webhookProtegido: Boolean(process.env.WHATSAPP_WEBHOOK_SECRET),
     agenteIA: Boolean(process.env.OPENROUTER_API_KEY),

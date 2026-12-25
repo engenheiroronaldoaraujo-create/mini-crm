@@ -49,11 +49,11 @@ incluindo a confirmação usada nas ações de escrita.
 ## Conectar no ChatGPT
 
 1. ChatGPT **web** → **Plugins** → **Add custom MCP server**.
-2. Nome: `Uana`.
+2. Nome: `Fluana`.
 3. URL: `https://mcp.212.47.78.236.nip.io/mcp`
 4. Autenticação: **OAuth**. O ChatGPT descobre os metadados automaticamente.
 5. Na tela de autorização, informe a senha de administrador do MCP.
-6. **Create as a plugin** → instalar → em uma conversa digitar `@Uana`.
+6. **Create as a plugin** → instalar → em uma conversa digitar `@Fluana`.
 
 > Requisito de conta: Business/Enterprise/Edu têm suporte completo. Pro pode
 > conectar MCP somente leitura — validar no workspace antes.

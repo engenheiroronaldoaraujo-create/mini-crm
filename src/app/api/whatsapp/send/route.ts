@@ -8,7 +8,10 @@ import { obterContextoUsuario } from "@/lib/server/workspace"
 import { contatoEstaSuprimido } from "@/lib/server/optout"
 import { verificarLimiteMensagens } from "@/lib/server/quota"
 
-const EVOLUTION_INSTANCE = process.env.EVOLUTION_INSTANCE || ""
+const EVOLUTION_INSTANCE =
+  process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE || ""
+const WORKSPACE_LEGADO =
+  process.env.FLUANA_WORKSPACE_ID || process.env.UANA_WORKSPACE_ID || ""
 
 export async function POST(request: Request) {
   if (!evolutionConfigurada()) {
@@ -104,7 +107,7 @@ export async function POST(request: Request) {
   }
 
   const legadoPermitido =
-    process.env.UANA_WORKSPACE_ID === contexto.workspaceId &&
+    WORKSPACE_LEGADO === contexto.workspaceId &&
     Boolean(EVOLUTION_INSTANCE) &&
     (!conversa.instancia || conversa.instancia === EVOLUTION_INSTANCE)
 

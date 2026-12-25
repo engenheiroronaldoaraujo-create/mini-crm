@@ -6,6 +6,11 @@ import { contatoEstaSuprimido } from "@/lib/server/optout"
 import { verificarLimiteMensagens } from "@/lib/server/quota"
 import type { Database } from "@/lib/supabase/database.types"
 
+const INSTANCIA_LEGADA =
+  process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE || ""
+const WORKSPACE_LEGADO =
+  process.env.FLUANA_WORKSPACE_ID || process.env.UANA_WORKSPACE_ID || ""
+
 function numeroWhatsApp(telefone: string | null | undefined): string {
   let digitos = (telefone ?? "").replace(/\D/g, "")
   if (digitos.length > 0 && digitos.length <= 11) digitos = `55${digitos}`
@@ -68,8 +73,8 @@ export async function POST(request: Request) {
 
   const instancia =
     conexao?.instancia ||
-    (process.env.UANA_WORKSPACE_ID === workspaceId
-      ? process.env.EVOLUTION_INSTANCE
+    (WORKSPACE_LEGADO === workspaceId
+      ? INSTANCIA_LEGADA || null
       : null)
   if (!instancia) {
     return NextResponse.json(
@@ -155,7 +160,7 @@ export async function POST(request: Request) {
 
       const texto =
         (corpo.mensagem || "").trim().slice(0, 4000) ||
-        `Olá, ${primeiroNome(lead.name)}! Aqui é a Sofia, da AtendaTop. Vi que você pode ter interesse em organizar melhor a gestão da sua empresa. Posso te fazer duas perguntas rápidas para entender o seu cenário?`
+        `Olá, ${primeiroNome(lead.name)}! Aqui é a Sofia, da Fluana. Vi que você pode ter interesse em organizar melhor a gestão da sua empresa. Posso te fazer duas perguntas rápidas para entender o seu cenário?`
 
       const idLocal = crypto.randomUUID()
       const { data: registro, error: erroRegistro } = await supabase

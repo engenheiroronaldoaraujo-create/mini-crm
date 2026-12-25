@@ -66,7 +66,7 @@ export function Topbar() {
       <MobileNav />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
-          <span>AtendaTop</span>
+          <span>Fluana</span>
           <ChevronRight className="h-3 w-3" />
           <span className="text-primary">{titulo}</span>
         </div>

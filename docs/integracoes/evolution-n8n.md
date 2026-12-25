@@ -12,7 +12,7 @@ que grava conversa e mensagem no Supabase.
 
 ## Workflow
 
-Nome: `Uana - Evolution inbound + IA` (IDs antigos desativados; ativo: `apeWW3GMt202uOIl`)
+Nome: `Fluana - Evolution inbound + IA` (IDs antigos desativados; ativo: `apeWW3GMt202uOIl`)
 
 1. Webhook `POST /webhook/evolution`
 2. Normaliza payload (`event`, `instance`, `data.key`, `data.message`); ignora grupos
@@ -76,7 +76,7 @@ Todos com `chmod 600`. **Nunca no repositório.**
 
 ## Configurar um número real
 
-Para cada instância da Evolution que deve atender pela Uana:
+Para cada instância da Evolution que deve atender pela Fluana:
 
 ```
 POST /webhook/set/{instancia}

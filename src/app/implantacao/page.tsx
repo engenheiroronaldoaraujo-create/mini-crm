@@ -460,7 +460,7 @@ export default function ImplantacaoPage() {
         <CardContent className="space-y-4">
           <p className="text-sm text-slate-600">
             A IA de texto, resumos e automações é fornecida e configurada pelo
-            AtendaTop. Este workspace não recebe chave de API; aqui você ajusta
+            Fluana. Este workspace não recebe chave de API; aqui você ajusta
             apenas comportamento dos agentes, base de conhecimento, canais,
             horários e franquias.
           </p>

@@ -1,8 +1,8 @@
 ; Contexto de saída usado pelos endpoints gerados (ws-<workspace>).
 ; As chamadas ativas originadas pelo serviço de voz entram por AudioSocket;
 ; este contexto documenta o padrão para Originate/transferência manual.
-[atendatop-outbound]
-exten => _X.,1,NoOp(AtendaTop outbound)
+[fluana-outbound]
+exten => _X.,1,NoOp(Fluana outbound)
  same => n,Log(WARNING,Destino para ${EXTEN})
  same => n,Dial(PJSIP/${EXTEN}@${CHANNEL(endpoint)},30)
  same => n,Hangup()
@@ -12,6 +12,6 @@ exten => _X.,1,NoOp(AtendaTop outbound)
 ; de entrada já existente (uana-in) com o DID cadastrado em
 ; workspace_telephony_configs.did_number.
 [atendatop-inbound]
-exten => _5511XXXXXXXX,1,NoOp(DID AtendaTop)
- same => n,Set(__ATENDATOP_DID=${EXTEN})
+exten => _5511XXXXXXXX,1,NoOp(DID Fluana)
+ same => n,Set(__FLUANA_DID=${EXTEN})
  same => n,Goto(uana-in,${EXTEN},1)

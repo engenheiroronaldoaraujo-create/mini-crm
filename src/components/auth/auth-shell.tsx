@@ -12,7 +12,7 @@ export function AuthShell({ titulo, subtitulo, children }: AuthShellProps) {
       <section className="hidden flex-col justify-between border-r border-slate-200 bg-white p-12 lg:flex">
         <Logo />
         <div className="max-w-lg">
-          <p className="eyebrow">CRM COMERCIAL</p>
+          <p className="eyebrow">AI CHAT &amp; VOICE CRM</p>
           <h1 className="mt-4 text-4xl font-extrabold leading-[1.1] tracking-tight text-slate-900">
             Do primeiro lead ao negócio fechado.
           </h1>
@@ -31,7 +31,7 @@ export function AuthShell({ titulo, subtitulo, children }: AuthShellProps) {
             ))}
           </div>
         </div>
-        <p className="text-xs text-slate-400">© 2026 AtendaTop. Todos os direitos reservados.</p>
+        <p className="text-xs text-slate-400">© 2026 Fluana. Todos os direitos reservados.</p>
       </section>
 
       <section className="flex items-center justify-center bg-[#F6F8FA] p-4 sm:p-8">

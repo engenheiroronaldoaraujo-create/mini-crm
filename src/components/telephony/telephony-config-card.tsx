@@ -181,7 +181,7 @@ export function TelephonyConfigCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-slate-600">
-          Informe o tronco SIP da sua operadora. O AtendaTop provisiona o endpoint
+          Informe o tronco SIP da sua operadora. O Fluana provisiona o endpoint
           PJSIP automaticamente; você não precisa acessar o Asterisk.
         </p>
 

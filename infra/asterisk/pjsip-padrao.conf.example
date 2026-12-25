@@ -40,7 +40,7 @@ external_signaling_address=<IP_PUBLICO>
 [consultor-webrtc](!)
 type=endpoint
 transport=transport-wss
-context=atendatop-outbound
+context=fluana-outbound
 disallow=all
 allow=opus
 allow=PCMU

@@ -1,4 +1,4 @@
-# Mini CRM
+# Fluana
 
 Sistema de gerenciamento de leads desenvolvido com Next.js 14+, TypeScript, Supabase e TanStack Query. Além do CRM web, o repositório inclui dois serviços Node na VPS: `servico-voz/` (ligações com IA via Asterisk + Gemini Live) e `servico-mcp/` (MCP para ChatGPT/agentes externos). Detalhes de integração em `docs/integracoes/`.
 

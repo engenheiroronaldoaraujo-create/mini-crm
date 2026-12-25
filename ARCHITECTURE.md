@@ -1,4 +1,4 @@
-# Project Architecture & Guidelines
+# Fluana — Architecture & Guidelines
 
 ## 1. Project Overview
 Mini CRM developed with a focus on usability, modern design, and performance.

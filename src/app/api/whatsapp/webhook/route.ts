@@ -22,7 +22,12 @@ import {
 } from "@/lib/server/platform"
 import type { Database, Json } from "@/lib/supabase/database.types"
 
-const INSTANCIA_PADRAO = process.env.EVOLUTION_INSTANCE || ""
+const INSTANCIA_PADRAO =
+  process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE || "uana"
+const INSTANCIA_LEGADA =
+  process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE || ""
+const WORKSPACE_LEGADO =
+  process.env.FLUANA_WORKSPACE_ID || process.env.UANA_WORKSPACE_ID || ""
 
 function segredoValido(request: Request): boolean {
   const segredo = process.env.WHATSAPP_WEBHOOK_SECRET
@@ -114,10 +119,10 @@ export async function POST(request: Request) {
     if (
       !workspaceStatus &&
       !conexaoStatus &&
-      process.env.EVOLUTION_INSTANCE === instanciaStatus &&
-      process.env.UANA_WORKSPACE_ID
+      INSTANCIA_LEGADA === instanciaStatus &&
+      WORKSPACE_LEGADO
     ) {
-      workspaceStatus = process.env.UANA_WORKSPACE_ID
+      workspaceStatus = WORKSPACE_LEGADO
     }
     if (!workspaceStatus) {
       return NextResponse.json({ erro: "Instância não autorizada." }, { status: 403 })
@@ -201,10 +206,10 @@ export async function POST(request: Request) {
   if (
     !workspaceId &&
     !conexao &&
-    process.env.EVOLUTION_INSTANCE === instancia &&
-    process.env.UANA_WORKSPACE_ID
+    INSTANCIA_LEGADA === instancia &&
+    WORKSPACE_LEGADO
   ) {
-    workspaceId = process.env.UANA_WORKSPACE_ID
+    workspaceId = WORKSPACE_LEGADO
   }
 
   if (!workspaceId) {

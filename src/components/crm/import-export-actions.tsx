@@ -30,7 +30,7 @@ function extrairTelefones(texto: string): string[] {
   return telefones
 }
 
-// Mapeia uma linha do CSV de prospecção (AtendaTop Sul / Master) para o formato do lead.
+// Mapeia uma linha do CSV de prospecção (unidade Sul / Master) para o formato do lead.
 // Telefone: usa o primeiro da lista ("a / b" -> a). Pessoa/cargo: quando não
 // identificados, usa a empresa como nome e "Não identificado" como cargo.
 // Campos extras (segmento, cidade, site, aderência, verificação) vão para observação.

@@ -13,7 +13,7 @@ const AUTH_PASSWORD = process.env.MCP_AUTH_PASSWORD || "";
 const JWT_SECRET = process.env.MCP_JWT_SECRET || "";
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || "";
-const WORKSPACE_ID = process.env.UANA_WORKSPACE_ID || "";
+const WORKSPACE_ID = process.env.FLUANA_WORKSPACE_ID || process.env.UANA_WORKSPACE_ID || "";
 const DATA_DIR = process.env.DATA_DIR || "/data";
 
 if (!PUBLIC_URL || !AUTH_PASSWORD || !JWT_SECRET || !SUPABASE_URL || !SERVICE_KEY || !WORKSPACE_ID) {
@@ -105,7 +105,7 @@ function texto(dados: unknown) {
 }
 
 function criarServidor() {
-  const server = new McpServer({ name: "uana", version: "0.2.0" });
+  const server = new McpServer({ name: "fluana", version: "0.2.0" });
 
   const read = (
     name: string,
@@ -516,7 +516,7 @@ function paginaLogin(params: Record<string, string>, erro = "") {
     .join("");
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Uana MCP</title>
+  <title>Fluana MCP</title>
   <style>
     body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f172a;font-family:system-ui,sans-serif;color:#e2e8f0}
     .card{width:min(420px,92vw);background:#111827;border:1px solid #1f2937;border-radius:16px;padding:28px}
@@ -526,7 +526,7 @@ function paginaLogin(params: Record<string, string>, erro = "") {
     button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer}
     .erro{color:#fca5a5;font-size:12px;margin-top:10px}
   </style></head><body><form class="card" method="post" action="/authorize">
-    <h1>Uana · autorização</h1>
+    <h1>Fluana · autorização</h1>
     <p>O ChatGPT está pedindo acesso somente leitura ao seu CRM.</p>
     ${hidden}
     <label for="senha">Senha de administrador</label>
@@ -688,12 +688,12 @@ app.get("/mcp", autenticar, (_req, res) => {
 
 app.get("/", (_req, res) => {
   res.json({
-    name: "Uana MCP",
+    name: "Fluana MCP",
     description: "Servidor MCP somente leitura para supervisão do CRM.",
     mcp: `${PUBLIC_URL}/mcp`,
   });
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Uana MCP em ${PUBLIC_URL} (porta ${PORT})`);
+  console.log(`Fluana MCP em ${PUBLIC_URL} (porta ${PORT})`);
 });

@@ -1448,6 +1448,99 @@ export type Database = {
         }
         Relationships: []
       }
+      landing_leads: {
+        Row: {
+          id: string
+          nome: string
+          empresa: string
+          whatsapp: string
+          email: string | null
+          canal_principal: string | null
+          volume_aproximado: string | null
+          mensagem: string | null
+          origem: string
+          utm_source: string | null
+          utm_medium: string | null
+          utm_campaign: string | null
+          consentimento: boolean
+          consentimento_em: string | null
+          status: string
+          crm_lead_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          nome: string
+          empresa: string
+          whatsapp: string
+          email?: string | null
+          canal_principal?: string | null
+          volume_aproximado?: string | null
+          mensagem?: string | null
+          origem?: string
+          utm_source?: string | null
+          utm_medium?: string | null
+          utm_campaign?: string | null
+          consentimento?: boolean
+          consentimento_em?: string | null
+          status?: string
+          crm_lead_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          nome?: string
+          empresa?: string
+          whatsapp?: string
+          email?: string | null
+          canal_principal?: string | null
+          volume_aproximado?: string | null
+          mensagem?: string | null
+          origem?: string
+          utm_source?: string | null
+          utm_medium?: string | null
+          utm_campaign?: string | null
+          consentimento?: boolean
+          consentimento_em?: string | null
+          status?: string
+          crm_lead_id?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      landing_events: {
+        Row: {
+          id: string
+          event_type: string
+          path: string | null
+          utm_source: string | null
+          utm_medium: string | null
+          utm_campaign: string | null
+          metadata: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          event_type: string
+          path?: string | null
+          utm_source?: string | null
+          utm_medium?: string | null
+          utm_campaign?: string | null
+          metadata?: Json
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          event_type?: string
+          path?: string | null
+          utm_source?: string | null
+          utm_medium?: string | null
+          utm_campaign?: string | null
+          metadata?: Json
+          created_at?: string
+        }
+        Relationships: []
+      }
       platform_settings: {
         Row: {
           id: boolean
