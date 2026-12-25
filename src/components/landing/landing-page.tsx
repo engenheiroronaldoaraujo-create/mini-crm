@@ -146,9 +146,9 @@ const PASSOS = [
 
 const FAQ = [
   {
-    pergunta: "Preciso contratar alguma IA ou API separada?",
+    pergunta: "Preciso contratar alguma IA, API ou telefonia separada?",
     resposta:
-      "Não. A IA é nativa da Fluana e configurada na implantação: provedor, modelos e limites são responsabilidade da plataforma. Você só ajusta comportamento, base de conhecimento e horários.",
+      "Para o chat, não: a IA de texto e áudio no WhatsApp é nativa da Fluana, já configurada e sem custo extra dentro da franquia de conversas do plano. Para voz por telefone, sim: você contrata e conecta à Fluana um provedor de IA de voz e uma telefonia SIP — pode ser o seu provedor atual ou um parceiro indicado pela Fluana. Esses custos de terceiros (provedor de voz, telefonia SIP e, quando aplicável, Cloud API oficial da Meta) são pagos por você direto ao provedor, sem repasse pela Fluana. A Fluana configura o agente e o fluxo na implantação, e conectar WhatsApp e SIP não tem taxa de configuração.",
   },
   {
     pergunta: "A IA substitui minha equipe?",
@@ -158,7 +158,7 @@ const FAQ = [
   {
     pergunta: "Consigo manter meu número atual?",
     resposta:
-      "Sim. A implantação é assistida: conectamos seu número/WhatsApp e, se usar telefonia, o tronco SIP da sua operação, sem você precisar configurar nada técnico.",
+      "Em geral, sim. Quem já tem número ou tronco SIP mantém e conecta à Fluana; quem ainda não tem pode contratar pelo parceiro indicado pela Fluana ou por outro provedor. Na demonstração, validamos o canal e o provedor antes de qualquer mudança — a configuração do agente e do fluxo é da Fluana, na implantação.",
   },
   {
     pergunta: "E se o cliente não responde no WhatsApp?",
@@ -208,10 +208,10 @@ const PLANOS = [
     itens: [
       "8 usuários · 1 workspace",
       "1.500 conversas de IA por mês",
-      "2 agentes ativos (chat + voz) · 3 funis",
+      "2 agentes ativos (chat + voz)* · 3 funis",
       "2 números de WhatsApp",
-      "Telefonia SIP + discador power-assistido",
-      "Transferência ao vivo para o consultor",
+      "Telefonia SIP* + discador power-assistido*",
+      "Transferência ao vivo para o consultor*",
       "Relatórios de campanha e ROI",
       "Gravações por 6 meses",
     ],
@@ -226,7 +226,7 @@ const PLANOS = [
     itens: [
       "15 usuários · 3 workspaces",
       "4.000 conversas de IA por mês",
-      "4 agentes ativos · funis ilimitados",
+      "4 agentes ativos* · funis ilimitados",
       "3 números de WhatsApp",
       "Tudo do Profissional",
       "Auditoria completa da operação",
@@ -351,7 +351,7 @@ export function LandingPage() {
               </Button>
             </div>
             <p className="mt-4 text-sm text-slate-300">
-              Implantação assistida · IA nativa configurada pela Fluana · Humano
+              Implantação assistida · IA de chat nativa, configurada pela Fluana · Humano
               assume quando o cliente pede
             </p>
           </div>
@@ -609,7 +609,7 @@ export function LandingPage() {
           Preço claro, sem surpresa na franquia
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-center text-slate-600">
-          IA nativa configurada pela Fluana, franquia de conversas de IA visível
+          IA de chat nativa, configurada pela Fluana, franquia de conversas de IA visível
           no seu painel e implantação conforme o plano. A conversa por áudio no
           WhatsApp entra em todos os planos, dentro da mesma franquia de
           conversas — sem franquia separada de minutos.
@@ -663,14 +663,15 @@ export function LandingPage() {
             </div>
           ))}
         </div>
-        <p className="mx-auto mt-6 max-w-3xl text-center text-xs leading-relaxed text-slate-500">
-          Precisa passar da franquia? Pacotes extras sob demanda (ex.: +500
-          conversas de IA por R$ 99/mês, usuário ou número de WhatsApp
-          adicional) — ativação manual pela Fluana, nada cobrado
-          automaticamente. Plano mensal sem fidelidade; plano anual com
+        <p className="mx-auto mt-6 max-w-3xl text-center text-xs leading-relaxed text-slate-600">
+          * WhatsApp e SIP sem taxa de configuração. A IA de chat é nativa e
+          entra na franquia do plano. Para voz por telefone, você contrata e
+          conecta um provedor de IA de voz e uma telefonia SIP (o seu ou um
+          parceiro indicado); custos de terceiros são pagos direto ao
+          provedor. Demais canais e integrações são módulos pagos. Pacotes
+          extras (ex.: +500 conversas por R$ 99/mês) são ativados manualmente
+          pela Fluana. Plano mensal sem fidelidade; plano anual com
           fidelidade de 12 meses (multa proporcional em caso de cancelamento).
-          Voz por telefone (SIP) e Cloud API oficial da Meta são configurados
-          pela sua empresa, com custo do provedor por sua conta.
         </p>
       </section>
 
