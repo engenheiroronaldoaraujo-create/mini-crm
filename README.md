@@ -163,6 +163,7 @@ Acesse [http://localhost:3000](http://localhost:3000) no seu navegador.
 - ✅ **WhatsApp (Evolution):** central de conversas com realtime, status de entrega, handoff para humano e opt-out centralizado
 - ✅ **Ligações com IA:** agente de voz (Asterisk + Gemini Live) com gravação, transcrição, qualificação do lead e base de conhecimento do agente
 - ✅ **Agentes de IA configuráveis** pela tela `/agentes`, com versões e auditoria das alterações
+- ✅ **IA nativa da plataforma:** proprietário configura provedor, chave criptografada, modelos e teto global em `/plataforma`; workspaces configuram apenas comportamento, canais, agenda e franquias em `/configuracoes`
 
 ## 📱 Responsividade
 

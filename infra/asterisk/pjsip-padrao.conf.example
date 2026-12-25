@@ -1,0 +1,69 @@
+; Novos troncos de workspace são gerados pelo serviço de voz em
+; ${ASTERISK_PJSIP_DIR}/ws-<workspace>.conf a partir de workspace_telephony_configs.
+; Este arquivo documenta apenas os templates globais esperados e o transporte WebRTC.
+
+; ---- Transportes globais (uma vez) ----
+[transport-udp]
+type=transport
+protocol=udp
+bind=0.0.0.0:5060
+external_media_address=<IP_PUBLICO>
+external_signaling_address=<IP_PUBLICO>
+
+[transport-tcp]
+type=transport
+protocol=tcp
+bind=0.0.0.0:5060
+
+[transport-tls]
+type=transport
+protocol=tls
+bind=0.0.0.0:5061
+cert_file=/etc/asterisk/keys/sip.crt
+priv_key_file=/etc/asterisk/keys/sip.key
+method=tlsv1_2
+
+; ---- Transporte WebRTC/WSS para o softphone do CRM ----
+[transport-wss]
+type=transport
+protocol=wss
+bind=0.0.0.0:8089
+cert_file=/etc/asterisk/keys/sip.crt
+priv_key_file=/etc/asterisk/keys/sip.key
+method=tlsv1_2
+external_media_address=<IP_PUBLICO>
+external_signaling_address=<IP_PUBLICO>
+
+; ---- Template de endpoint WebRTC (um por consultor) ----
+; O serviço de voz NÃO gera estes endpoints automaticamente: crie o endpoint do
+; consultor com este modelo e cadastre-o como destino tipo "webrtc".
+[consultor-webrtc](!)
+type=endpoint
+transport=transport-wss
+context=atendatop-outbound
+disallow=all
+allow=opus
+allow=PCMU
+allow=PCMA
+dtmf_mode=rfc4733
+rtp_symmetric=yes
+force_rport=yes
+rewrite_contact=yes
+direct_media=no
+webrtc=yes
+
+; Exemplo concreto (substituir usuário/senha):
+[consultor01](consultor-webrtc)
+aor=consultor01
+auth=consultor01-auth
+
+[consultor01-auth]
+type=auth
+auth_type=userpass
+username=consultor01
+password=TROCAR_POR_SENHA_DO_RAMAL
+
+[consultor01]
+type=aor
+max_contacts=5
+remove_existing=yes

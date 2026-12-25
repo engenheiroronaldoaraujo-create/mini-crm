@@ -2,12 +2,13 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, FileBarChart, Users, LogOut, MessagesSquare, Bot, Gauge, CalendarDays, PhoneCall, BarChart3, Settings2 } from "lucide-react"
+import { LayoutDashboard, FileBarChart, Users, LogOut, MessagesSquare, Bot, Gauge, CalendarDays, PhoneCall, BarChart3, Settings2, ShieldCheck } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { useToast } from "@/hooks/use-toast"
 import { useEquipe, ROTULOS_PAPEL } from "@/hooks/use-equipe"
+import { usePlatformOwner } from "@/hooks/use-platform-owner"
 import { cn } from "@/lib/utils"
 
 const navItems = [
@@ -20,7 +21,7 @@ const navItems = [
   { href: "/relatorios", label: "Relatórios", icon: FileBarChart },
   { href: "/uso", label: "Uso e auditoria", icon: Gauge },
   { href: "/equipe", label: "Equipe", icon: Users },
-  { href: "/implantacao", label: "Implantação", icon: Settings2 },
+  { href: "/configuracoes", label: "Configurações", icon: Settings2 },
 ]
 
 export function Sidebar() {
@@ -28,6 +29,13 @@ export function Sidebar() {
   const router = useRouter()
   const { toast } = useToast()
   const { usuario, workspace, papel } = useEquipe()
+  const { data: isPlatformOwner = false } = usePlatformOwner()
+  const itensNavegacao = isPlatformOwner
+    ? [
+        ...navItems,
+        { href: "/plataforma", label: "Plataforma", icon: ShieldCheck },
+      ]
+    : navItems
 
   const iniciais = (usuario?.email ?? "?").slice(0, 2).toUpperCase()
 
@@ -54,7 +62,7 @@ export function Sidebar() {
         </p>
         <p className="eyebrow px-3 pb-2">CRM</p>
         <nav className="space-y-1">
-          {navItems.map((item) => {
+          {itensNavegacao.map((item) => {
             const Icon = item.icon
             const isActive = pathname === item.href
             return (

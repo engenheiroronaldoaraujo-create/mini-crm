@@ -155,6 +155,25 @@ Vercel (produção/preview/development):
 
 ## Pendências
 
-- Transferência de chamada ao vivo para humano.
-- Discagem em lote com controle de concorrência por tronco.
+- Transferência de chamada ao vivo para humano: **implementada** via AMI Bridge (callback, extensão SIP e WebRTC — ver seção abaixo).
+- Discagem em lote com controle de concorrência por tronco: **implementada** como campanhas power-assistidas com fila persistente (`call_campaigns`/`call_campaign_leads` + RPC `claim_next_call_job`).
 - Rotacionar credenciais SIP/Gemini expostas em chat.
+
+## Telefonia SIP padrão e discador power-assistido
+
+- Cada workspace configura o próprio tronco em **Configurações → Telefonia SIP** (`workspace_telephony_configs`, senha criptografada). Campos padrão PJSIP: host, porta, transporte (UDP/TCP/TLS), usuário/autenticação, caller ID, DID, codecs, DTMF e regra de discagem.
+- O `servico-voz` sincroniza os endpoints para `${ASTERISK_PJSIP_DIR}/ws-<workspace>.conf`, recarrega o `res_pjsip` via AMI e registra o status em `registration_status`. Sem `ASTERISK_PJSIP_DIR`, usa o endpoint global legado `SIP_ENDPOINT`.
+- Campanhas (`/ligacoes` → Discador) disca um lead por vez por padrão (`concurrency` configurável), respeita janela de horário/fuso, opt-out global, tentativas com backoff (30 min → 2 h → 1 dia) e pode ser pausada/retomada/cancelada.
+- Toda tentativa nasce como `call_records` (`queued/dialing/answered/completed/…`) com `agent_id`, `campaign_id`, caller ID, tronco e custos separados (`telecom_cost_usd`, `ai_cost_usd`); eventos técnicos em `call_events`.
+
+## Transferência ao vivo para humano
+
+Destinos em Configurações → Destinos de transferência (`transfer_targets`), por prioridade:
+
+| Tipo | Como funciona |
+|---|---|
+| `callback` | Origina para o celular do consultor pelo tronco do workspace e faz bridge com o cliente |
+| `extensao` | Origina para `PJSIP/<ramal>@<endpoint>` (PABX do cliente ou endpoint interno) |
+| `webrtc` | Origina para o endpoint WebRTC do consultor; o softphone no CRM (`/ligacoes`) toca e atende no navegador (requer `NEXT_PUBLIC_SIP_WS_URL`/`NEXT_PUBLIC_SIP_DOMAIN` e transporte WSS — ver `infra/asterisk/`) |
+
+A IA usa a ferramenta `transferir_humano`; sucesso encerra a sessão de IA e marca a chamada como `transferred`. Falha de atendimento do consultor destrói a bridge e devolve erro para a IA seguir/reagendar. O endpoint interno `POST /transfer` (token do serviço) permite o mesmo fluxo pelo CRM.

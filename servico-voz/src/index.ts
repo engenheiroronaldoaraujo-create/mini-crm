@@ -2,7 +2,7 @@ import net from "node:net";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createDecipheriv, createHash } from "node:crypto";
 import { GoogleGenAI, Modality, Type } from "@google/genai";
 
 const PORT = Number(process.env.VOICE_PORT || 9090);
@@ -19,6 +19,10 @@ const OUTGOING_STAGING = path.join(OUTGOING_DIR, ".staging");
 const ASTERISK_UID = Number(process.env.ASTERISK_UID || 1000);
 const ASTERISK_GID = Number(process.env.ASTERISK_GID || 1000);
 const SIP_ENDPOINT = process.env.SIP_ENDPOINT || "sobreip-endpoint";
+const PJSIP_CONFIG_DIR = process.env.ASTERISK_PJSIP_DIR || "";
+const WORKER_ID =
+  process.env.VOICE_WORKER_ID || `${process.env.HOSTNAME || "voice"}-${randomUUID().slice(0, 8)}`;
+const CAMPAIGN_POLL_MS = Number(process.env.VOICE_CAMPAIGN_POLL_MS || 5000);
 const VOICE_API_TOKEN = process.env.VOICE_API_TOKEN || "";
 const AMI_HOST = process.env.ASTERISK_AMI_HOST || "";
 const AMI_PORT = Number(process.env.ASTERISK_AMI_PORT || 5038);
@@ -57,9 +61,92 @@ type MetaChamada = {
   workspaceId?: string;
   nome?: string;
   empresa?: string;
+  agentId?: string;
+  campaignId?: string;
+  campaignLeadId?: string;
+  attemptNumber?: number;
+  telephonyConfigId?: string;
+  sipEndpoint?: string;
+  callerId?: string;
+  dialedNumber?: string;
+  mode?: string;
+  maxAttempts?: number;
+  transferida?: boolean;
+  optOut?: boolean;
 };
 
 const chamadasMeta = new Map<string, MetaChamada>();
+const chamadasAtivasControle = new Map<
+  string,
+  { pararIa: () => void; meta: MetaChamada }
+>();
+const campanhasEmAndamento = new Set<string>();
+
+interface ConfigTelefonia {
+  id: string;
+  workspace_id: string;
+  sip_host: string;
+  sip_port: number;
+  transport: string;
+  sip_username: string;
+  auth_username: string | null;
+  password_ciphertext: string;
+  caller_id: string | null;
+  endpoint_name: string;
+  codecs: string[];
+  dtmf_mode: string;
+  dial_strip_country: boolean;
+  dial_prefix: string | null;
+  concurrent_channels: number;
+  active: boolean;
+}
+
+const cacheTelefonia = new Map<string, { config: ConfigTelefonia | null; em: number }>();
+
+function descriptografarSegredo(valor: string | null | undefined): string | null {
+  if (!valor) return null;
+  const segredoBase =
+    process.env.SETTINGS_ENCRYPTION_KEY ||
+    process.env.SUPABASE_SERVICE_KEY ||
+    "";
+  if (!segredoBase) return null;
+  try {
+    const [versao, ivB64, tagB64, cifraB64] = valor.split(":");
+    if (versao !== "v1" || !ivB64 || !tagB64 || !cifraB64) return null;
+    const chave = createHash("sha256")
+      .update(`atendatop:settings:v1:${segredoBase}`)
+      .digest();
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      chave,
+      Buffer.from(ivB64, "base64")
+    );
+    decipher.setAuthTag(Buffer.from(tagB64, "base64"));
+    return Buffer.concat([
+      decipher.update(Buffer.from(cifraB64, "base64")),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+function numeroDiscagemComConfig(
+  valor: string | null | undefined,
+  config: ConfigTelefonia | null
+): string {
+  let digitos = (valor ?? "").replace(/\D/g, "");
+  if (config?.dial_strip_country && digitos.startsWith("55") && digitos.length > 11) {
+    digitos = digitos.slice(2);
+  }
+  if (!config) {
+    // Legado SobreIP: formato nacional sem 55/0.
+    if (digitos.startsWith("55") && digitos.length > 11) digitos = digitos.slice(2);
+    if (digitos.startsWith("0") && digitos.length > 10) digitos = digitos.slice(1);
+  }
+  const prefixo = (config?.dial_prefix ?? "").replace(/[^\d*+#]/g, "");
+  return `${prefixo}${digitos}`;
+}
 
 function toInt16(buffer: Buffer): number[] {
   const amostras: number[] = [];
@@ -301,6 +388,9 @@ type ItemFilaChamada = {
   discagem: string;
   tentativas: number;
   conectada?: boolean;
+  endpoint?: string;
+  callerId?: string;
+  campaignLeadId?: string;
 };
 
 const filaChamadas: ItemFilaChamada[] = [];
@@ -351,8 +441,11 @@ function prepararSpool() {
 
 function escreverCallFile(item: ItemFilaChamada) {
   prepararSpool();
+  const endpoint = item.endpoint || SIP_ENDPOINT;
+  const callerLimpo = (item.callerId || "").replace(/[^\d+]/g, "");
   const conteudo = [
-    `Channel: PJSIP/${item.discagem}@${SIP_ENDPOINT}`,
+    `Channel: PJSIP/${item.discagem}@${endpoint}`,
+    ...(callerLimpo ? [`CallerID: "AtendaTop" <${callerLimpo}>`] : []),
     "WaitTime: 40",
     "MaxRetries: 0",
     "Application: AudioSocket",
@@ -384,6 +477,55 @@ function escreverCallFile(item: ItemFilaChamada) {
   }, 60_000);
 }
 
+async function concluirItemCampanhaSemResposta(
+  item: ItemFilaChamada,
+  resultado: string
+): Promise<void> {
+  const meta = chamadasMeta.get(item.callId.toLowerCase());
+  if (!meta?.campaignLeadId || !meta.workspaceId) return;
+  const tentativa = meta.attemptNumber || item.tentativas || 1;
+  const maxTentativas = meta.maxAttempts || 3;
+  const deveReagendar = tentativa < maxTentativas;
+  const backoffMin = tentativa <= 1 ? 30 : tentativa === 2 ? 120 : 1440;
+  try {
+    await sbFetch(
+      `call_records?id=eq.${item.callId}&workspace_id=eq.${meta.workspaceId}`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          status: resultado === "busy" ? "busy" : "no_answer",
+          resultado,
+          hangup_cause: resultado,
+        }),
+      }
+    );
+    await registrarEventoChamada(meta.workspaceId, item.callId, resultado, {
+      tentativa,
+    });
+    await sbFetch(
+      `call_campaign_leads?id=eq.${meta.campaignLeadId}&workspace_id=eq.${meta.workspaceId}`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          status: deveReagendar
+            ? "scheduled"
+            : resultado === "busy"
+              ? "busy"
+              : "no_answer",
+          next_attempt_at: new Date(Date.now() + backoffMin * 60000).toISOString(),
+          last_call_id: item.callId,
+          last_result: resultado,
+          updated_at: new Date().toISOString(),
+        }),
+      }
+    );
+  } catch (erro) {
+    console.error("VOZ: falha ao concluir tentativa sem resposta", erro);
+  }
+}
+
 function liberarFila(callId: string, motivo: string) {
   const id = callId.toLowerCase();
   if (chamadaEmAndamento !== id) return;
@@ -397,8 +539,22 @@ function liberarFila(callId: string, motivo: string) {
 
   const deveRetentar =
     item &&
+    !item.campaignLeadId &&
     !item.conectada &&
     item.tentativas < MAX_TENTATIVAS;
+
+  if (item && item.campaignLeadId && !item.conectada) {
+    void concluirItemCampanhaSemResposta(item, "no_answer");
+  } else if (item && !item.conectada && !item.campaignLeadId) {
+    void sbFetch(
+      `call_records?id=eq.${item.callId}`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ status: "no_answer", resultado: "nao_atendeu" }),
+      }
+    ).catch(() => undefined);
+  }
 
   if (deveRetentar && item) {
     console.log(
@@ -460,6 +616,109 @@ function processarFila() {
   }, ESPERA_ATENDIMENTO_MS);
 }
 
+async function processarCampanhas(): Promise<void> {
+  if (chamadaEmAndamento || filaChamadas.length || campanhasEmAndamento.size > 0) return;
+  if (!SUPABASE_URL || !SERVICE_KEY) return;
+  let claimedLeadId: string | null = null;
+  let claimedWorkspaceId: string | null = null;
+  try {
+    const jobs = (await sbFetch("rpc/claim_next_call_job", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ p_worker: WORKER_ID }),
+    })) as Array<{
+      campaign_lead_id: string;
+      campaign_id: string;
+      workspace_id: string;
+      lead_id: string | null;
+      phone: string;
+      mode: string;
+      agent_id: string | null;
+      telephony_config_id: string | null;
+      caller_id: string | null;
+      attempt_number: number;
+      max_attempts: number;
+      concurrency: number;
+    }>;
+    const job = jobs?.[0];
+    if (!job) return;
+    claimedLeadId = job.campaign_lead_id;
+    claimedWorkspaceId = job.workspace_id;
+
+    const config = await buscarConfigTelefonia(job.workspace_id);
+    if (config) await sincronizarTelefonia(job.workspace_id).catch(() => undefined);
+    const discagem = numeroDiscagemComConfig(job.phone, config);
+    const telefone = normalizarTelefone(job.phone);
+    let nome: string | undefined;
+    let empresa: string | undefined;
+    if (job.lead_id) {
+      const leads = (await sbFetch(
+        `leads?select=id,name,company&workspace_id=eq.${job.workspace_id}&id=eq.${job.lead_id}&limit=1`
+      )) as Array<{ name: string; company: string | null }>;
+      nome = leads?.[0]?.name;
+      empresa = leads?.[0]?.company || undefined;
+    }
+    const callId = randomUUID();
+    const meta: MetaChamada = {
+      telefone,
+      direcao: "ativa",
+      leadId: job.lead_id || undefined,
+      workspaceId: job.workspace_id,
+      nome,
+      empresa,
+      agentId: job.agent_id || undefined,
+      campaignId: job.campaign_id,
+      campaignLeadId: job.campaign_lead_id,
+      attemptNumber: job.attempt_number,
+      telephonyConfigId: job.telephony_config_id || config?.id,
+      sipEndpoint: config?.endpoint_name || SIP_ENDPOINT,
+      callerId: job.caller_id || config?.caller_id || undefined,
+      dialedNumber: discagem,
+      mode: job.mode,
+      maxAttempts: job.max_attempts,
+    };
+    chamadasMeta.set(callId.toLowerCase(), meta);
+    campanhasEmAndamento.add(callId.toLowerCase());
+    await sbFetch(`call_campaign_leads?id=eq.${job.campaign_lead_id}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ last_call_id: callId, updated_at: new Date().toISOString() }),
+    }).catch(() => undefined);
+    await atualizarOuCriarRegistroInicio(meta, callId, "dialing");
+    filaChamadas.push({
+      callId,
+      telefone,
+      discagem,
+      tentativas: 0,
+      conectada: false,
+      endpoint: meta.sipEndpoint,
+      callerId: meta.callerId,
+      campaignLeadId: job.campaign_lead_id,
+    });
+    console.log(
+      `VOZ: campanha ${job.campaign_id} lead ${job.campaign_lead_id} tentativa ${job.attempt_number}/${job.max_attempts} -> ${discagem}`
+    );
+    processarFila();
+  } catch (erro) {
+    console.error("VOZ: falha ao processar campanha", erro);
+    if (claimedLeadId && claimedWorkspaceId) {
+      await sbFetch(
+        `call_campaign_leads?id=eq.${claimedLeadId}&workspace_id=eq.${claimedWorkspaceId}`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({
+            status: "scheduled",
+            next_attempt_at: new Date(Date.now() + 60000).toISOString(),
+            last_error: erro instanceof Error ? erro.message.slice(0, 500) : "falha no worker",
+            updated_at: new Date().toISOString(),
+          }),
+        }
+      ).catch(() => undefined);
+    }
+  }
+}
+
 const metaServer = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", "http://localhost");
 
@@ -475,6 +734,8 @@ const metaServer = http.createServer(async (req, res) => {
       textModel: TEXT_MODEL,
       queued: filaChamadas.length,
       active: chamadaEmAndamento,
+      campaignActive: [...campanhasEmAndamento],
+      workerId: WORKER_ID,
     });
     return;
   }
@@ -516,25 +777,32 @@ const metaServer = http.createServer(async (req, res) => {
     try {
       const corpo = await lerJson(req);
       const telefone = normalizarTelefone(corpo.telefone);
-      const discagem = numeroDiscagem(corpo.telefone);
-      if (telefone.length < 12 || telefone.length > 13 || discagem.length < 10 || discagem.length > 11) {
-        responder(400, { erro: "telefone inválido" });
-        return;
-      }
       const workspaceId = String(corpo.workspace_id || WORKSPACE_ID || "");
       if (!workspaceId) {
         responder(400, { erro: "workspace_id obrigatório" });
         return;
       }
+      const configTel = await buscarConfigTelefonia(workspaceId);
+      const discagem = numeroDiscagemComConfig(corpo.telefone, configTel);
+      if (telefone.length < 12 || telefone.length > 13 || discagem.replace(/\D/g, "").length < 10 || discagem.replace(/\D/g, "").length > 13) {
+        responder(400, { erro: "telefone inválido" });
+        return;
+      }
       const callId = randomUUID();
-      chamadasMeta.set(callId.toLowerCase(), {
+      const meta: MetaChamada = {
         telefone,
         direcao: "ativa",
         leadId: corpo.lead_id ? String(corpo.lead_id) : undefined,
         workspaceId,
         nome: corpo.nome ? String(corpo.nome) : undefined,
         empresa: corpo.empresa ? String(corpo.empresa) : undefined,
-      });
+        telephonyConfigId: configTel?.id,
+        sipEndpoint: configTel?.endpoint_name || SIP_ENDPOINT,
+        callerId: corpo.caller_id ? String(corpo.caller_id) : configTel?.caller_id || undefined,
+        dialedNumber: discagem,
+      };
+      chamadasMeta.set(callId.toLowerCase(), meta);
+      void atualizarOuCriarRegistroInicio(meta, callId, "queued");
 
       filaChamadas.push({
         callId,
@@ -542,6 +810,8 @@ const metaServer = http.createServer(async (req, res) => {
         discagem,
         tentativas: 0,
         conectada: false,
+        endpoint: meta.sipEndpoint,
+        callerId: meta.callerId,
       });
       console.log(
         `VOZ: ligação ${callId} na fila -> ${discagem} (pendentes=${filaChamadas.length})`
@@ -560,6 +830,95 @@ const metaServer = http.createServer(async (req, res) => {
       console.error("VOZ: falha ao enfileirar ligação", erro);
       responder(500, {
         erro: erro instanceof Error ? erro.message : "falha ao enfileirar ligação",
+      });
+    }
+    return;
+  }
+
+  if (url.pathname === "/telephony/sync" || url.pathname === "/telephony/test") {
+    if (req.method !== "POST") {
+      responder(405, { erro: "método não permitido" });
+      return;
+    }
+    const recebido = (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+    if (!VOICE_API_TOKEN || recebido !== VOICE_API_TOKEN) {
+      responder(401, { erro: "não autorizado" });
+      return;
+    }
+    try {
+      const corpo = await lerJson(req);
+      const workspaceId = String(corpo.workspace_id || "");
+      const resultado = await sincronizarTelefonia(workspaceId || undefined);
+      if (resultado.erro) {
+        responder(502, { erro: resultado.erro, synced: resultado.synced });
+        return;
+      }
+      let registroOk = false;
+      if (url.pathname === "/telephony/test" && workspaceId) {
+        const config = await buscarConfigTelefonia(workspaceId, true);
+        if (config) {
+          const respostaAmi = await amiAcao("PJSIPShowEndpoint", {
+            Endpoint: config.endpoint_name,
+          });
+          registroOk = respostaAmi?.Response === "Success";
+          await sbFetch(
+            `workspace_telephony_configs?id=eq.${config.id}&workspace_id=eq.${workspaceId}`,
+            {
+              method: "PATCH",
+              headers: { Prefer: "return=minimal" },
+              body: JSON.stringify({
+                registration_status: registroOk ? "registered" : "syncing",
+                last_checked_at: new Date().toISOString(),
+                last_test_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              }),
+            }
+          ).catch(() => undefined);
+        }
+      }
+      responder(200, { ok: true, synced: resultado.synced, endpointOk: registroOk });
+    } catch (erro) {
+      responder(500, {
+        erro: erro instanceof Error ? erro.message : "falha na telefonia",
+      });
+    }
+    return;
+  }
+
+  if (url.pathname === "/transfer") {
+    if (req.method !== "POST") {
+      responder(405, { erro: "método não permitido" });
+      return;
+    }
+    const recebido = (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+    if (!VOICE_API_TOKEN || recebido !== VOICE_API_TOKEN) {
+      responder(401, { erro: "não autorizado" });
+      return;
+    }
+    try {
+      const corpo = await lerJson(req);
+      const callId = String(corpo.call_id || "").toLowerCase();
+      const controle = chamadasAtivasControle.get(callId);
+      const meta = controle?.meta || chamadasMeta.get(callId);
+      if (!meta?.workspaceId) {
+        responder(404, { erro: "chamada ativa não encontrada" });
+        return;
+      }
+      const resultado = await executarTransferenciaHumano({
+        uuid: callId,
+        workspaceId: meta.workspaceId || WORKSPACE_ID,
+        meta,
+        tipoPreferido: corpo.tipo ? String(corpo.tipo) : undefined,
+      });
+      if (!resultado.ok) {
+        responder(502, { erro: resultado.erro || "falha na transferência" });
+        return;
+      }
+      controle?.pararIa();
+      responder(200, { ok: true, destinoTipo: resultado.destinoTipo, destino: resultado.destino });
+    } catch (erro) {
+      responder(500, {
+        erro: erro instanceof Error ? erro.message : "falha na transferência",
       });
     }
     return;
@@ -585,6 +944,513 @@ async function sbFetch(caminho: string, init: RequestInit = {}) {
   if (!resposta.ok) throw new Error(await resposta.text());
   const texto = await resposta.text();
   return texto ? JSON.parse(texto) : null;
+}
+
+interface AmiMensagem {
+  campos: Record<string, string>;
+}
+
+function executarAmi(
+  acoes: Array<Record<string, string>>,
+  timeoutMs = 8000
+): Promise<{ respostas: Map<string, Record<string, string>>; eventos: Array<Record<string, string>> }> {
+  return new Promise((resolve) => {
+    const respostas = new Map<string, Record<string, string>>();
+    const eventos: Array<Record<string, string>> = [];
+    if (!AMI_HOST || !AMI_USER || !AMI_SECRET) {
+      resolve({ respostas, eventos });
+      return;
+    }
+    let buffer = "";
+    let logado = false;
+    let finalizado = false;
+    const ids = new Set(
+      acoes.map((acao, indice) => acao.ActionID || `atd-${indice}-${randomUUID().slice(0, 8)}`)
+    );
+    const conexao = net.createConnection({ host: AMI_HOST, port: AMI_PORT });
+    const finalizar = () => {
+      if (finalizado) return;
+      finalizado = true;
+      clearTimeout(limite);
+      try {
+        conexao.write("Action: Logoff\r\n\r\n");
+      } catch {
+        // ignore
+      }
+      conexao.end();
+      setTimeout(() => conexao.destroy(), 100);
+      resolve({ respostas, eventos });
+    };
+    const limite = setTimeout(finalizar, timeoutMs);
+
+    const montar = (campos: Array<[string, string]>) =>
+      campos.map(([chave, valor]) => `${chave}: ${valor}`).join("\r\n") + "\r\n\r\n";
+
+    const concluirSePronto = () => {
+      const concluidos = new Set<string>();
+      for (const evento of eventos) {
+        const actionId = evento.ActionID || "";
+        if (!ids.has(actionId)) continue;
+        const nomeEvento = evento.Event || "";
+        if (evento.Response || nomeEvento.endsWith("Complete")) {
+          concluidos.add(actionId);
+        }
+      }
+      for (const resposta of respostas.values()) {
+        if (resposta.ActionID && ids.has(resposta.ActionID)) concluidos.add(resposta.ActionID);
+      }
+      // Ações de listagem só terminam no evento Complete; ações simples terminam na Response.
+      const listagens = acoes.filter((acao) =>
+        ["CoreShowChannels", "BridgeListChannels", "PJSIPShowEndpoints"].includes(acao.Action || "")
+      );
+      const completas = listagens.every((acao) => {
+        const actionId = acao.ActionID;
+        return (
+          !actionId ||
+          eventos.some(
+            (evento) =>
+              evento.ActionID === actionId && (evento.Event || "").endsWith("Complete")
+          )
+        );
+      });
+      const simples = acoes
+        .filter(
+          (acao) =>
+            !["CoreShowChannels", "BridgeListChannels", "PJSIPShowEndpoints"].includes(
+              acao.Action || ""
+            )
+        )
+        .every((acao) => {
+          const actionId = acao.ActionID;
+          return !actionId || respostas.has(actionId);
+        });
+      if (completas && simples) finalizar();
+    };
+
+    const processar = (mensagem: string) => {
+      const campos: Record<string, string> = {};
+      for (const linha of mensagem.split(/\r?\n/)) {
+        const indice = linha.indexOf(":");
+        if (indice <= 0) continue;
+        campos[linha.slice(0, indice).trim()] = linha.slice(indice + 1).trim();
+      }
+      if (!logado) {
+        if (campos.Response === "Success") {
+          logado = true;
+          for (const [indice, acao] of acoes.entries()) {
+            const actionId = acao.ActionID || `atd-${indice}-${randomUUID().slice(0, 8)}`;
+            const linhas: Array<[string, string]> = [["Action", acao.Action || ""], ["ActionID", actionId]];
+            for (const [chave, valor] of Object.entries(acao)) {
+              if (chave === "Action" || chave === "ActionID") continue;
+              linhas.push([chave, valor]);
+            }
+            conexao.write(montar(linhas));
+          }
+        } else if (campos.Response === "Error") {
+          finalizar();
+        }
+        return;
+      }
+      eventos.push(campos);
+      if (campos.ActionID && campos.Response) respostas.set(campos.ActionID, campos);
+      concluirSePronto();
+    };
+
+    conexao.on("connect", () => {
+      conexao.write(
+        montar([
+          ["Action", "Login"],
+          ["ActionID", `login-${randomUUID().slice(0, 8)}`],
+          ["Username", AMI_USER],
+          ["Secret", AMI_SECRET],
+          ["Events", "off"],
+        ])
+      );
+    });
+    conexao.on("data", (parte) => {
+      buffer += parte.toString("utf8");
+      let fim = buffer.indexOf("\r\n\r\n");
+      while (fim >= 0) {
+        const mensagem = buffer.slice(0, fim);
+        buffer = buffer.slice(fim + 4);
+        processar(mensagem);
+        fim = buffer.indexOf("\r\n\r\n");
+      }
+    });
+    conexao.on("error", () => finalizar());
+    conexao.on("close", () => finalizar());
+  });
+}
+
+async function amiAcao(
+  action: string,
+  campos: Record<string, string> = {},
+  timeoutMs = 8000
+): Promise<Record<string, string> | null> {
+  const actionId = `atd-${randomUUID().slice(0, 8)}`;
+  const { respostas } = await executarAmi([{ Action: action, ActionID: actionId, ...campos }], timeoutMs);
+  return respostas.get(actionId) ?? null;
+}
+
+async function encontrarCanalPorUuid(uuid: string): Promise<string | null> {
+  const actionId = `list-${randomUUID().slice(0, 8)}`;
+  const { eventos } = await executarAmi(
+    [{ Action: "CoreShowChannels", ActionID: actionId }],
+    6000
+  );
+  for (const evento of eventos) {
+    const dados = evento.ApplicationData || evento.AppData || "";
+    if (evento.ActionID === actionId && dados.includes(uuid)) {
+      return evento.Channel || null;
+    }
+  }
+  return null;
+}
+
+async function buscarConfigTelefonia(
+  workspaceId: string,
+  force = false
+): Promise<ConfigTelefonia | null> {
+  if (!workspaceId || !SUPABASE_URL || !SERVICE_KEY) return null;
+  const cache = cacheTelefonia.get(workspaceId);
+  if (!force && cache && Date.now() - cache.em < 30000) return cache.config;
+  try {
+    const rows = (await sbFetch(
+      `workspace_telephony_configs?select=id,workspace_id,sip_host,sip_port,transport,sip_username,auth_username,password_ciphertext,caller_id,endpoint_name,codecs,dtmf_mode,dial_strip_country,dial_prefix,concurrent_channels,active&workspace_id=eq.${workspaceId}&active=eq.true&limit=1`
+    )) as ConfigTelefonia[];
+    const config = rows?.[0] ?? null;
+    cacheTelefonia.set(workspaceId, { config, em: Date.now() });
+    return config;
+  } catch (erro) {
+    console.error("VOZ: falha ao buscar configuração SIP", erro);
+    return cache?.config ?? null;
+  }
+}
+
+function conteudoPjsip(config: ConfigTelefonia): string {
+  const senha = descriptografarSegredo(config.password_ciphertext) || "";
+  const host = config.sip_host.trim();
+  const porta = Number(config.sip_port || 5060);
+  const transporte = ["udp", "tcp", "tls"].includes(config.transport)
+    ? config.transport
+    : "udp";
+  const transportObj = `transport-${transporte}`;
+  const authUser = config.auth_username || config.sip_username;
+  const codecs = (config.codecs || ["PCMU", "PCMA"]).join(",");
+  const caller = config.caller_id
+    ? `callerid="${config.caller_id}" <${config.caller_id}>`
+    : "";
+  const endpoint = config.endpoint_name;
+  return [
+    `; Gerado automaticamente pelo AtendaTop para o workspace ${config.workspace_id}`,
+    `[${endpoint}]`,
+    "type=endpoint",
+    "context=atendatop-outbound",
+    "disallow=all",
+    `allow=${codecs}`,
+    `transport=${transportObj}`,
+    `aor=${endpoint}`,
+    `auth=${endpoint}-auth`,
+    `outbound_auth=${endpoint}-auth`,
+    `from_user=${config.sip_username}`,
+    `server_uri=sip:${host}:${porta};transport=${transporte}`,
+    `client_uri=sip:${config.sip_username}@${host}:${porta};transport=${transporte}`,
+    ...(caller ? [caller] : []),
+    "dtmf_mode=rfc4733",
+    "rtp_symmetric=yes",
+    "force_rport=yes",
+    "rewrite_contact=yes",
+    "direct_media=no",
+    "",
+    `[${endpoint}-auth]`,
+    "type=auth",
+    "auth_type=userpass",
+    `username=${authUser}`,
+    `password=${senha}`,
+    "",
+    `[${endpoint}]`,
+    "type=aor",
+    `contact=sip:${host}:${porta};transport=${transporte}`,
+    "qualify_frequency=60",
+    "",
+    `[${endpoint}-identify]`,
+    "type=identify",
+    "type=endpoint",
+    `match=${host}`,
+    "",
+  ].join("\n");
+}
+
+async function sincronizarTelefonia(workspaceId?: string): Promise<{ synced: number; erro?: string }> {
+  if (!PJSIP_CONFIG_DIR) {
+    return { synced: 0, erro: "ASTERISK_PJSIP_DIR não configurado no serviço de voz" };
+  }
+  if (!SUPABASE_URL || !SERVICE_KEY) {
+    return { synced: 0, erro: "Supabase não configurado no serviço de voz" };
+  }
+  try {
+    const filtro = workspaceId ? `&workspace_id=eq.${workspaceId}` : "";
+    const configs = (await sbFetch(
+      `workspace_telephony_configs?select=id,workspace_id,sip_host,sip_port,transport,sip_username,auth_username,password_ciphertext,caller_id,endpoint_name,codecs,dtmf_mode,dial_strip_country,dial_prefix,concurrent_channels,active&active=eq.true${filtro}`
+    )) as ConfigTelefonia[];
+    fs.mkdirSync(PJSIP_CONFIG_DIR, { recursive: true });
+    let synced = 0;
+    let alterou = false;
+    for (const config of configs || []) {
+      const destino = path.join(PJSIP_CONFIG_DIR, `${config.endpoint_name}.conf`);
+      const conteudo = conteudoPjsip(config);
+      const atual = fs.existsSync(destino) ? fs.readFileSync(destino, "utf8") : "";
+      if (atual !== conteudo) {
+        const temporario = `${destino}.tmp-${randomUUID().slice(0, 8)}`;
+        fs.writeFileSync(temporario, conteudo, { mode: 0o600 });
+        fs.renameSync(temporario, destino);
+        alterou = true;
+      }
+      synced += 1;
+      cacheTelefonia.set(config.workspace_id, { config, em: Date.now() });
+    }
+    if (alterou) {
+      await amiAcao("CoreReloadModule", { Module: "res_pjsip.so" }, 10000);
+    }
+    return { synced };
+  } catch (erro) {
+    console.error("VOZ: falha ao sincronizar SIP", erro);
+    return { synced: 0, erro: erro instanceof Error ? erro.message : "falha ao sincronizar SIP" };
+  }
+}
+
+async function registrarEventoChamada(
+  workspaceId: string,
+  callId: string,
+  evento: string,
+  detalhe: Record<string, unknown> = {}
+): Promise<void> {
+  if (!workspaceId) return;
+  try {
+    await sbFetch("call_events", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        call_id: callId,
+        evento,
+        detalhe,
+      }),
+    });
+  } catch {
+    // O registro principal não deve falhar por causa do evento técnico.
+  }
+}
+
+async function atualizarOuCriarRegistroInicio(
+  meta: MetaChamada,
+  callId: string,
+  status: string
+): Promise<void> {
+  const workspaceId = meta.workspaceId || WORKSPACE_ID;
+  if (!workspaceId || !SUPABASE_URL || !SERVICE_KEY) return;
+  const payload: Record<string, unknown> = {
+    id: callId,
+    workspace_id: workspaceId,
+    lead_id: meta.leadId || null,
+    agent_id: meta.agentId || null,
+    campaign_id: meta.campaignId || null,
+    campaign_lead_id: meta.campaignLeadId || null,
+    attempt_number: meta.attemptNumber || null,
+    status,
+    trunk_config_id: meta.telephonyConfigId || null,
+    caller_id: meta.callerId || null,
+    dialed_number: meta.dialedNumber || meta.telefone,
+    direcao: meta.direcao || "ativa",
+    telefone: meta.telefone || "desconhecido",
+  };
+  try {
+    const atualizados = (await sbFetch(
+      `call_records?id=eq.${callId}&workspace_id=eq.${workspaceId}`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(payload),
+      }
+    )) as unknown[];
+    if (!atualizados?.length) {
+      await sbFetch("call_records", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(payload),
+      });
+    }
+    await registrarEventoChamada(workspaceId, callId, status, {
+      campanha: meta.campaignId,
+      tentativa: meta.attemptNumber,
+    });
+  } catch (erro) {
+    console.error("VOZ: falha ao registrar início da chamada", erro);
+  }
+}
+
+async function registrarOptout(
+  workspaceId: string,
+  contato: string,
+  motivo = "pedido durante ligacao"
+): Promise<boolean> {
+  if (!workspaceId || !contato) return false;
+  try {
+    await sbFetch("opt_outs", {
+      method: "POST",
+      headers: {
+        Prefer: "return=minimal",
+        "Prefer-Resolution": "ignore-duplicates",
+      },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        canal: "voz",
+        contato,
+        motivo,
+      }),
+    });
+    return true;
+  } catch (erro) {
+    console.error("VOZ: falha ao registrar opt-out", erro);
+    return false;
+  }
+}
+
+async function executarTransferenciaHumano(params: {
+  uuid: string;
+  workspaceId: string;
+  meta: MetaChamada;
+  tipoPreferido?: string;
+}): Promise<{ ok: boolean; erro?: string; destinoTipo?: string; destino?: string }> {
+  const { uuid, workspaceId, meta } = params;
+  if (!workspaceId) return { ok: false, erro: "workspace não identificado" };
+  let destinos: Array<{
+    id: string;
+    tipo: string;
+    rotulo: string;
+    destino: string;
+    endpoint_name: string | null;
+    priority: number;
+  }> = [];
+  try {
+    destinos = (await sbFetch(
+      `transfer_targets?select=id,tipo,rotulo,destino,endpoint_name,priority&workspace_id=eq.${workspaceId}&active=eq.true&order=priority.asc`
+    )) as typeof destinos;
+  } catch (erro) {
+    console.error("VOZ: falha ao buscar destinos de transferência", erro);
+    return { ok: false, erro: "falha ao consultar destinos de transferencia" };
+  }
+  const preferido = params.tipoPreferido
+    ? destinos.find((item) => item.tipo === params.tipoPreferido)
+    : undefined;
+  const alvo = preferido || destinos[0];
+  if (!alvo) return { ok: false, erro: "nenhum destino de transferência configurado" };
+
+  const canalCliente = await encontrarCanalPorUuid(uuid);
+  if (!canalCliente) return { ok: false, erro: "canal do cliente não encontrado no Asterisk" };
+
+  const config = await buscarConfigTelefonia(workspaceId);
+  const endpointTronco = config?.endpoint_name || SIP_ENDPOINT;
+  let channelDestino = "";
+  if (alvo.tipo === "callback") {
+    const discagem = numeroDiscagemComConfig(alvo.destino, config);
+    channelDestino = `PJSIP/${discagem}@${alvo.endpoint_name || endpointTronco}`;
+  } else if (alvo.tipo === "extensao") {
+    channelDestino = alvo.endpoint_name
+      ? `PJSIP/${alvo.destino}@${alvo.endpoint_name}`
+      : `PJSIP/${alvo.destino}`;
+  } else {
+    channelDestino = alvo.endpoint_name
+      ? `PJSIP/${alvo.destino}@${alvo.endpoint_name}`
+      : `PJSIP/${alvo.destino}`;
+  }
+
+  const bridgeId = `atd-${uuid.slice(0, 8)}-${randomUUID().slice(0, 4)}`;
+  const criado = await amiAcao("BridgeCreate", { BridgeId: bridgeId, Type: "basic" });
+  if (!criado || criado.Response !== "Success") {
+    return { ok: false, erro: "falha ao criar bridge de transferencia" };
+  }
+  const origem = await amiAcao("Originate", {
+    Channel: channelDestino,
+    Application: "Bridge",
+    Data: bridgeId,
+    Async: "true",
+    Timeout: "35000",
+    CallerID: meta.callerId ? `"AtendaTop" <${meta.callerId}>` : "",
+  });
+  if (!origem || origem.Response === "Error") {
+    await amiAcao("BridgeDestroy", { BridgeId: bridgeId });
+    return { ok: false, erro: "falha ao originar destino da transferencia" };
+  }
+
+  const prefixoDestino = channelDestino.split("-")[0];
+  const inicio = Date.now();
+  let consultorAtendeu = false;
+  while (Date.now() - inicio < 35000 && !consultorAtendeu) {
+    const actionId = `bridge-${randomUUID().slice(0, 8)}`;
+    const { eventos } = await executarAmi(
+      [{ Action: "BridgeListChannels", ActionID: actionId, BridgeId: bridgeId }],
+      3000
+    );
+    consultorAtendeu = eventos.some(
+      (evento) =>
+        evento.ActionID === actionId &&
+        (evento.Channel || "").startsWith(prefixoDestino) &&
+        ["Up", "Ringing"].includes(evento.State || "") &&
+        (evento.State || "") === "Up"
+    );
+    if (!consultorAtendeu) await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  if (!consultorAtendeu) {
+    await amiAcao("BridgeDestroy", { BridgeId: bridgeId });
+    return { ok: false, erro: "consultor nao atendeu a transferencia" };
+  }
+
+  const adicionado = await amiAcao("BridgeAddChannel", {
+    Channel: canalCliente,
+    BridgeId: bridgeId,
+  });
+  if (!adicionado || adicionado.Response === "Error") {
+    await amiAcao("BridgeDestroy", { BridgeId: bridgeId });
+    return { ok: false, erro: "falha ao conectar cliente ao consultor" };
+  }
+
+  meta.transferida = true;
+  if (meta.campaignLeadId) {
+    await sbFetch(
+      `call_campaign_leads?id=eq.${meta.campaignLeadId}&workspace_id=eq.${workspaceId}`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          status: "completed",
+          last_call_id: uuid,
+          last_result: "transferida_humano",
+          last_error: null,
+          updated_at: new Date().toISOString(),
+        }),
+      }
+    ).catch(() => undefined);
+  }
+  await registrarEventoChamada(workspaceId, uuid, "transferred", {
+    destino_tipo: alvo.tipo,
+    destino: alvo.rotulo,
+    bridge_id: bridgeId,
+  });
+  try {
+    await sbFetch(`call_records?id=eq.${uuid}&workspace_id=eq.${workspaceId}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        status: "transferred",
+        resultado: "transferida_humano",
+        trunk_config_id: meta.telephonyConfigId || null,
+      }),
+    });
+  } catch {
+    // A IA já foi retirada da ponte; o encerramento não deve bloquear.
+  }
+  return { ok: true, destinoTipo: alvo.tipo, destino: alvo.rotulo };
 }
 
 async function enviarGravacao(
@@ -959,6 +1825,17 @@ async function montarPrompt(
   if (lead?.ai_data && Object.keys(lead.ai_data).length) {
     linhas.push(`- Dados já qualificados: ${JSON.stringify(lead.ai_data)}`);
   }
+  try {
+    const cfgs = (await sbFetch(
+      `workspace_settings?select=disclosure_text&workspace_id=eq.${workspaceId}&limit=1`
+    )) as Array<{ disclosure_text: string }>;
+    const aviso = cfgs?.[0]?.disclosure_text?.trim();
+    if (aviso) {
+      linhas.push(`\nCONFORMIDADE: no início da conversa, informe de forma natural: "${aviso}"`);
+    }
+  } catch {
+    // O aviso padrão do prompt continua valendo.
+  }
   const empresaTexto = empresa || "sua empresa";
   if (ativa) {
     linhas.push(
@@ -973,7 +1850,7 @@ async function montarPrompt(
     `\nURA, SETORES E RESPONSÁVEL:\n- Se a ligação for atendida por URA/atendimento eletrônico, ouça as opções com atenção e use a função "enviar_dtmf" para digitar a opção mais adequada. Priorize setores como Comercial, Diretoria, Administrativo, Operações, Manutenção ou Gestão. Use apenas opções que você ouviu; se não houver opção clara, tente "0" para falar com um atendente. A abertura acima deve ser usada quando uma pessoa atender.\n- Se quem atender não for o responsável pelo assunto, pergunte o nome e o telefone de quem é o responsável, além do setor que cuida disso. Use a função "salvar_contato_responsavel" para gravar no card do lead. Não invente nome, telefone ou setor.\n- Se conseguir ser transferida, continue a conversa normalmente com o responsável.`
   );
   linhas.push(
-    `\nOBJETIVO:\n1) Entender o segmento da empresa, tamanho da equipe e principal desafio na gestão.\n2) Apresentar brevemente a AtendaTop e propor uma apresentação/demonstração.\n3) Se o lead tiver interesse, ofereça no máximo 2 horários disponíveis por mensagem e só confirme um horário se o lead aceitar explicitamente. Quando confirmar, repita o dia e a hora para validar.\n4) Quando o assunto terminar, o lead se despedir ou disser que não precisa mais, dê uma despedida curta e chame a função "encerrar_ligacao" para desligar. Se o lead pedir humano, diga que vai transferir e chame a função "encerrar_ligacao".`
+    `\nOBJETIVO:\n1) Entender o segmento da empresa, tamanho da equipe e principal desafio na gestão.\n2) Apresentar brevemente a AtendaTop e propor uma apresentação/demonstração.\n3) Se o lead tiver interesse, ofereça no máximo 2 horários disponíveis por mensagem e só confirme um horário se o lead aceitar explicitamente. Quando confirmar, repita o dia e a hora para validar.\n4) Quando o assunto terminar ou o cliente se despedir, dê uma despedida curta e chame "encerrar_ligacao".\n5) Se o cliente pedir para falar com uma pessoa/humano, anuncie que vai transferir e chame "transferir_humano". Nunca diga que vai transferir e apenas desligar.\n6) Se o cliente pedir para parar, não ligar ou não receber contato, reconheça, chame "registrar_optout" e encerre com uma despedida curta.\n${meta?.mode === "discadora_humano" ? "- Nesta campanha você apenas discadora: após confirmar a pessoa/empresa certa, chame \"transferir_humano\" e não conduza a venda." : ""}`
   );
   if (slots.length) {
     linhas.push(
@@ -1133,23 +2010,62 @@ async function registrarNoCrm(dados: {
 
     const gravacaoUrl = await enviarGravacao(workspaceId, dados.callId, dados.wav);
     const minutos = dados.duracaoS / 60;
-    const custo = Number((minutos * 0.023).toFixed(4));
+    const custoIa = Number((minutos * 0.023).toFixed(6));
+    const custoTelefonia = Number(
+      (minutos * Number(process.env.TELECOM_COST_PER_MIN_USD || 0.004)).toFixed(6)
+    );
+    const custo = Number((custoIa + custoTelefonia).toFixed(6));
+    const resultadoFinal: string = dados.meta?.optOut
+      ? "opt_out"
+      : analise?.resultado || "concluida";
 
-    const registros = (await sbFetch("call_records", {
-      method: "POST",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify({
-        workspace_id: workspaceId,
-        lead_id: leadId,
-        direcao: dados.meta?.direcao || (dados.meta?.leadId ? "ativa" : "receptiva"),
-        telefone,
-        duracao_s: dados.duracaoS,
-        gravacao_url: gravacaoUrl,
-        resultado: analise?.resultado || "concluida",
-        custo_usd: custo,
-      }),
-    })) as Array<{ id: string }>;
-    const callRecordId = registros?.[0]?.id;
+    const payloadRegistro: Record<string, unknown> = {
+      id: dados.callId,
+      workspace_id: workspaceId,
+      lead_id: leadId,
+      agent_id: dados.meta?.agentId || null,
+      campaign_id: dados.meta?.campaignId || null,
+      campaign_lead_id: dados.meta?.campaignLeadId || null,
+      attempt_number: dados.meta?.attemptNumber || null,
+      status: dados.meta?.optOut ? "completed" : "completed",
+      trunk_config_id: dados.meta?.telephonyConfigId || null,
+      caller_id: dados.meta?.callerId || null,
+      dialed_number: dados.meta?.dialedNumber || telefone,
+      direcao: dados.meta?.direcao || (dados.meta?.leadId ? "ativa" : "receptiva"),
+      telefone,
+      duracao_s: dados.duracaoS,
+      gravacao_url: gravacaoUrl,
+      resultado: resultadoFinal,
+      custo_usd: custo,
+      telecom_cost_usd: custoTelefonia,
+      ai_cost_usd: custoIa,
+    };
+    let callRecordId: string | null = null;
+    try {
+      const atualizados = (await sbFetch(
+        `call_records?id=eq.${dados.callId}&workspace_id=eq.${workspaceId}`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify(payloadRegistro),
+        }
+      )) as Array<{ id: string }>;
+      callRecordId = atualizados?.[0]?.id ?? null;
+    } catch {
+      // Segue para criação abaixo.
+    }
+    if (!callRecordId) {
+      const registros = (await sbFetch("call_records", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(payloadRegistro),
+      })) as Array<{ id: string }>;
+      callRecordId = registros?.[0]?.id ?? null;
+    }
+    await registrarEventoChamada(workspaceId, dados.callId, "completed", {
+      resultado: resultadoFinal,
+      duracao_s: dados.duracaoS,
+    });
 
     if (callRecordId) {
       const transcricoes: Record<string, unknown>[] = [];
@@ -1263,6 +2179,70 @@ async function registrarNoCrm(dados: {
       });
     }
 
+    if (dados.meta?.campaignLeadId) {
+      try {
+        const tentativa = dados.meta.attemptNumber || 1;
+        const maxTentativas = Number(
+          (dados.meta as MetaChamada & { maxAttempts?: number }).maxAttempts || 3
+        );
+        const retryable = ["no_answer", "busy", "failed", "voicemail", "outro", "concluida"].includes(
+          resultadoFinal
+        );
+        const deveReagendar = !dados.meta.optOut && retryable && tentativa < maxTentativas;
+        const backoffMin = tentativa <= 1 ? 30 : tentativa === 2 ? 120 : 1440;
+        const patchCampanha: Record<string, unknown> = {
+          last_call_id: dados.callId,
+          last_result: resultadoFinal,
+          last_error: null,
+          updated_at: new Date().toISOString(),
+        };
+        if (dados.meta.optOut) {
+          patchCampanha.status = "opt_out";
+        } else if (deveReagendar) {
+          patchCampanha.status = "scheduled";
+          patchCampanha.next_attempt_at = new Date(
+            Date.now() + backoffMin * 60000
+          ).toISOString();
+          await sbFetch("automation_executions", {
+            method: "POST",
+            headers: {
+              Prefer: "return=minimal",
+              "Prefer-Resolution": "ignore-duplicates",
+            },
+            body: JSON.stringify({
+              workspace_id: workspaceId,
+              workflow: "voice_campaign_retry",
+              chave_idempotencia: `retry-${dados.meta.campaignLeadId}-${tentativa}`,
+              status: "ok",
+              tentativas: 1,
+              erro: null,
+            }),
+          }).catch(() => undefined);
+        } else if (resultadoFinal === "no_answer") {
+          patchCampanha.status = "no_answer";
+        } else if (resultadoFinal === "busy") {
+          patchCampanha.status = "busy";
+        } else if (resultadoFinal === "voicemail") {
+          patchCampanha.status = "voicemail";
+        } else if (["agendada", "qualificada", "sem_interesse", "transferida_humano"].includes(resultadoFinal)) {
+          patchCampanha.status = "completed";
+        } else {
+          patchCampanha.status = "failed";
+          patchCampanha.last_error = resultadoFinal;
+        }
+        await sbFetch(
+          `call_campaign_leads?id=eq.${dados.meta.campaignLeadId}&workspace_id=eq.${workspaceId}`,
+          {
+            method: "PATCH",
+            headers: { Prefer: "return=minimal" },
+            body: JSON.stringify(patchCampanha),
+          }
+        );
+      } catch (erro) {
+        console.error("VOZ: falha ao atualizar item da campanha", erro);
+      }
+    }
+
     await sbFetch("usage_records", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
@@ -1318,7 +2298,7 @@ async function salvarContatoResponsavel(
       telefone ? ` (${telefone})` : ""
     }`;
 
-    await sbFetch(`leads?id=eq.${lead.id}`, {
+    await sbFetch(`leads?id=eq.${lead.id}&workspace_id=eq.${workspaceId}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
@@ -1469,6 +2449,7 @@ const servidor = net.createServer((socket) => {
   let uuid = callId;
   let session: any = null;
   let encerrado = false;
+  let transferenciaConcluida = false;
   let geminiIniciado = false;
   let bufferAudio: number[] = [];
   let gravacao: number[] = [];
@@ -1637,10 +2618,12 @@ const servidor = net.createServer((socket) => {
       console.error("VOZ: falha ao salvar gravação", erro);
     }
     const meta = chamadasMeta.get(uuid.toLowerCase());
+    chamadasAtivasControle.delete(uuid.toLowerCase());
+    campanhasEmAndamento.delete(uuid.toLowerCase());
     // Mantém a metadata por alguns minutos para o caso de o Asterisk abrir
     // uma segunda conexão com o mesmo UUID (evita perder lead/telefone).
     setTimeout(() => chamadasMeta.delete(uuid.toLowerCase()), 10 * 60 * 1000);
-    if (duracaoAmostras > 8000) {
+    if (!transferenciaConcluida && !meta?.transferida && duracaoAmostras > 8000) {
       void registrarNoCrm({
         callId: uuid,
         meta,
@@ -1650,6 +2633,18 @@ const servidor = net.createServer((socket) => {
         wav,
         slots: slotsDaChamada,
       });
+    } else if (!transferenciaConcluida && !meta?.transferida && meta?.campaignLeadId) {
+      void concluirItemCampanhaSemResposta(
+        {
+          callId: uuid,
+          telefone: meta.telefone,
+          discagem: meta.dialedNumber || meta.telefone,
+          tentativas: meta.attemptNumber || 1,
+          conectada: false,
+          campaignLeadId: meta.campaignLeadId,
+        },
+        "failed"
+      );
     }
     console.log(`VOZ: chamada ${uuid} encerrada`);
     liberarFila(uuid, "chamada encerrada");
@@ -1766,6 +2761,21 @@ const servidor = net.createServer((socket) => {
     const meta = chamadasMeta.get(uuid.toLowerCase());
     const workspaceId = meta?.workspaceId || WORKSPACE_ID;
     const agente = await buscarAgenteVoz(workspaceId);
+    if (meta && agente?.id) meta.agentId = agente.id;
+    if (meta) {
+      chamadasAtivasControle.set(uuid.toLowerCase(), {
+        meta,
+        pararIa: () => {
+          transferenciaConcluida = true;
+          try {
+            session?.close();
+          } catch {
+            // ignore
+          }
+        },
+      });
+      void atualizarOuCriarRegistroInicio(meta, uuid, "answered");
+    }
     const limiteVoz = await verificarLimiteVozServico(workspaceId, agente);
     if (!limiteVoz.permitido) {
       console.warn(`VOZ: ligação ${uuid} encerrada — ${limiteVoz.motivo}`);
@@ -1830,6 +2840,40 @@ const servidor = net.createServer((socket) => {
                       },
                     },
                     required: ["digitos"],
+                  },
+                },
+                {
+                  name: "registrar_optout",
+                  description:
+                    "Registra opt-out global do contato quando ele pede para parar, não receber ligações ou não ser contatado novamente.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      motivo: {
+                        type: Type.STRING,
+                        description: "Motivo curto informado pelo cliente",
+                      },
+                    },
+                  },
+                },
+                {
+                  name: "transferir_humano",
+                  description:
+                    "Transfere ao vivo para um consultor humano por callback, extensão SIP ou WebRTC, conforme a configuração do workspace. Use quando o cliente pedir uma pessoa ou quando a campanha for apenas discadora.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      destino_tipo: {
+                        type: Type.STRING,
+                        enum: ["callback", "extensao", "webrtc"],
+                        description: "Tipo preferido de destino, se houver preferência",
+                      },
+                      motivo: {
+                        type: Type.STRING,
+                        description: "Resumo curto do motivo da transferência",
+                      },
+                    },
+                    required: ["motivo"],
                   },
                 },
                 {
@@ -1918,6 +2962,47 @@ const servidor = net.createServer((socket) => {
                   output: "dtmf_enviado",
                   digitos: String(argumentos.digitos || ""),
                 });
+                continue;
+              }
+              if (chamada?.name === "registrar_optout") {
+                void (async () => {
+                  if (meta) meta.optOut = true;
+                  const ok = meta
+                    ? await registrarOptout(
+                        workspaceId,
+                        String(argumentos.contato || meta.telefone || ""),
+                        String(argumentos.motivo || "pedido durante ligacao")
+                      )
+                    : false;
+                  responderFerramenta(chamada, { output: ok ? "optout_registrado" : "falha_optout" });
+                  agendarEncerramento("opt-out registrado", 1800);
+                })();
+                continue;
+              }
+              if (chamada?.name === "transferir_humano") {
+                void (async () => {
+                  const resultado = meta
+                    ? await executarTransferenciaHumano({
+                        uuid,
+                        workspaceId,
+                        meta,
+                        tipoPreferido: String(argumentos.destino_tipo || ""),
+                      })
+                    : { ok: false, erro: "chamada sem contexto" };
+                  responderFerramenta(chamada, {
+                    output: resultado.ok ? "transferencia_concluida" : "falha_transferencia",
+                    erro: resultado.erro || null,
+                    destino_tipo: resultado.destinoTipo || null,
+                  });
+                  if (resultado.ok) {
+                    transferenciaConcluida = true;
+                    try {
+                      session?.close();
+                    } catch {
+                      // ignore
+                    }
+                  }
+                })();
                 continue;
               }
               if (chamada?.name === "salvar_contato_responsavel") {
@@ -2127,6 +3212,15 @@ const servidor = net.createServer((socket) => {
 servidor.listen(PORT, "0.0.0.0", () => {
   console.log(`VOZ: AudioSocket em 0.0.0.0:${PORT} (modelo ${MODEL})`);
 });
+
+setInterval(() => {
+  void processarCampanhas();
+}, CAMPAIGN_POLL_MS);
+setTimeout(() => void processarCampanhas(), 3000);
+if (PJSIP_CONFIG_DIR) {
+  setTimeout(() => void sincronizarTelefonia(), 5000);
+  setInterval(() => void sincronizarTelefonia(), 60000);
+}
 
 process.on("SIGTERM", () => {
   servidor.close();

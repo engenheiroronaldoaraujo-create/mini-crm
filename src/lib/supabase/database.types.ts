@@ -667,6 +667,16 @@ export type Database = {
           workspace_id: string
           lead_id: string | null
           agent_id: string | null
+          campaign_id: string | null
+          campaign_lead_id: string | null
+          attempt_number: number | null
+          status: string
+          hangup_cause: string | null
+          trunk_config_id: string | null
+          caller_id: string | null
+          dialed_number: string | null
+          telecom_cost_usd: number | null
+          ai_cost_usd: number | null
           direcao: 'ativa' | 'receptiva'
           telefone: string
           duracao_s: number | null
@@ -680,6 +690,16 @@ export type Database = {
           workspace_id: string
           lead_id?: string | null
           agent_id?: string | null
+          campaign_id?: string | null
+          campaign_lead_id?: string | null
+          attempt_number?: number | null
+          status?: string
+          hangup_cause?: string | null
+          trunk_config_id?: string | null
+          caller_id?: string | null
+          dialed_number?: string | null
+          telecom_cost_usd?: number | null
+          ai_cost_usd?: number | null
           direcao?: 'ativa' | 'receptiva'
           telefone: string
           duracao_s?: number | null
@@ -693,6 +713,16 @@ export type Database = {
           workspace_id?: string
           lead_id?: string | null
           agent_id?: string | null
+          campaign_id?: string | null
+          campaign_lead_id?: string | null
+          attempt_number?: number | null
+          status?: string
+          hangup_cause?: string | null
+          trunk_config_id?: string | null
+          caller_id?: string | null
+          dialed_number?: string | null
+          telecom_cost_usd?: number | null
+          ai_cost_usd?: number | null
           direcao?: 'ativa' | 'receptiva'
           telefone?: string
           duracao_s?: number | null
@@ -1162,6 +1192,345 @@ export type Database = {
           lead_id?: string
           event_type?: string
           metadata?: Json
+          created_at?: string
+        }
+        Relationships: []
+      }
+      workspace_telephony_configs: {
+        Row: {
+          id: string
+          workspace_id: string
+          provider_label: string
+          sip_host: string
+          sip_port: number
+          transport: string
+          sip_username: string
+          auth_username: string | null
+          password_ciphertext: string
+          password_hint: string | null
+          caller_id: string | null
+          did_number: string | null
+          endpoint_name: string
+          codecs: string[]
+          dtmf_mode: string
+          dial_strip_country: boolean
+          dial_prefix: string | null
+          concurrent_channels: number
+          active: boolean
+          registration_status: string
+          last_error: string | null
+          last_checked_at: string | null
+          last_test_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          provider_label?: string
+          sip_host: string
+          sip_port?: number
+          transport?: string
+          sip_username: string
+          auth_username?: string | null
+          password_ciphertext: string
+          password_hint?: string | null
+          caller_id?: string | null
+          did_number?: string | null
+          endpoint_name: string
+          codecs?: string[]
+          dtmf_mode?: string
+          dial_strip_country?: boolean
+          dial_prefix?: string | null
+          concurrent_channels?: number
+          active?: boolean
+          registration_status?: string
+          last_error?: string | null
+          last_checked_at?: string | null
+          last_test_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          provider_label?: string
+          sip_host?: string
+          sip_port?: number
+          transport?: string
+          sip_username?: string
+          auth_username?: string | null
+          password_ciphertext?: string
+          password_hint?: string | null
+          caller_id?: string | null
+          did_number?: string | null
+          endpoint_name?: string
+          codecs?: string[]
+          dtmf_mode?: string
+          dial_strip_country?: boolean
+          dial_prefix?: string | null
+          concurrent_channels?: number
+          active?: boolean
+          registration_status?: string
+          last_error?: string | null
+          last_checked_at?: string | null
+          last_test_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      transfer_targets: {
+        Row: {
+          id: string
+          workspace_id: string
+          tipo: string
+          rotulo: string
+          destino: string
+          user_id: string | null
+          endpoint_name: string | null
+          priority: number
+          active: boolean
+          metadata: Json
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          tipo: string
+          rotulo: string
+          destino: string
+          user_id?: string | null
+          endpoint_name?: string | null
+          priority?: number
+          active?: boolean
+          metadata?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          tipo?: string
+          rotulo?: string
+          destino?: string
+          user_id?: string | null
+          endpoint_name?: string | null
+          priority?: number
+          active?: boolean
+          metadata?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      call_campaigns: {
+        Row: {
+          id: string
+          workspace_id: string
+          nome: string
+          modo: string
+          agent_id: string | null
+          telephony_config_id: string | null
+          caller_id: string | null
+          status: string
+          starts_at: string | null
+          ends_at: string | null
+          window_start: string
+          window_end: string
+          timezone: string
+          max_attempts: number
+          concurrency: number
+          pause_seconds: number
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          nome: string
+          modo?: string
+          agent_id?: string | null
+          telephony_config_id?: string | null
+          caller_id?: string | null
+          status?: string
+          starts_at?: string | null
+          ends_at?: string | null
+          window_start?: string
+          window_end?: string
+          timezone?: string
+          max_attempts?: number
+          concurrency?: number
+          pause_seconds?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          nome?: string
+          modo?: string
+          agent_id?: string | null
+          telephony_config_id?: string | null
+          caller_id?: string | null
+          status?: string
+          starts_at?: string | null
+          ends_at?: string | null
+          window_start?: string
+          window_end?: string
+          timezone?: string
+          max_attempts?: number
+          concurrency?: number
+          pause_seconds?: number
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      call_campaign_leads: {
+        Row: {
+          id: string
+          workspace_id: string
+          campaign_id: string
+          lead_id: string | null
+          phone: string
+          status: string
+          attempts: number
+          next_attempt_at: string
+          priority: number
+          last_call_id: string | null
+          last_result: string | null
+          last_error: string | null
+          claimed_at: string | null
+          claimed_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          campaign_id: string
+          lead_id?: string | null
+          phone: string
+          status?: string
+          attempts?: number
+          next_attempt_at?: string
+          priority?: number
+          last_call_id?: string | null
+          last_result?: string | null
+          last_error?: string | null
+          claimed_at?: string | null
+          claimed_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          campaign_id?: string
+          lead_id?: string | null
+          phone?: string
+          status?: string
+          attempts?: number
+          next_attempt_at?: string
+          priority?: number
+          last_call_id?: string | null
+          last_result?: string | null
+          last_error?: string | null
+          claimed_at?: string | null
+          claimed_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_settings: {
+        Row: {
+          id: boolean
+          ai_provider: string
+          ai_base_url: string
+          ai_model_default: string
+          ai_model_fast: string
+          ai_model_reasoning: string
+          ai_api_key_ciphertext: string | null
+          ai_api_key_hint: string | null
+          ai_global_monthly_limit_usd: number
+          ai_automation_enabled: boolean
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          ai_provider?: string
+          ai_base_url?: string
+          ai_model_default?: string
+          ai_model_fast?: string
+          ai_model_reasoning?: string
+          ai_api_key_ciphertext?: string | null
+          ai_api_key_hint?: string | null
+          ai_global_monthly_limit_usd?: number
+          ai_automation_enabled?: boolean
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          ai_provider?: string
+          ai_base_url?: string
+          ai_model_default?: string
+          ai_model_fast?: string
+          ai_model_reasoning?: string
+          ai_api_key_ciphertext?: string | null
+          ai_api_key_hint?: string | null
+          ai_global_monthly_limit_usd?: number
+          ai_automation_enabled?: boolean
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_admins: {
+        Row: {
+          user_id: string
+          email: string | null
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          email?: string | null
+          created_at?: string
+        }
+        Update: {
+          user_id?: string
+          email?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      platform_audit_log: {
+        Row: {
+          id: string
+          ator: string | null
+          acao: string
+          detalhe: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          ator?: string | null
+          acao: string
+          detalhe?: Json
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          ator?: string | null
+          acao?: string
+          detalhe?: Json
           created_at?: string
         }
         Relationships: []

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   AlertTriangle,
+  Bot,
   CheckCircle2,
   Circle,
   KeyRound,
@@ -18,6 +19,10 @@ import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { useEquipe } from "@/hooks/use-equipe"
 import { useToast } from "@/hooks/use-toast"
+import {
+  TelephonyConfigCard,
+  TransferTargetsCard,
+} from "@/components/telephony/telephony-config-card"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -60,6 +65,20 @@ interface SaudeConfig {
   modoWhatsapp: "controlled" | "official"
 }
 
+interface StatusIA {
+  native: boolean
+  configured: boolean
+  keySource: "database" | "env" | "none"
+  provider: string
+  models: {
+    default: string
+    fast: string
+    reasoning: string
+  }
+  automationEnabled: boolean
+  platformOwner: boolean
+}
+
 const CONFIG_INICIAL: ConfigWorkspace = {
   workspace_id: "",
   monthly_ai_cost_usd: 25,
@@ -82,6 +101,16 @@ export default function ImplantacaoPage() {
   const [instancia, setInstancia] = useState("")
   const [rotulo, setRotulo] = useState("")
   const [modo, setModo] = useState<"controlled" | "official">("controlled")
+
+  const { data: iaStatus } = useQuery({
+    queryKey: ["ia-status"],
+    queryFn: async () => {
+      const resposta = await fetch("/api/ai/status", { cache: "no-store" })
+      if (!resposta.ok) return null
+      return (await resposta.json()) as StatusIA
+    },
+    refetchInterval: 60000,
+  })
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["implantacao", workspaceId],
@@ -402,6 +431,74 @@ export default function ImplantacaoPage() {
         </Button>
       </div>
 
+      {iaStatus?.platformOwner && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+          <Settings2 className="h-4 w-4" />
+          <span className="font-semibold">
+            Você é proprietário da plataforma. A chave e os modelos globais de IA
+            ficam em uma área exclusiva.
+          </span>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/plataforma">Abrir painel da plataforma</Link>
+          </Button>
+        </div>
+      )}
+
+      <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50/80 to-white">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+            <Bot className="h-4 w-4 text-primary" />
+            Inteligência Artificial nativa
+            <Badge
+              variant={iaStatus?.configured ? "default" : "destructive"}
+              className="ml-auto text-[10px]"
+            >
+              {iaStatus?.configured ? "Ativa na plataforma" : "Aguardando plataforma"}
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-slate-600">
+            A IA de texto, resumos e automações é fornecida e configurada pelo
+            AtendaTop. Este workspace não recebe chave de API; aqui você ajusta
+            apenas comportamento dos agentes, base de conhecimento, canais,
+            horários e franquias.
+          </p>
+          <div className="grid gap-2 text-xs sm:grid-cols-3">
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <p className="font-semibold text-slate-900">Atendimento</p>
+              <p className="mt-1 break-all text-slate-500">
+                {iaStatus?.models.default || "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <p className="font-semibold text-slate-900">Resumos e classificação</p>
+              <p className="mt-1 break-all text-slate-500">
+                {iaStatus?.models.fast || "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <p className="font-semibold text-slate-900">Automações</p>
+              <p className="mt-1 break-all text-slate-500">
+                {iaStatus?.automationEnabled
+                  ? iaStatus.models.reasoning
+                  : "Habilitadas pela plataforma sob demanda"}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href="/agentes">Configurar comportamento dos agentes</Link>
+            </Button>
+            {iaStatus?.platformOwner && (
+              <Button asChild size="sm">
+                <Link href="/plataforma">Configurar IA da plataforma</Link>
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
       {data?.pendingCount ? (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <AlertTriangle className="h-4 w-4" />
@@ -503,6 +600,11 @@ export default function ImplantacaoPage() {
             </div>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <TelephonyConfigCard />
+        <TransferTargetsCard />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

@@ -56,11 +56,14 @@ export async function gerarRespostaIA(params: {
   conhecimento: string | null
   historico: TurnoHistorico[]
   nomeContato: string | null
+  apiKey?: string | null
+  baseUrl?: string | null
 }): Promise<RespostaIA> {
-  const apiKey = process.env.OPENROUTER_API_KEY
+  const apiKey = params.apiKey || process.env.OPENROUTER_API_KEY
   if (!apiKey) {
-    throw new Error("OPENROUTER_API_KEY não configurada no servidor.")
+    throw new Error("Provedor de IA da plataforma não configurado.")
   }
+  const baseUrl = (params.baseUrl || "https://openrouter.ai/api/v1").replace(/\/$/, "")
 
   const instrucoes = [
     params.systemPrompt.trim(),
@@ -85,22 +88,19 @@ export async function gerarRespostaIA(params: {
       })),
   ]
 
-  const resposta = await fetch(
-    "https://openrouter.ai/api/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: params.modelo?.trim() || MODELO_PADRAO,
-        temperature: params.temperatura ?? 0.7,
-        messages: mensagens,
-      }),
-      signal: AbortSignal.timeout(30000),
-    }
-  )
+  const resposta = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: params.modelo?.trim() || MODELO_PADRAO,
+      temperature: params.temperatura ?? 0.7,
+      messages: mensagens,
+    }),
+    signal: AbortSignal.timeout(30000),
+  })
 
   const corpo = await resposta.json().catch(() => null)
   if (!resposta.ok) {
@@ -129,9 +129,12 @@ export async function resumirConversaIA(params: {
   modelo: string | null
   historico: TurnoHistorico[]
   nomeContato: string | null
+  apiKey?: string | null
+  baseUrl?: string | null
 }): Promise<ResumoConversaIA> {
-  const apiKey = process.env.OPENROUTER_API_KEY
-  if (!apiKey) throw new Error("OPENROUTER_API_KEY não configurada no servidor.")
+  const apiKey = params.apiKey || process.env.OPENROUTER_API_KEY
+  if (!apiKey) throw new Error("Provedor de IA da plataforma não configurado.")
+  const baseUrl = (params.baseUrl || "https://openrouter.ai/api/v1").replace(/\/$/, "")
 
   const mensagens = [
     {
@@ -159,7 +162,7 @@ export async function resumirConversaIA(params: {
     },
   ]
 
-  const resposta = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+  const resposta = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

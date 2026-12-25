@@ -44,6 +44,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { normalizar } from "@/lib/utils"
+import { CampaignsPanel } from "@/components/telephony/campaigns-panel"
+import { SoftphoneWebRTC } from "@/components/telephony/softphone-webrtc"
 
 interface Chamada {
   id: string
@@ -253,6 +255,9 @@ export default function LigacoesPage() {
           Todas as ligações da IA, com gravação, transcrição e resultado.
         </p>
       </div>
+
+      <CampaignsPanel />
+      <SoftphoneWebRTC />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi

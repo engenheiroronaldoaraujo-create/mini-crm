@@ -19,7 +19,9 @@ const TITULOS: Record<string, string> = {
   "/relatorios": "Relatórios",
   "/uso": "Uso e auditoria",
   "/equipe": "Equipe",
-  "/implantacao": "Implantação e saúde",
+  "/configuracoes": "Configurações",
+  "/implantacao": "Configurações",
+  "/plataforma": "Configurações da plataforma",
 }
 
 function AlertaHandoffs() {

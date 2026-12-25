@@ -16,6 +16,10 @@ import {
   verificarLimiteIA,
   verificarLimiteMensagens,
 } from "@/lib/server/quota"
+import {
+  obterConfiguracaoPlataformaIA,
+  verificarLimiteGlobalIA,
+} from "@/lib/server/platform"
 import type { Database, Json } from "@/lib/supabase/database.types"
 
 const INSTANCIA_PADRAO = process.env.EVOLUTION_INSTANCE || ""
@@ -447,7 +451,9 @@ async function responderComIA(params: {
   nomeContato: string | null
 }): Promise<boolean> {
   const supabase = createAdminClient()
-  if (!supabase || !process.env.OPENROUTER_API_KEY) return false
+  if (!supabase) return false
+  const configIA = await obterConfiguracaoPlataformaIA(supabase)
+  if (!configIA.apiKey) return false
 
   if (
     await contatoEstaSuprimido(
@@ -492,6 +498,15 @@ async function responderComIA(params: {
     return false
   }
 
+  const limiteGlobal = await verificarLimiteGlobalIA(
+    supabase,
+    configIA.limiteGlobalUsd
+  )
+  if (!limiteGlobal.permitido) {
+    console.warn("[whatsapp-webhook] IA global pausada:", limiteGlobal.motivo)
+    return false
+  }
+
   const [limiteIA, limiteMensagens] = await Promise.all([
     verificarLimiteIA(supabase, params.workspaceId),
     verificarLimiteMensagens(supabase, params.workspaceId),
@@ -525,13 +540,19 @@ async function responderComIA(params: {
     .limit(20)
   const historico = [...(historicoDesc ?? [])].reverse()
 
+  // Modelos de texto são definidos exclusivamente pelo proprietário da
+  // plataforma. O agente do workspace controla apenas comportamento.
+  const modeloAgente = configIA.modeloPadrao
+
   const resposta = await gerarRespostaIA({
-    modelo: agente.modelo,
+    modelo: modeloAgente,
     temperatura: agente.temperatura,
     systemPrompt: agente.system_prompt,
     conhecimento: baseConhecimento || null,
     historico,
     nomeContato: params.nomeContato,
+    apiKey: configIA.apiKey,
+    baseUrl: configIA.baseUrl,
   })
 
   const messageId = await enviarTextoWhatsApp(
@@ -578,8 +599,10 @@ async function responderComIA(params: {
       workspaceId: params.workspaceId,
       conversaId: params.conversaId,
       leadId: params.leadId,
-      modelo: agente.modelo,
+      modelo: configIA.modeloRapido,
       nomeContato: params.nomeContato,
+      apiKey: configIA.apiKey,
+      baseUrl: configIA.baseUrl,
     })
   }
 
@@ -592,6 +615,8 @@ async function atualizarResumoConversa(params: {
   leadId: string
   modelo: string
   nomeContato: string | null
+  apiKey: string
+  baseUrl: string
 }) {
   const supabase = createAdminClient()
   if (!supabase) return
@@ -618,6 +643,8 @@ async function atualizarResumoConversa(params: {
       modelo: params.modelo,
       historico: linhas,
       nomeContato: params.nomeContato,
+      apiKey: params.apiKey,
+      baseUrl: params.baseUrl,
     })
 
     const { data: lead } = await supabase

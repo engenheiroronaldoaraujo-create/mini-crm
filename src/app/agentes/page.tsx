@@ -62,7 +62,7 @@ interface FormAgente {
 const FORM_VAZIO: FormAgente = {
   nome: "",
   tipo: "sdr_whatsapp",
-  modelo: "gemini-3.8-live",
+  modelo: "auto",
   temperatura: "0.7",
   system_prompt: "",
   canais: ["whatsapp"],
@@ -116,7 +116,9 @@ export default function AgentesPage() {
   }
 
   function salvar() {
-    if (!form.nome.trim() || !form.modelo.trim() || !form.system_prompt.trim()) {
+    const modeloFinal =
+      form.tipo === "sdr_whatsapp" ? "auto" : form.modelo.trim()
+    if (!form.nome.trim() || !modeloFinal || !form.system_prompt.trim()) {
       toast({
         title: "Preencha nome, modelo e prompt",
         variant: "destructive",
@@ -129,7 +131,7 @@ export default function AgentesPage() {
         {
           nome: form.nome,
           tipo: form.tipo,
-          modelo: form.modelo,
+          modelo: modeloFinal,
           temperatura:
             form.temperatura.trim() === "" ? 0.7 : Number(form.temperatura),
           system_prompt: form.system_prompt,
@@ -157,7 +159,7 @@ export default function AgentesPage() {
           dados: {
             nome: form.nome.trim(),
             tipo: form.tipo,
-            modelo: form.modelo.trim(),
+            modelo: modeloFinal,
             temperatura:
               form.temperatura.trim() === "" ? 0.7 : Number(form.temperatura),
             canais: form.canais,
@@ -237,7 +239,13 @@ export default function AgentesPage() {
                     {agente.nome}
                   </p>
                   <p className="text-xs text-slate-500">
-                    {TIPO_AGENTE_LABEL[agente.tipo]} · {agente.modelo}
+                    {TIPO_AGENTE_LABEL[agente.tipo]} ·{" "}
+                    {agente.tipo === "sdr_whatsapp" ||
+                    ["auto", "automático", "automatico"].includes(
+                      agente.modelo.trim().toLowerCase()
+                    )
+                      ? "Modelo da plataforma"
+                      : agente.modelo}
                   </p>
                 </div>
                 <Badge
@@ -368,12 +376,31 @@ export default function AgentesPage() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Modelo *</Label>
-              <Input
-                value={form.modelo}
-                onChange={(evento) => setForm({ ...form, modelo: evento.target.value })}
-                placeholder="gemini-3.8-live"
-              />
+              <Label className="text-xs">Modelo</Label>
+              {form.tipo === "sdr_whatsapp" ? (
+                <>
+                  <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-600">
+                    Padrão da plataforma (definido pelo proprietário)
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    O modelo de texto é uma configuração nativa da plataforma e
+                    não pode ser alterado pelo workspace.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Input
+                    value={form.modelo}
+                    onChange={(evento) =>
+                      setForm({ ...form, modelo: evento.target.value })
+                    }
+                    placeholder="Modelo do agente de voz"
+                  />
+                  <p className="text-[11px] text-slate-500">
+                    Configuração específica do serviço de voz.
+                  </p>
+                </>
+              )}
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Temperatura</Label>

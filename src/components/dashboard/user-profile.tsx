@@ -49,9 +49,9 @@ export function UserProfile() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href="/implantacao" className="cursor-pointer">
+          <Link href="/configuracoes" className="cursor-pointer">
             <Settings className="mr-2 h-4 w-4" />
-            <span>Configuração do workspace</span>
+            <span>Configurações</span>
           </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>

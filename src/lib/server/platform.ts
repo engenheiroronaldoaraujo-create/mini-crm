@@ -1,0 +1,137 @@
+import type { SupabaseClient, User } from "@supabase/supabase-js"
+import { createAdminClient } from "@/lib/supabase/admin"
+
+export function emailsDonoPlataforma(): string[] {
+  return (process.env.PLATFORM_OWNER_EMAILS || "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+export async function ehDonoPlataforma(
+  user: Pick<User, "id" | "email"> | null | undefined
+): Promise<boolean> {
+  if (!user) return false
+  const email = (user.email || "").toLowerCase()
+  if (email && emailsDonoPlataforma().includes(email)) return true
+
+  const admin = createAdminClient()
+  if (!admin) return false
+  const { data, error } = await admin
+    .from("platform_admins")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle()
+  if (error) {
+    if (error.code !== "42P01") {
+      console.error("[platform] falha ao validar administrador:", error.message)
+    }
+    return false
+  }
+  return Boolean(data)
+}
+
+export interface ConfiguracaoPlataformaIA {
+  provider: string
+  baseUrl: string
+  modeloPadrao: string
+  modeloRapido: string
+  modeloRaciocinio: string
+  apiKey: string | null
+  origemChave: "database" | "env" | "none"
+  limiteGlobalUsd: number
+  automacaoAtiva: boolean
+}
+
+const MODELO_FALLBACK = "google/gemini-2.0-flash"
+const BASE_URL_FALLBACK = "https://openrouter.ai/api/v1"
+
+export async function obterConfiguracaoPlataformaIA(
+  adminClient?: SupabaseClient
+): Promise<ConfiguracaoPlataformaIA> {
+  const admin = adminClient ?? createAdminClient()
+  let row: {
+    ai_provider: string
+    ai_base_url: string
+    ai_model_default: string
+    ai_model_fast: string
+    ai_model_reasoning: string
+    ai_api_key_ciphertext: string | null
+    ai_global_monthly_limit_usd: number
+    ai_automation_enabled: boolean
+  } | null = null
+
+  if (admin) {
+    const { data, error } = await admin
+      .from("platform_settings")
+      .select(
+        "ai_provider, ai_base_url, ai_model_default, ai_model_fast, ai_model_reasoning, ai_api_key_ciphertext, ai_global_monthly_limit_usd, ai_automation_enabled"
+      )
+      .eq("id", true)
+      .maybeSingle()
+    if (error && error.code !== "42P01") {
+      console.error("[platform] falha ao ler configuração de IA:", error.message)
+    }
+    row = data ?? null
+  }
+
+  let apiKey: string | null = null
+  let origemChave: ConfiguracaoPlataformaIA["origemChave"] = "none"
+  if (row?.ai_api_key_ciphertext) {
+    const { descriptografarSegredo } = await import("@/lib/server/secrets")
+    const decrypted = descriptografarSegredo(row.ai_api_key_ciphertext)
+    if (decrypted) {
+      apiKey = decrypted
+      origemChave = "database"
+    }
+  }
+  if (!apiKey && process.env.OPENROUTER_API_KEY) {
+    apiKey = process.env.OPENROUTER_API_KEY
+    origemChave = "env"
+  }
+
+  return {
+    provider: row?.ai_provider?.trim() || "openrouter",
+    baseUrl: (row?.ai_base_url?.trim() || BASE_URL_FALLBACK).replace(/\/$/, ""),
+    modeloPadrao: row?.ai_model_default?.trim() || MODELO_FALLBACK,
+    modeloRapido: row?.ai_model_fast?.trim() || row?.ai_model_default?.trim() || MODELO_FALLBACK,
+    modeloRaciocinio:
+      row?.ai_model_reasoning?.trim() ||
+      row?.ai_model_default?.trim() ||
+      MODELO_FALLBACK,
+    apiKey,
+    origemChave,
+    limiteGlobalUsd: Number(row?.ai_global_monthly_limit_usd || 0),
+    automacaoAtiva: Boolean(row?.ai_automation_enabled),
+  }
+}
+
+export async function verificarLimiteGlobalIA(
+  admin: SupabaseClient,
+  limiteUsd: number
+): Promise<{ permitido: boolean; motivo?: string }> {
+  if (!Number.isFinite(limiteUsd) || limiteUsd <= 0) {
+    return { permitido: true }
+  }
+  const agora = new Date()
+  const inicioMes = new Date(
+    Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1)
+  ).toISOString()
+  const { data, error } = await admin
+    .from("usage_records")
+    .select("custo_usd")
+    .in("recurso", ["whatsapp_resposta_ia", "resumo_conversa_ia"])
+    .gte("created_at", inicioMes)
+  if (error) {
+    console.error("[platform] falha ao somar consumo global:", error.message)
+    return { permitido: false, motivo: "Não foi possível validar o teto global de IA." }
+  }
+  const consumido = (data ?? []).reduce(
+    (soma, item) => soma + Number(item.custo_usd || 0),
+    0
+  )
+  if (consumido >= limiteUsd) {
+    return { permitido: false, motivo: "Teto mensal global de IA atingido." }
+  }
+  return { permitido: true }
+}

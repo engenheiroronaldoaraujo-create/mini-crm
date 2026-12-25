@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, FileBarChart, Users, LogOut, Menu, MessagesSquare, Bot, Gauge, CalendarDays, PhoneCall, BarChart3, Settings2 } from "lucide-react"
+import { LayoutDashboard, FileBarChart, Users, LogOut, Menu, MessagesSquare, Bot, Gauge, CalendarDays, PhoneCall, BarChart3, Settings2, ShieldCheck } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sheet"
 import { createClient } from "@/lib/supabase/client"
 import { useToast } from "@/hooks/use-toast"
+import { usePlatformOwner } from "@/hooks/use-platform-owner"
 import { cn } from "@/lib/utils"
 
 export function MobileNav() {
@@ -21,6 +22,7 @@ export function MobileNav() {
   const pathname = usePathname()
   const router = useRouter()
   const { toast } = useToast()
+  const { data: isPlatformOwner = false } = usePlatformOwner()
 
   const handleLogout = async () => {
     const supabase = createClient()
@@ -163,18 +165,32 @@ export function MobileNav() {
                 Equipe
               </Button>
             </Link>
-            <Link href="/implantacao" onClick={() => setOpen(false)}>
+            <Link href="/configuracoes" onClick={() => setOpen(false)}>
               <Button
-                variant={pathname === "/implantacao" ? "default" : "ghost"}
+                variant={pathname === "/configuracoes" ? "default" : "ghost"}
                 className={cn(
                   "w-full justify-start",
-                  pathname === "/implantacao" && "bg-primary text-primary-foreground"
+                  pathname === "/configuracoes" && "bg-primary text-primary-foreground"
                 )}
               >
                 <Settings2 className="mr-2 h-4 w-4" />
-                Implantação
+                Configurações
               </Button>
             </Link>
+            {isPlatformOwner && (
+              <Link href="/plataforma" onClick={() => setOpen(false)}>
+                <Button
+                  variant={pathname === "/plataforma" ? "default" : "ghost"}
+                  className={cn(
+                    "w-full justify-start",
+                    pathname === "/plataforma" && "bg-primary text-primary-foreground"
+                  )}
+                >
+                  <ShieldCheck className="mr-2 h-4 w-4" />
+                  Plataforma
+                </Button>
+              </Link>
+            )}
           </nav>
           <div className="p-4 border-t border-slate-200">
             <Button
