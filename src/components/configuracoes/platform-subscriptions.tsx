@@ -203,7 +203,7 @@ function NovaEmpresaForm({
       })
       const corpo = await resposta.json().catch(() => null)
       if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao cadastrar o cliente.")
-      return corpo as { usuarioCriado?: boolean }
+      return corpo as { usuarioCriado?: boolean; empresaReaproveitada?: boolean }
     },
     onSuccess: (corpo) => {
       toast({

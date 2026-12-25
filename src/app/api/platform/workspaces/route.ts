@@ -184,6 +184,7 @@ export async function POST(request: Request) {
   let userId: string | null = null
   let criouUsuario = false
   let workspaceId: string | null = null
+  let reutilizouEmpresa = false
 
   try {
     const { data: criado, error: erroUsuario } = await admin.auth.admin.createUser({
@@ -206,13 +207,36 @@ export async function POST(request: Request) {
       userId = existente.id
     }
 
-    const { data: workspace, error: erroWorkspace } = await admin
+    const { data: empresaExistente } = await admin
       .from("workspaces")
-      .insert({ nome: nomeEmpresa, owner_id: userId })
-      .select("id")
-      .single()
-    if (erroWorkspace) throw new Error(erroWorkspace.message)
-    workspaceId = workspace.id
+      .select("id, nome")
+      .eq("owner_id", userId)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle()
+
+    if (empresaExistente) {
+      // E-mail já tinha empresa: reaproveita a mesma, sem duplicar.
+      reutilizouEmpresa = true
+      workspaceId = empresaExistente.id
+      const nomePadrao =
+        empresaExistente.nome === "Meu workspace" ||
+        empresaExistente.nome === email.split("@")[0]
+      if (nomePadrao) {
+        await admin
+          .from("workspaces")
+          .update({ nome: nomeEmpresa })
+          .eq("id", workspaceId)
+      }
+    } else {
+      const { data: workspace, error: erroWorkspace } = await admin
+        .from("workspaces")
+        .insert({ nome: nomeEmpresa, owner_id: userId })
+        .select("id")
+        .single()
+      if (erroWorkspace) throw new Error(erroWorkspace.message)
+      workspaceId = workspace.id
+    }
 
     const agora = new Date()
     const fimCiclo = new Date(agora)
@@ -228,7 +252,7 @@ export async function POST(request: Request) {
         : "nao_aplicavel"
 
     // Assinatura antes do membro: o trigger de limite de usuários consulta o plano.
-    const { error: erroAssinatura } = await admin.from("workspace_subscriptions").insert({
+    const dadosAssinatura = {
       workspace_id: workspaceId,
       plan_slug: planSlug,
       cycle,
@@ -245,7 +269,10 @@ export async function POST(request: Request) {
         typeof body.implantationWaivedReason === "string"
           ? body.implantationWaivedReason.slice(0, 500) || null
           : null,
-    })
+    }
+    const { error: erroAssinatura } = await admin
+      .from("workspace_subscriptions")
+      .upsert(dadosAssinatura, { onConflict: "workspace_id" })
     if (erroAssinatura) throw new Error(erroAssinatura.message)
 
     const { error: erroMembro } = await admin.from("workspace_members").insert({
@@ -255,9 +282,16 @@ export async function POST(request: Request) {
       email,
       active: true,
     })
-    if (erroMembro) throw new Error(erroMembro.message)
+    if (erroMembro && !reutilizouEmpresa) throw new Error(erroMembro.message)
 
-    const { error: erroConfig } = await admin.from("workspace_settings").upsert(
+    const { data: configExistente } = await admin
+      .from("workspace_settings")
+      .select("workspace_id")
+      .eq("workspace_id", workspaceId)
+      .maybeSingle()
+    const { error: erroConfig } = configExistente
+      ? { error: null }
+      : await admin.from("workspace_settings").upsert(
       {
         workspace_id: workspaceId,
         monthly_ai_cost_usd: 25,
@@ -272,7 +306,7 @@ export async function POST(request: Request) {
     )
     if (erroConfig) throw new Error(erroConfig.message)
   } catch (erro) {
-    if (workspaceId) {
+    if (workspaceId && !reutilizouEmpresa) {
       await admin.from("workspaces").delete().eq("id", workspaceId)
     }
     if (criouUsuario && userId) {
@@ -302,6 +336,7 @@ export async function POST(request: Request) {
       user_id: userId,
       email,
       usuario_criado: criouUsuario,
+      empresa_reaproveitada: reutilizouEmpresa,
       plan_slug: planSlug,
       cycle,
       annual_benefit: annualBenefit,
@@ -314,5 +349,6 @@ export async function POST(request: Request) {
     workspaceId,
     userId,
     usuarioCriado: criouUsuario,
+    empresaReaproveitada: reutilizouEmpresa,
   })
 }
