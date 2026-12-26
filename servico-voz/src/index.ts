@@ -1136,7 +1136,16 @@ function conteudoPjsip(config: ConfigTelefonia): string {
     : "udp";
   const transportObj = `transport-${transporte}`;
   const authUser = config.auth_username || config.sip_username;
-  const codecs = (config.codecs || ["PCMU", "PCMA"]).join(",");
+  const mapaCodecs: Record<string, string> = {
+    PCMU: "ulaw",
+    PCMA: "alaw",
+    G722: "g722",
+    OPUS: "opus",
+    G729: "g729",
+  };
+  const codecs = (config.codecs || ["PCMU", "PCMA"])
+    .map((item) => mapaCodecs[item.toUpperCase()] || item.toLowerCase())
+    .join(",");
   const caller = config.caller_id
     ? `callerid="${config.caller_id}" <${config.caller_id}>`
     : "";
@@ -1149,12 +1158,10 @@ function conteudoPjsip(config: ConfigTelefonia): string {
     "disallow=all",
     `allow=${codecs}`,
     `transport=${transportObj}`,
-    `aor=${endpoint}`,
+    `aors=${endpoint}-aor`,
     `auth=${endpoint}-auth`,
     `outbound_auth=${endpoint}-auth`,
     `from_user=${config.sip_username}`,
-    `server_uri=sip:${host}:${porta};transport=${transporte}`,
-    `client_uri=sip:${config.sip_username}@${host}:${porta};transport=${transporte}`,
     ...(caller ? [caller] : []),
     "dtmf_mode=rfc4733",
     "rtp_symmetric=yes",
@@ -1168,14 +1175,23 @@ function conteudoPjsip(config: ConfigTelefonia): string {
     `username=${authUser}`,
     `password=${senha}`,
     "",
-    `[${endpoint}]`,
+    `[${endpoint}-reg]`,
+    "type=registration",
+    `transport=${transportObj}`,
+    `outbound_auth=${endpoint}-auth`,
+    `server_uri=sip:${host}:${porta};transport=${transporte}`,
+    `client_uri=sip:${config.sip_username}@${host}:${porta};transport=${transporte}`,
+    `contact_user=${config.sip_username}`,
+    "retry_interval=60",
+    "",
+    `[${endpoint}-aor]`,
     "type=aor",
     `contact=sip:${host}:${porta};transport=${transporte}`,
     "qualify_frequency=60",
     "",
     `[${endpoint}-identify]`,
     "type=identify",
-    "type=endpoint",
+    `endpoint=${endpoint}`,
     `match=${host}`,
     "",
   ].join("\n");
