@@ -1834,6 +1834,11 @@ export type Database = {
           tts_model: string
           tts_cost_per_min_usd: number
           voice_catalog: Json
+          asaas_env: string
+          asaas_base_url: string | null
+          asaas_api_key_ciphertext: string | null
+          asaas_api_key_hint: string | null
+          asaas_webhook_token_ciphertext: string | null
           updated_by: string | null
           updated_at: string
         }
@@ -1855,6 +1860,11 @@ export type Database = {
           tts_model?: string
           tts_cost_per_min_usd?: number
           voice_catalog?: Json
+          asaas_env?: string
+          asaas_base_url?: string | null
+          asaas_api_key_ciphertext?: string | null
+          asaas_api_key_hint?: string | null
+          asaas_webhook_token_ciphertext?: string | null
           updated_by?: string | null
           updated_at?: string
         }
@@ -1876,6 +1886,11 @@ export type Database = {
           tts_model?: string
           tts_cost_per_min_usd?: number
           voice_catalog?: Json
+          asaas_env?: string
+          asaas_base_url?: string | null
+          asaas_api_key_ciphertext?: string | null
+          asaas_api_key_hint?: string | null
+          asaas_webhook_token_ciphertext?: string | null
           updated_by?: string | null
           updated_at?: string
         }

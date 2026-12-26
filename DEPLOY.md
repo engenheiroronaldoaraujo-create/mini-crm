@@ -16,7 +16,7 @@
 - `SETTINGS_ENCRYPTION_KEY` (32+ caracteres aleatórios)
 - `VOICE_API_URL`, `VOICE_API_TOKEN`
 - `NEXT_PUBLIC_APP_URL` (metadados e links)
-- Opcionais: `ASAAS_API_KEY`, `ASAAS_ENV`, `CRON_SECRET`, `PLATFORM_OWNER_EMAILS`, `NEXT_PUBLIC_SIP_WS_URL`, `NEXT_PUBLIC_SIP_DOMAIN`
+- Opcionais: `ASAAS_API_KEY`, `ASAAS_ENV` (`sandbox`), `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` (fallback da config salva em `/plataforma` → Integrações), `CRON_SECRET`, `PLATFORM_OWNER_EMAILS`, `NEXT_PUBLIC_SIP_WS_URL`, `NEXT_PUBLIC_SIP_DOMAIN`
 
 3. Execute `supabase/migrations-manual/00-TODAS.sql` no SQL Editor do Supabase (ver `SUPABASE_SETUP.md`).
 4. Faça deploy e valide em **Configurações → Implantação e saúde**.
@@ -34,7 +34,8 @@
 | "Invalid supabaseUrl" / chave ausente | Variáveis na Vercel sem espaços ou aspas; usar chave `anon/public` |
 | "Configuração Necessária" | Variáveis ausentes no ambiente do deploy |
 | Webhook sem criar conversa | `WHATSAPP_WEBHOOK_SECRET` igual ao da Evolution + instância vinculada em `/configuracoes` |
-| IA "Pendente" | Chave em `/plataforma` ou `OPENROUTER_API_KEY` no ambiente |
+| IA "Pendente" | Chave em `/plataforma` → Integrações ou `OPENROUTER_API_KEY` no ambiente |
+| "Asaas não configurado" | Chave/ambiente em `/plataforma` → Integrações (ou `ASAAS_API_KEY` no ambiente) e token do webhook no painel do Asaas |
 | Serviço de voz indisponível | `VOICE_API_URL`/`VOICE_API_TOKEN` iguais no app e na VPS |
 
 > `.env.local` está no `.gitignore` e nunca é versionado. Após cada push em `main`, a Vercel publica automaticamente.

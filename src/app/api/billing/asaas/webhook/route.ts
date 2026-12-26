@@ -1,20 +1,22 @@
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { obterConfiguracaoAsaas } from "@/lib/server/asaas"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
 /**
  * Webhook do Asaas (configurar no painel do Asaas apontando para esta rota,
- * informando o token definido em ASAAS_WEBHOOK_TOKEN).
+ * informando o token salvo em /plataforma → Integrações ou ASAAS_WEBHOOK_TOKEN).
  * Idempotente: o mesmo evento (tipo + id do pagamento/assinatura) só é
  * processado uma vez, registrado em billing_events.
  */
 export async function POST(request: Request) {
-  const tokenEsperado = process.env.ASAAS_WEBHOOK_TOKEN?.trim()
+  const config = await obterConfiguracaoAsaas()
+  const tokenEsperado = config.webhookToken
   if (!tokenEsperado) {
     return NextResponse.json(
-      { erro: "Webhook não configurado (defina ASAAS_WEBHOOK_TOKEN)." },
+      { erro: "Webhook não configurado (defina o token em /plataforma → Integrações)." },
       { status: 503 }
     )
   }

@@ -1,40 +1,100 @@
 /**
  * Cliente mínimo da API do Asaas para cobrança recorrente das assinaturas.
  *
- * Configuração (somente no servidor, nunca expor ao navegador):
- * - ASAAS_API_KEY: chave de API do Asaas (começa com "$aact_...").
- * - ASAAS_BASE_URL: opcional. Padrão sandbox quando ASAAS_ENV=sandbox,
- *   produção quando ASAAS_ENV=production (ou quando não informado).
- * - ASAAS_WEBHOOK_TOKEN: token esperado no header asaas-access-token do webhook.
+ * Configuração do proprietário (somente no servidor):
+ * - Preferência: platform_settings (via /plataforma → Integrações), com
+ *   credenciais criptografadas.
+ * - Fallback: variáveis de ambiente ASAAS_API_KEY, ASAAS_ENV, ASAAS_BASE_URL
+ *   e ASAAS_WEBHOOK_TOKEN (para deploys existentes).
  */
 
-export function asaasConfigurado(): boolean {
-  return Boolean(process.env.ASAAS_API_KEY?.trim())
+import { createAdminClient } from "@/lib/supabase/admin"
+import { descriptografarSegredo } from "@/lib/server/secrets"
+
+export interface ConfiguracaoAsaas {
+  apiKey: string | null
+  webhookToken: string | null
+  env: "sandbox" | "production"
+  baseUrl: string
+  origemChave: "database" | "env" | "none"
+  origemWebhookToken: "database" | "env" | "none"
+  apiKeyHint: string | null
 }
 
-function baseUrlAsaas(): string {
-  const custom = process.env.ASAAS_BASE_URL?.trim()
-  if (custom) return custom.replace(/\/$/, "")
-  return process.env.ASAAS_ENV?.trim().toLowerCase() === "sandbox"
-    ? "https://sandbox.asaas.com/api/v3"
-    : "https://www.asaas.com/api/v3"
+export async function obterConfiguracaoAsaas(): Promise<ConfiguracaoAsaas> {
+  const admin = createAdminClient()
+  const { data: row } = admin
+    ? await admin
+        .from("platform_settings")
+        .select(
+          "asaas_env, asaas_base_url, asaas_api_key_ciphertext, asaas_api_key_hint, asaas_webhook_token_ciphertext"
+        )
+        .eq("id", true)
+        .maybeSingle()
+    : { data: null }
+
+  const dbKey = descriptografarSegredo(row?.asaas_api_key_ciphertext)
+  const envKey = process.env.ASAAS_API_KEY?.trim() || null
+  const apiKey = dbKey || envKey
+  const origemChave: ConfiguracaoAsaas["origemChave"] = dbKey
+    ? "database"
+    : envKey
+      ? "env"
+      : "none"
+
+  const dbToken = descriptografarSegredo(row?.asaas_webhook_token_ciphertext)
+  const envToken = process.env.ASAAS_WEBHOOK_TOKEN?.trim() || null
+  const webhookToken = dbToken || envToken
+  const origemWebhookToken: ConfiguracaoAsaas["origemWebhookToken"] = dbToken
+    ? "database"
+    : envToken
+      ? "env"
+      : "none"
+
+  const env =
+    (row?.asaas_env as "sandbox" | "production" | null) ||
+    (process.env.ASAAS_ENV?.trim().toLowerCase() === "sandbox"
+      ? "sandbox"
+      : "production")
+
+  const baseUrl = (
+    row?.asaas_base_url?.trim() ||
+    process.env.ASAAS_BASE_URL?.trim() ||
+    (env === "sandbox"
+      ? "https://sandbox.asaas.com/api/v3"
+      : "https://www.asaas.com/api/v3")
+  ).replace(/\/$/, "")
+
+  return {
+    apiKey,
+    webhookToken,
+    env,
+    baseUrl,
+    origemChave,
+    origemWebhookToken,
+    apiKeyHint: row?.asaas_api_key_hint || null,
+  }
+}
+
+export async function asaasConfigurado(): Promise<boolean> {
+  return Boolean((await obterConfiguracaoAsaas()).apiKey)
 }
 
 async function chamarAsaas<T>(
   caminho: string,
   init: { method: string; body?: Record<string, unknown> }
 ): Promise<T> {
-  const apiKey = process.env.ASAAS_API_KEY?.trim()
-  if (!apiKey) {
+  const config = await obterConfiguracaoAsaas()
+  if (!config.apiKey) {
     throw new Error(
-      "Asaas não configurado no servidor (defina ASAAS_API_KEY)."
+      "Asaas não configurado. Defina a chave em /plataforma → Integrações."
     )
   }
-  const resposta = await fetch(`${baseUrlAsaas()}${caminho}`, {
+  const resposta = await fetch(`${config.baseUrl}${caminho}`, {
     method: init.method,
     headers: {
       "Content-Type": "application/json",
-      access_token: apiKey,
+      access_token: config.apiKey,
     },
     body: init.body ? JSON.stringify(init.body) : undefined,
     signal: AbortSignal.timeout(30000),
@@ -107,4 +167,29 @@ export async function buscarAssinaturaAsaas(assinaturaId: string) {
     `/subscriptions/${encodeURIComponent(assinaturaId)}`,
     { method: "GET" }
   )
+}
+
+/** Valida chave e ambiente consultando /customers (sem criar nada). */
+export async function testarConexaoAsaas(): Promise<{
+  ok: boolean
+  detalhe: string
+}> {
+  const config = await obterConfiguracaoAsaas()
+  if (!config.apiKey) {
+    return { ok: false, detalhe: "Chave de API do Asaas não configurada." }
+  }
+  try {
+    await chamarAsaas<{ data?: unknown[] }>("/customers?limit=1", {
+      method: "GET",
+    })
+    return {
+      ok: true,
+      detalhe: `Conexão válida com ${config.env === "sandbox" ? "sandbox" : "produção"} (${config.baseUrl}).`,
+    }
+  } catch (erro) {
+    return {
+      ok: false,
+      detalhe: erro instanceof Error ? erro.message : "Falha ao consultar o Asaas.",
+    }
+  }
 }

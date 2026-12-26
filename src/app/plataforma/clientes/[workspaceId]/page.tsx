@@ -435,6 +435,12 @@ function EditarCliente({
           ) : (
             <>
               <span className="text-sm text-slate-400">não ativada</span>
+              <Link
+                href="/plataforma?aba=integracoes"
+                className="text-xs font-medium text-foreground underline underline-offset-2"
+              >
+                Configurar integração Asaas
+              </Link>
               <Button
                 size="sm"
                 variant="outline"

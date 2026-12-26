@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { PlatformSubscriptions } from "@/components/configuracoes/platform-subscriptions"
+import { PlatformAsaasCard } from "@/components/configuracoes/platform-asaas-card"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -116,6 +117,13 @@ export default function PlataformaPage() {
   const { toast } = useToast()
   const queryClient = useQueryClient()
   const [aba, setAba] = useState<"clientes" | "integracoes" | "auditoria">("clientes")
+
+  useEffect(() => {
+    const alvo = new URLSearchParams(window.location.search).get("aba")
+    if (alvo === "integracoes" || alvo === "auditoria" || alvo === "clientes") {
+      setAba(alvo)
+    }
+  }, [])
   const [form, setForm] = useState<FormPlataforma>(FORM_INICIAL)
   const [apiKey, setApiKey] = useState("")
   const [removerChave, setRemoverChave] = useState(false)
@@ -249,7 +257,7 @@ export default function PlataformaPage() {
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Áreas da plataforma">
         {([
           ["clientes", "Clientes e assinaturas"],
-          ["integracoes", "Integrações e IA"],
+          ["integracoes", "Integrações"],
           ["auditoria", "Auditoria"],
         ] as const).map(([chave, rotulo]) => (
           <button
@@ -290,13 +298,15 @@ export default function PlataformaPage() {
         <>
       <div>
         <h2 className="font-display text-xl font-semibold tracking-tight text-slate-900">
-          Integrações e IA da plataforma
+          Integrações da plataforma
         </h2>
         <p className="mt-1 text-sm text-slate-500">
-          Provedores e modelos que a Fluana usa. O cliente nunca vê nem
-          configura isto.
+          Provedores, modelos e cobrança usados pela Fluana. O cliente nunca vê
+          nem configura isto.
         </p>
       </div>
+
+      <PlatformAsaasCard />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Resumo

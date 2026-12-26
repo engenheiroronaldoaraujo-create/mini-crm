@@ -31,11 +31,11 @@ export async function POST(request: Request) {
   if (!admin) {
     return NextResponse.json({ erro: "Servidor indisponível." }, { status: 503 })
   }
-  if (!asaasConfigurado()) {
+  if (!(await asaasConfigurado())) {
     return NextResponse.json(
       {
         erro:
-          "Asaas não configurado no servidor. Defina ASAAS_API_KEY (e ASAAS_ENV=sandbox para testes) na Vercel.",
+          "Asaas não configurado. Configure a chave de API em /plataforma → Integrações.",
       },
       { status: 503 }
     )
