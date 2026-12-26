@@ -4,11 +4,13 @@ Status: **somente leitura, no ar e validado** em 15/12/2026.
 
 ## Endpoint
 
-- MCP: `https://mcp.212.47.78.236.nip.io/mcp`
+Substitua `https://mcp.exemplo.com` pela URL pública configurada em `MCP_PUBLIC_URL` no deploy (ex.: `https://mcp.212.47.78.236.nip.io`):
+
+- MCP: `https://mcp.exemplo.com/mcp`
 - Metadados OAuth:
   - `/.well-known/oauth-protected-resource`
   - `/.well-known/oauth-authorization-server`
-- Health: `https://mcp.212.47.78.236.nip.io/health`
+- Health: `https://mcp.exemplo.com/health`
 
 HTTPS via Caddy (container `uana-caddy`), projeto `uana-mcp` em `/root/uana/mcp`.
 O servidor compartilha a rede `uana_default` com n8n.
@@ -50,7 +52,7 @@ incluindo a confirmação usada nas ações de escrita.
 
 1. ChatGPT **web** → **Plugins** → **Add custom MCP server**.
 2. Nome: `Fluana`.
-3. URL: `https://mcp.212.47.78.236.nip.io/mcp`
+3. URL: `https://mcp.exemplo.com/mcp` (use o domínio do seu deploy)
 4. Autenticação: **OAuth**. O ChatGPT descobre os metadados automaticamente.
 5. Na tela de autorização, informe a senha de administrador do MCP.
 6. **Create as a plugin** → instalar → em uma conversa digitar `@Fluana`.
@@ -67,7 +69,8 @@ incluindo a confirmação usada nas ações de escrita.
 
 ## Limitações atuais
 
-- Somente leitura. Ferramentas de escrita (prompt, base, pausar agente) entram
-  depois, sempre com aprovação explícita.
+- Leitura é livre; toda escrita (prompt, base de conhecimento, pausar/ativar agente,
+  follow-up e status de lead) exige a frase de confirmação listada acima e registra
+  auditoria.
 - Sem busca FULL TEXT; filtros são por status/canal/período.
 - Sem acesso a gravações de voz (F5 ainda não implementada).

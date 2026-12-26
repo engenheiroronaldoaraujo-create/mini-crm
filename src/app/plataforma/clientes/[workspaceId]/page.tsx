@@ -4,8 +4,9 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ArrowLeft, Save } from "lucide-react"
+import { ArrowLeft, Check, Circle, ListChecks, Save } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import type { StatusOnboarding } from "@/lib/onboarding"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -103,7 +104,107 @@ export default function ClientePage() {
         Voltar para a lista de clientes
       </Link>
       <EditarCliente key={workspace.id} workspace={workspace} planos={data.plans} />
+      <AcompanhamentoImplantacao workspaceId={workspace.id} />
     </div>
+  )
+}
+
+function AcompanhamentoImplantacao({ workspaceId }: { workspaceId: string }) {
+  const { toast } = useToast()
+  const queryClient = useQueryClient()
+  const { data: status } = useQuery({
+    queryKey: ["platform-onboarding", workspaceId],
+    queryFn: async () => {
+      const resposta = await fetch(`/api/platform/onboarding/${workspaceId}`, {
+        cache: "no-store",
+      })
+      const corpo = await resposta.json().catch(() => null)
+      if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao carregar.")
+      return corpo as StatusOnboarding
+    },
+  })
+
+  const assumir = useMutation({
+    mutationFn: async (assistido: boolean) => {
+      const resposta = await fetch(`/api/platform/onboarding/${workspaceId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assistido }),
+      })
+      const corpo = await resposta.json().catch(() => null)
+      if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao atualizar.")
+      return corpo as StatusOnboarding
+    },
+    onSuccess: (novo, assistido) => {
+      toast({
+        title: assistido
+          ? "Você assumiu o acompanhamento deste cliente."
+          : "Acompanhamento encerrado; volta ao modo guiado.",
+      })
+      queryClient.setQueryData(["platform-onboarding", workspaceId], novo)
+      void queryClient.invalidateQueries({ queryKey: ["platform-settings"] })
+    },
+    onError: (erro: Error) =>
+      toast({ title: "Erro", description: erro.message, variant: "destructive" }),
+  })
+
+  if (!status) return null
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ListChecks className="h-4 w-4 text-primary" />
+          Implantação do cliente · {status.percentual}%
+        </CardTitle>
+        <Button
+          size="sm"
+          variant={status.assistido ? "outline" : "default"}
+          disabled={assumir.isPending}
+          onClick={() => assumir.mutate(!status.assistido)}
+        >
+          {status.assistido
+            ? "Encerrar acompanhamento"
+            : "Assumir implantação assistida"}
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="h-2 rounded-full bg-slate-100">
+          <div
+            className="h-2 rounded-full bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400"
+            style={{ width: `${status.percentual}%` }}
+          />
+        </div>
+        {status.assistido && status.responsavelNome && (
+          <p className="text-xs text-slate-600">
+            Responsável: <strong>{status.responsavelNome}</strong> · o cliente vê
+            esse acompanhamento na tela dele.
+          </p>
+        )}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {status.etapas.map((etapa) => (
+            <div
+              key={etapa.chave}
+              className={`flex items-start gap-2 rounded-lg border p-2.5 text-xs ${
+                etapa.concluida
+                  ? "border-emerald-200 bg-emerald-50/40"
+                  : "border-slate-200"
+              }`}
+            >
+              {etapa.concluida ? (
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />
+              )}
+              <div>
+                <p className="font-semibold text-slate-900">{etapa.rotulo}</p>
+                <p className="text-slate-500">{etapa.detalhe}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 

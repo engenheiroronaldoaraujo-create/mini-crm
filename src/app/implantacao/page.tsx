@@ -25,12 +25,14 @@ import {
 } from "@/components/telephony/telephony-config-card"
 import { PlanoCard } from "@/components/configuracoes/plano-card"
 import { OnboardingCard } from "@/components/configuracoes/onboarding-card"
+import { ConnectionsTestCard } from "@/components/configuracoes/connections-test-card"
 import { usePlano } from "@/hooks/use-plano"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { HelpTip } from "@/components/ui/help-tip"
 import { Textarea } from "@/components/ui/textarea"
 import {
   Select,
@@ -64,6 +66,7 @@ interface SaudeConfig {
   whatsapp: boolean
   webhookProtegido: boolean
   agenteIA: boolean
+  keySource?: "database" | "env" | "none"
   voz: boolean
   modoWhatsapp: "controlled" | "official"
 }
@@ -105,6 +108,7 @@ export default function ImplantacaoPage() {
   const [instancia, setInstancia] = useState("")
   const [rotulo, setRotulo] = useState("")
   const [modo, setModo] = useState<"controlled" | "official">("controlled")
+  const [mostrarAvancado, setMostrarAvancado] = useState(false)
 
   const { data: iaStatus } = useQuery({
     queryKey: ["ia-status"],
@@ -124,10 +128,6 @@ export default function ImplantacaoPage() {
       const [
         settings,
         instances,
-        agents,
-        knowledge,
-        availability,
-        members,
         messages,
         failed,
         pending,
@@ -144,23 +144,6 @@ export default function ImplantacaoPage() {
           .select("*")
           .eq("workspace_id", workspaceId)
           .order("created_at", { ascending: true }),
-        supabase
-          .from("ai_agents")
-          .select("id, nome, tipo, ativo")
-          .eq("workspace_id", workspaceId),
-        supabase
-          .from("ai_agent_knowledge")
-          .select("id", { count: "exact", head: true })
-          .eq("workspace_id", workspaceId),
-        supabase
-          .from("calendar_availability")
-          .select("id", { count: "exact", head: true })
-          .eq("workspace_id", workspaceId),
-        supabase
-          .from("workspace_members")
-          .select("user_id", { count: "exact", head: true })
-          .eq("workspace_id", workspaceId)
-          .eq("active", true),
         supabase
           .from("conversation_messages")
           .select("created_at, direcao, delivery_status")
@@ -197,10 +180,6 @@ export default function ImplantacaoPage() {
       const erro =
         settings.error ||
         instances.error ||
-        agents.error ||
-        knowledge.error ||
-        availability.error ||
-        members.error ||
         messages.error ||
         failed.error ||
         pending.error ||
@@ -211,10 +190,6 @@ export default function ImplantacaoPage() {
       return {
         settings: (settings.data as ConfigWorkspace | null) ?? null,
         instances: (instances.data ?? []) as InstanciaWhatsApp[],
-        agents: (agents.data ?? []) as { id: string; nome: string; tipo: string; ativo: boolean }[],
-        knowledgeCount: knowledge.count ?? 0,
-        availabilityCount: availability.count ?? 0,
-        membersCount: members.count ?? 0,
         lastMessage: mensagens[0]?.created_at ?? null,
         lastInbound: inbound.data?.created_at ?? null,
         failedCount: failed.count ?? 0,
@@ -299,6 +274,7 @@ export default function ImplantacaoPage() {
       setModo("controlled")
       toast({ title: "Instância vinculada ao workspace." })
       queryClient.invalidateQueries({ queryKey: ["implantacao"] })
+      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] })
     },
     onError: (erro: any) =>
       toast({
@@ -317,7 +293,10 @@ export default function ImplantacaoPage() {
         .eq("workspace_id", workspaceId)
       if (error) throw error
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["implantacao"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["implantacao"] })
+      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] })
+    },
     onError: (erro: any) =>
       toast({
         title: "Erro ao atualizar instância",
@@ -338,6 +317,7 @@ export default function ImplantacaoPage() {
     onSuccess: () => {
       toast({ title: "Instância removida." })
       queryClient.invalidateQueries({ queryKey: ["implantacao"] })
+      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] })
     },
     onError: (erro: any) =>
       toast({
@@ -347,12 +327,9 @@ export default function ImplantacaoPage() {
       }),
   })
 
+  // Saúde operacional (infra/entrega). O progresso de configuração fica apenas no OnboardingCard.
   const checklist = useMemo(() => {
     if (!data) return []
-    const sdrAtivo = data.agents.some(
-      (item) => item.tipo === "sdr_whatsapp" && item.ativo
-    )
-    const vozAtivo = data.agents.some((item) => item.tipo === "voz" && item.ativo)
     return [
       {
         ok: Boolean(data.health?.webhookProtegido),
@@ -364,25 +341,15 @@ export default function ImplantacaoPage() {
         ok: Boolean(data.health?.whatsapp) && data.instances.some((item) => item.ativo),
         titulo: "WhatsApp conectado e mapeado",
         detalhe: "Credenciais presentes e instância ativa vinculada a este workspace.",
+        href: "/configuracoes",
+      },
+      {
+        ok: Boolean(data.health?.agenteIA),
+        titulo: "IA nativa da plataforma",
+        detalhe: data.health?.agenteIA
+          ? `Chave via ${data.health.keySource === "database" ? "banco criptografado" : "variável de ambiente"}.`
+          : "Aguardando chave do provedor no painel da plataforma.",
         href: null,
-      },
-      {
-        ok: sdrAtivo && data.knowledgeCount > 0,
-        titulo: "Agente SDR treinado",
-        detalhe: `${sdrAtivo ? "Agente ativo" : "Nenhum SDR ativo"} · ${data.knowledgeCount} item(ns) na base.`,
-        href: "/agentes",
-      },
-      {
-        ok: data.availabilityCount > 0,
-        titulo: "Agenda configurada",
-        detalhe: `${data.availabilityCount} faixa(s) de disponibilidade cadastrada(s).`,
-        href: "/calendario",
-      },
-      {
-        ok: data.membersCount > 0,
-        titulo: "Equipe com acesso",
-        detalhe: `${data.membersCount} membro(s) ativo(s).`,
-        href: "/equipe",
       },
       {
         ok: data.failedCount === 0,
@@ -524,7 +491,7 @@ export default function ImplantacaoPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-primary" />
-              Checklist do piloto
+              Saúde operacional
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2 sm:grid-cols-2">
@@ -609,6 +576,8 @@ export default function ImplantacaoPage() {
           </CardContent>
         </Card>
       </div>
+
+      <ConnectionsTestCard />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <PlanoCard />
@@ -733,55 +702,16 @@ export default function ImplantacaoPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Settings2 className="h-4 w-4 text-primary" />
-              Franquias e privacidade
+              Privacidade e limites
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
-              <CampoNumero
-                rotulo="Franquia mensal de IA (US$)"
-                valor={config.monthly_ai_cost_usd}
-                onChange={(valor) => setConfig({ ...config, monthly_ai_cost_usd: valor })}
-                disabled={!podeGerenciar}
-                step="0.5"
-              />
-              <CampoNumero
-                rotulo="Franquia mensal de voz (min)"
-                valor={config.monthly_voice_minutes}
-                onChange={(valor) => setConfig({ ...config, monthly_voice_minutes: valor })}
-                disabled={!podeGerenciar}
-              />
-              <CampoNumero
-                rotulo="Franquia mensal de mensagens"
-                valor={config.monthly_messages}
-                onChange={(valor) => setConfig({ ...config, monthly_messages: valor })}
-                disabled={!podeGerenciar}
-              />
-              <CampoNumero
-                rotulo="Retenção de gravações e áudios do WhatsApp (dias)"
-                valor={config.recording_retention_days}
-                onChange={(valor) =>
-                  setConfig({ ...config, recording_retention_days: valor })
-                }
-                disabled={!podeGerenciar}
-              />
               <div className="space-y-1 sm:col-span-2">
-                <Label className="text-xs">Fuso horário</Label>
-                <Input
-                  value={config.timezone}
-                  onChange={(evento) =>
-                    setConfig({ ...config, timezone: evento.target.value })
-                  }
-                  disabled={!podeGerenciar}
-                  placeholder="America/Sao_Paulo"
-                />
-                <p className="text-[11px] text-slate-500">
-                  Zero desativa o bloqueio daquela franquia. Limites de voz e IA
-                  são aplicados no servidor.
-                </p>
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <Label className="text-xs">Aviso de IA e gravação</Label>
+                <Label className="text-xs">
+                  Aviso de IA e gravação{" "}
+                  <HelpTip texto="Exibido ao contato antes do atendimento com IA e/ou gravação. Mantenha um texto claro e em português." />
+                </Label>
                 <Textarea
                   value={config.disclosure_text}
                   onChange={(evento) =>
@@ -791,10 +721,64 @@ export default function ImplantacaoPage() {
                   rows={3}
                 />
               </div>
+              {mostrarAvancado && (
+                <>
+                  <CampoNumero
+                    rotulo="Franquia mensal de IA (US$)"
+                    valor={config.monthly_ai_cost_usd}
+                    onChange={(valor) => setConfig({ ...config, monthly_ai_cost_usd: valor })}
+                    disabled={!podeGerenciar}
+                    step="0.5"
+                  />
+                  <CampoNumero
+                    rotulo="Franquia mensal de voz (min)"
+                    valor={config.monthly_voice_minutes}
+                    onChange={(valor) => setConfig({ ...config, monthly_voice_minutes: valor })}
+                    disabled={!podeGerenciar}
+                  />
+                  <CampoNumero
+                    rotulo="Franquia mensal de mensagens"
+                    valor={config.monthly_messages}
+                    onChange={(valor) => setConfig({ ...config, monthly_messages: valor })}
+                    disabled={!podeGerenciar}
+                  />
+                  <CampoNumero
+                    rotulo="Retenção de gravações e áudios (dias)"
+                    valor={config.recording_retention_days}
+                    onChange={(valor) =>
+                      setConfig({ ...config, recording_retention_days: valor })
+                    }
+                    disabled={!podeGerenciar}
+                  />
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-xs">Fuso horário</Label>
+                    <Input
+                      value={config.timezone}
+                      onChange={(evento) =>
+                        setConfig({ ...config, timezone: evento.target.value })
+                      }
+                      disabled={!podeGerenciar}
+                      placeholder="America/Sao_Paulo"
+                    />
+                    <p className="text-[11px] text-slate-500">
+                      Zero desativa o bloqueio daquela franquia. Limites de voz e IA
+                      são aplicados no servidor.
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 px-0 text-xs text-slate-500"
+              onClick={() => setMostrarAvancado((atual) => !atual)}
+            >
+              {mostrarAvancado ? "Ocultar" : "Mostrar"} franquias, retenção e fuso horário
+            </Button>
             {podeGerenciar ? (
               <Button
-                className="mt-4"
                 onClick={() => salvarConfig.mutate()}
                 disabled={salvarConfig.isPending}
               >
@@ -802,7 +786,7 @@ export default function ImplantacaoPage() {
                 {salvarConfig.isPending ? "Salvando..." : "Salvar configuração"}
               </Button>
             ) : (
-              <p className="mt-4 text-xs text-slate-500">
+              <p className="text-xs text-slate-500">
                 Somente proprietário ou administrador pode alterar estas configurações.
               </p>
             )}

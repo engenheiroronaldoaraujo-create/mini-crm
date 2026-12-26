@@ -85,6 +85,7 @@ export function TelephonyConfigCard() {
   const [form, setForm] = useState(FORM_PADRAO)
   const [password, setPassword] = useState("")
   const [codecs, setCodecs] = useState<string[]>(["PCMU", "PCMA", "G722"])
+  const [avancado, setAvancado] = useState(false)
 
   const { data } = useQuery({
     queryKey: ["telephony-config"],
@@ -222,33 +223,37 @@ export function TelephonyConfigCard() {
             />
           </Campo>
 
-          <Campo rotulo="Porta">
-            <Input
-              type="number"
-              min={1}
-              max={65535}
-              value={form.sipPort}
-              disabled={!podeGerenciar}
-              onChange={(e) => setForm({ ...form, sipPort: e.target.value })}
-            />
-          </Campo>
+          {avancado && (
+            <Campo rotulo="Porta">
+              <Input
+                type="number"
+                min={1}
+                max={65535}
+                value={form.sipPort}
+                disabled={!podeGerenciar}
+                onChange={(e) => setForm({ ...form, sipPort: e.target.value })}
+              />
+            </Campo>
+          )}
 
-          <Campo rotulo="Transporte">
-            <Select
-              value={form.transport}
-              disabled={!podeGerenciar}
-              onValueChange={(valor) => setForm({ ...form, transport: valor })}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="udp">UDP</SelectItem>
-                <SelectItem value="tcp">TCP</SelectItem>
-                <SelectItem value="tls">TLS</SelectItem>
-              </SelectContent>
-            </Select>
-          </Campo>
+          {avancado && (
+            <Campo rotulo="Transporte">
+              <Select
+                value={form.transport}
+                disabled={!podeGerenciar}
+                onValueChange={(valor) => setForm({ ...form, transport: valor })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="udp">UDP</SelectItem>
+                  <SelectItem value="tcp">TCP</SelectItem>
+                  <SelectItem value="tls">TLS</SelectItem>
+                </SelectContent>
+              </Select>
+            </Campo>
+          )}
 
           <Campo rotulo="Usuário SIP *">
             <Input
@@ -259,14 +264,16 @@ export function TelephonyConfigCard() {
             />
           </Campo>
 
-          <Campo rotulo="Usuário de autenticação">
-            <Input
-              value={form.authUsername}
-              disabled={!podeGerenciar}
-              onChange={(e) => setForm({ ...form, authUsername: e.target.value })}
-              placeholder="Opcional — padrão: usuário SIP"
-            />
-          </Campo>
+          {avancado && (
+            <Campo rotulo="Usuário de autenticação">
+              <Input
+                value={form.authUsername}
+                disabled={!podeGerenciar}
+                onChange={(e) => setForm({ ...form, authUsername: e.target.value })}
+                placeholder="Opcional — padrão: usuário SIP"
+              />
+            </Campo>
+          )}
 
           <Campo rotulo="Senha do tronco">
             <Input
@@ -301,88 +308,108 @@ export function TelephonyConfigCard() {
             />
           </Campo>
 
-          <Campo rotulo="DTMF">
-            <Select
-              value={form.dtmfMode}
-              disabled={!podeGerenciar}
-              onValueChange={(valor) => setForm({ ...form, dtmfMode: valor })}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="auto">Automático (RFC 2833)</SelectItem>
-                <SelectItem value="rfc2833">RFC 2833</SelectItem>
-                <SelectItem value="sipinfo">SIP INFO</SelectItem>
-                <SelectItem value="inband">In-band</SelectItem>
-              </SelectContent>
-            </Select>
-          </Campo>
+          {avancado && (
+            <Campo rotulo="DTMF">
+              <Select
+                value={form.dtmfMode}
+                disabled={!podeGerenciar}
+                onValueChange={(valor) => setForm({ ...form, dtmfMode: valor })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Automático (RFC 2833)</SelectItem>
+                  <SelectItem value="rfc2833">RFC 2833</SelectItem>
+                  <SelectItem value="sipinfo">SIP INFO</SelectItem>
+                  <SelectItem value="inband">In-band</SelectItem>
+                </SelectContent>
+              </Select>
+            </Campo>
+          )}
 
-          <Campo rotulo="Prefixo de discagem">
-            <Input
-              value={form.dialPrefix}
-              disabled={!podeGerenciar}
-              onChange={(e) => setForm({ ...form, dialPrefix: e.target.value })}
-              placeholder="Opcional"
-            />
-          </Campo>
+          {avancado && (
+            <Campo rotulo="Prefixo de discagem">
+              <Input
+                value={form.dialPrefix}
+                disabled={!podeGerenciar}
+                onChange={(e) => setForm({ ...form, dialPrefix: e.target.value })}
+                placeholder="Opcional"
+              />
+            </Campo>
+          )}
 
-          <Campo rotulo="Canais simultâneos">
-            <Input
-              type="number"
-              min={1}
-              max={20}
-              value={form.concurrentChannels}
+          {avancado && (
+            <Campo rotulo="Canais simultâneos">
+              <Input
+                type="number"
+                min={1}
+                max={20}
+                value={form.concurrentChannels}
+                disabled={!podeGerenciar}
+                onChange={(e) =>
+                  setForm({ ...form, concurrentChannels: e.target.value })
+                }
+              />
+            </Campo>
+          )}
+        </div>
+
+        {avancado && (
+          <div className="space-y-2">
+            <p className="text-xs font-bold text-slate-600">Codecs</p>
+            <div className="flex flex-wrap gap-2">
+              {CODECS.map((codec) => {
+                const ativo = codecs.includes(codec)
+                return (
+                  <button
+                    key={codec}
+                    type="button"
+                    disabled={!podeGerenciar}
+                    onClick={() =>
+                      setCodecs((atual) =>
+                        ativo
+                          ? atual.filter((item) => item !== codec)
+                          : [...atual, codec]
+                      )
+                    }
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                      ativo
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-slate-200 text-slate-500"
+                    }`}
+                  >
+                    {codec}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {avancado && (
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input
+              type="checkbox"
+              checked={form.dialStripCountry}
               disabled={!podeGerenciar}
               onChange={(e) =>
-                setForm({ ...form, concurrentChannels: e.target.value })
+                setForm({ ...form, dialStripCountry: e.target.checked })
               }
             />
-          </Campo>
-        </div>
+            Provedor espera número nacional (remover código 55 ao discar)
+          </label>
+        )}
 
-        <div className="space-y-2">
-          <p className="text-xs font-bold text-slate-600">Codecs</p>
-          <div className="flex flex-wrap gap-2">
-            {CODECS.map((codec) => {
-              const ativo = codecs.includes(codec)
-              return (
-                <button
-                  key={codec}
-                  type="button"
-                  disabled={!podeGerenciar}
-                  onClick={() =>
-                    setCodecs((atual) =>
-                      ativo
-                        ? atual.filter((item) => item !== codec)
-                        : [...atual, codec]
-                    )
-                  }
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                    ativo
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-slate-200 text-slate-500"
-                  }`}
-                >
-                  {codec}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          <input
-            type="checkbox"
-            checked={form.dialStripCountry}
-            disabled={!podeGerenciar}
-            onChange={(e) =>
-              setForm({ ...form, dialStripCountry: e.target.checked })
-            }
-          />
-          Provedor espera número nacional (remover código 55 ao discar)
-        </label>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-7 px-0 text-xs text-slate-500"
+          onClick={() => setAvancado((atual) => !atual)}
+        >
+          {avancado ? "Ocultar" : "Mostrar"} opções avançadas de SIP
+        </Button>
 
         {data?.last_error && (
           <p className="flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">

@@ -1,80 +1,32 @@
-# 🔐 Configuração do Supabase - Guia Completo
+# Configuração do Supabase — Fluana
 
-## ✅ Credenciais Necessárias (APENAS 2)
+## 1.Credenciais do app web
 
-Para este projeto, você precisa de **APENAS** estas 2 credenciais:
+| Variável | Onde encontrar | Uso |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Settings → API → Project URL | Cliente web e servidor |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Settings → API → anon/public key | Cliente web e servidor (respeita RLS) |
+| `SUPABASE_SERVICE_KEY` | Settings → API → service_role | **Somente no servidor**: webhook da Evolution, créditos/assinaturas, IA nativa e serviços na VPS |
 
-1. **NEXT_PUBLIC_SUPABASE_URL** - A URL do seu projeto
-2. **NEXT_PUBLIC_SUPABASE_ANON_KEY** - A chave anônima (anon/public key)
+> A `service_role` ignora RLS e **nunca** pode usar prefixo `NEXT_PUBLIC_`. Ela é obrigatória para as integrações de webhook/voz/MCP, mas não é necessária para um CRM local mínimo sem essas integrações.
 
-## ❌ NÃO Precisa
+## 2. Banco de dados
 
-- ❌ **Service Role Key** - Não é necessária para este projeto
-- ❌ **JWT Secret** - Não é necessária
-- ❌ **Database Password** - Não é necessária
+1. Faça backup do projeto se houver dados.
+2. No **SQL Editor**, execute `supabase/migrations-manual/00-TODAS.sql` (gerado a partir de `supabase/migrations/`). Ele cria as tabelas, políticas RLS, triggers, storage e catálogo de planos.
+3. Para habilitar envio/recebimento real, configure as variáveis do bloco "App web" em `env.example` na Vercel e na VPS (`servico-voz/`, `servico-mcp/`).
 
-## 📍 Onde Encontrar no Supabase
+## 3. Verificação
 
-1. Acesse: https://app.supabase.com
-2. Selecione seu projeto
-3. Vá em **Settings** (ícone de engrenagem no menu lateral)
-4. Clique em **API**
-5. Na seção **Project API keys**, você verá:
+Após configurar `.env.local` e reiniciar `npm run dev`:
 
-### 🔑 Project URL
-```
-https://xxxxxxxxxxxxx.supabase.co
-```
-Copie esta URL → vai no `.env.local` como `NEXT_PUBLIC_SUPABASE_URL`
+- Acesse `/auth/register`, crie uma conta e siga o wizard de primeiros passos.
+- Em **Configurações → Implantação e saúde**, confira "Saúde operacional" e "Ambiente": todos os itens devem aparecer como configurados para o módulo que você pretende usar.
+- Se aparecer "Configuração Necessária", confira espaços extras, aspas e se a chave usada é a **anon/public** (não a service_role).
 
-### 🔑 anon public
-```
-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4eHh4eHh4eHh4eHh4eHh4eHgiLCJyb2xlIjoiYW5vbiIsImlhdCI6MTY0MjU5ODQwMCwiZXhwIjoxOTU4MTc0NDAwfQ.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-```
-Copie esta chave → vai no `.env.local` como `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+## 4. Erros comuns
 
-## ⚠️ Importante sobre Service Role Key
-
-A **Service Role Key** (também chamada de `service_role` ou `secret`) **NÃO é necessária** para este projeto porque:
-
-1. ✅ Estamos usando **RLS (Row Level Security)** no Supabase
-2. ✅ A **anon key** é suficiente para operações autenticadas
-3. ✅ O RLS garante que cada usuário só acessa seus próprios dados
-4. ✅ A service_role_key só seria necessária para **bypassar o RLS**, o que não precisamos
-
-## 📝 Exemplo do .env.local Correto
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://abcdefghijklmnop.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFiY2RlZmdoaWprbG1ub3AiLCJyb2xlIjoiYW5vbiIsImlhdCI6MTY0MjU5ODQwMCwiZXhwIjoxOTU4MTc0NDAwfQ.abc123def456ghi789jkl012mno345pqr678stu901vwx234yz
-```
-
-## 🔍 Verificação
-
-Após configurar, verifique se:
-
-1. ✅ A URL começa com `https://`
-2. ✅ A URL termina com `.supabase.co`
-3. ✅ A anon key é uma string longa (começa com `eyJ...`)
-4. ✅ Não há espaços extras antes ou depois dos valores
-5. ✅ Não há aspas ao redor dos valores
-
-## 🚨 Erros Comuns
-
-### "Invalid supabaseUrl"
-- Verifique se a URL está completa (começa com `https://`)
-- Não coloque aspas ao redor do valor
-- Não deixe espaços extras
-
-### "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY"
-- Verifique se copiou a chave completa (é muito longa)
-- Certifique-se de que é a chave **anon public**, não a service_role
-- Não coloque aspas ao redor do valor
-
-## 🎯 Próximo Passo
-
-Depois de configurar o `.env.local`, você também precisa:
-
-1. ✅ Executar o SQL do banco de dados (veja README.md)
-2. ✅ Reiniciar o servidor (`npm run dev`)
-
+- **"Invalid supabaseUrl"**: URL incompleta ou com espaços/aspas.
+- **"Missing NEXT_PUBLIC_SUPABASE_ANON_KEY"**: chave anon ausente ou copiada da service_role.
+- **"Não autenticado" no webhook**: confira `WHATSAPP_WEBHOOK_SECRET` e o vínculo da instância em `/configuracoes`.
+- **"IA: Pendente"** mesmo após configurar `/plataforma`: salve a chave do provedor no painel do proprietário ou defina `OPENROUTER_API_KEY` no ambiente.

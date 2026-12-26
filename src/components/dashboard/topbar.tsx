@@ -3,9 +3,11 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
-import { Bell, ChevronRight } from "lucide-react"
+import { useState } from "react"
+import { Bell, ChevronRight, Search } from "lucide-react"
 import { UserProfile } from "./user-profile"
 import { MobileNav } from "./mobile-nav"
+import { CommandPalette } from "./command-palette"
 import { useEquipe } from "@/hooks/use-equipe"
 import { createClient } from "@/lib/supabase/client"
 
@@ -19,6 +21,7 @@ const TITULOS: Record<string, string> = {
   "/relatorios": "Relatórios",
   "/uso": "Uso e auditoria",
   "/equipe": "Equipe",
+  "/onboarding": "Primeiros passos",
   "/configuracoes": "Configurações",
   "/implantacao": "Configurações",
   "/plataforma": "Configurações da plataforma",
@@ -59,7 +62,12 @@ function AlertaHandoffs() {
 
 export function Topbar() {
   const pathname = usePathname()
-  const titulo = TITULOS[pathname] ?? "CRM"
+  const titulo =
+    TITULOS[pathname] ??
+    (pathname.startsWith("/plataforma/clientes/")
+      ? "Configurações da plataforma"
+      : "CRM")
+  const [paletaAberta, setPaletaAberta] = useState(false)
 
   return (
     <header className="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200 bg-white/90 px-3 backdrop-blur sm:gap-3 sm:px-6">
@@ -74,8 +82,19 @@ export function Topbar() {
           {titulo}
         </h2>
       </div>
+      <button
+        type="button"
+        onClick={() => setPaletaAberta(true)}
+        className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-500 transition hover:border-slate-300 hover:text-slate-700 sm:flex"
+        title="Buscar telas e ações rápidas (Ctrl+K)"
+      >
+        <Search className="h-3.5 w-3.5" />
+        <span>Buscar</span>
+        <kbd className="rounded border border-slate-200 px-1 text-[10px]">⌘K</kbd>
+      </button>
       <AlertaHandoffs />
       <UserProfile />
+      <CommandPalette open={paletaAberta} onOpenChange={setPaletaAberta} />
     </header>
   )
 }

@@ -44,6 +44,17 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=sua_chave_anonima_do_supabase
 
 3. **Configure o banco de dados no Supabase:**
 
+Execute o arquivo **`supabase/migrations-manual/00-TODAS.sql`** completo no SQL Editor do
+Supabase (é gerado a partir de `supabase/migrations/` e contém o schema atual,
+políticas RLS, triggers e tabelas de planos/implantação). Faça backup antes em
+ambientes com dados. Para integrações de webhook, voz e MCP, configure também
+`SUPABASE_SERVICE_KEY` e as demais variáveis listadas em `env.example`.
+
+> O SQL abaixo é o esquema histórico do Mini CRM e **não** substitui as migrations.
+
+<details>
+<summary>SQL original (histórico)</summary>
+
 Execute os seguintes SQL no SQL Editor do Supabase:
 
 ```sql
@@ -132,6 +143,8 @@ CREATE POLICY "Users can delete interactions of their leads"
     )
   );
 ```
+
+</details>
 
 4. **Execute o projeto:**
 

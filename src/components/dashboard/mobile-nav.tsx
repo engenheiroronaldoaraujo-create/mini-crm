@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, FileBarChart, Users, LogOut, Menu, MessagesSquare, Bot, Gauge, CalendarDays, PhoneCall, BarChart3, Settings2, ShieldCheck } from "lucide-react"
+import { LogOut, Menu } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import {
@@ -15,6 +15,7 @@ import {
 import { createClient } from "@/lib/supabase/client"
 import { useToast } from "@/hooks/use-toast"
 import { usePlatformOwner } from "@/hooks/use-platform-owner"
+import { GRUPOS_NAVEGACAO, itensVisiveis } from "@/lib/navegacao"
 import { cn } from "@/lib/utils"
 
 export function MobileNav() {
@@ -23,6 +24,7 @@ export function MobileNav() {
   const router = useRouter()
   const { toast } = useToast()
   const { data: isPlatformOwner = false } = usePlatformOwner()
+  const itens = itensVisiveis(isPlatformOwner)
 
   const handleLogout = async () => {
     const supabase = createClient()
@@ -48,151 +50,48 @@ export function MobileNav() {
         <Menu className="h-5 w-5" />
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="left" className="w-64 p-0 flex flex-col">
-          <SheetHeader className="p-6 pb-4 border-b border-slate-200 text-left">
+        <SheetContent side="left" className="flex w-64 flex-col p-0">
+          <SheetHeader className="border-b border-slate-200 p-6 pb-4 text-left">
             <SheetTitle asChild>
               <Logo href="/dashboard" />
             </SheetTitle>
           </SheetHeader>
-          <nav className="flex-1 p-4 space-y-2">
-            <Link href="/dashboard" onClick={() => setOpen(false)}>
-              <Button
-                variant={pathname === "/dashboard" ? "default" : "ghost"}
-                className={cn(
-                  "w-full justify-start",
-                  pathname === "/dashboard" &&
-                    "bg-primary text-primary-foreground"
-                )}
-              >
-                <LayoutDashboard className="mr-2 h-4 w-4" />
-                Pipeline
-              </Button>
-            </Link>
-            <Link href="/conversao" onClick={() => setOpen(false)}>
-              <Button
-                variant={pathname === "/conversao" ? "default" : "ghost"}
-                className={cn(
-                  "w-full justify-start",
-                  pathname === "/conversao" && "bg-primary text-primary-foreground"
-                )}
-              >
-                <BarChart3 className="mr-2 h-4 w-4" />
-                Conversão
-              </Button>
-            </Link>
-            <Link href="/conversas" onClick={() => setOpen(false)}>
-              <Button
-                variant={pathname === "/conversas" ? "default" : "ghost"}
-                className={cn(
-                  "w-full justify-start",
-                  pathname === "/conversas" && "bg-primary text-primary-foreground"
-                )}
-              >
-                <MessagesSquare className="mr-2 h-4 w-4" />
-                Conversas
-              </Button>
-            </Link>
-            <Link href="/ligacoes" onClick={() => setOpen(false)}>
-              <Button
-                variant={pathname === "/ligacoes" ? "default" : "ghost"}
-                className={cn(
-                  "w-full justify-start",
-                  pathname === "/ligacoes" && "bg-primary text-primary-foreground"
-                )}
-              >
-                <PhoneCall className="mr-2 h-4 w-4" />
-                Ligações
-              </Button>
-            </Link>
-            <Link href="/calendario" onClick={() => setOpen(false)}>
-              <Button
-                variant={pathname === "/calendario" ? "default" : "ghost"}
-                className={cn(
-                  "w-full justify-start",
-                  pathname === "/calendario" && "bg-primary text-primary-foreground"
-                )}
-              >
-                <CalendarDays className="mr-2 h-4 w-4" />
-                Calendário
-              </Button>
-            </Link>
-            <Link href="/agentes" onClick={() => setOpen(false)}>
-              <Button
-                variant={pathname === "/agentes" ? "default" : "ghost"}
-                className={cn(
-                  "w-full justify-start",
-                  pathname === "/agentes" && "bg-primary text-primary-foreground"
-                )}
-              >
-                <Bot className="mr-2 h-4 w-4" />
-                Agentes IA
-              </Button>
-            </Link>
-            <Link href="/uso" onClick={() => setOpen(false)}>
-              <Button
-                variant={pathname === "/uso" ? "default" : "ghost"}
-                className={cn(
-                  "w-full justify-start",
-                  pathname === "/uso" && "bg-primary text-primary-foreground"
-                )}
-              >
-                <Gauge className="mr-2 h-4 w-4" />
-                Uso e auditoria
-              </Button>
-            </Link>
-            <Link href="/relatorios" onClick={() => setOpen(false)}>
-              <Button
-                variant={pathname === "/relatorios" ? "default" : "ghost"}
-                className={cn(
-                  "w-full justify-start",
-                  pathname === "/relatorios" &&
-                    "bg-primary text-primary-foreground"
-                )}
-              >
-                <FileBarChart className="mr-2 h-4 w-4" />
-                Relatórios
-              </Button>
-            </Link>
-            <Link href="/equipe" onClick={() => setOpen(false)}>
-              <Button
-                variant={pathname === "/equipe" ? "default" : "ghost"}
-                className={cn(
-                  "w-full justify-start",
-                  pathname === "/equipe" && "bg-primary text-primary-foreground"
-                )}
-              >
-                <Users className="mr-2 h-4 w-4" />
-                Equipe
-              </Button>
-            </Link>
-            <Link href="/configuracoes" onClick={() => setOpen(false)}>
-              <Button
-                variant={pathname === "/configuracoes" ? "default" : "ghost"}
-                className={cn(
-                  "w-full justify-start",
-                  pathname === "/configuracoes" && "bg-primary text-primary-foreground"
-                )}
-              >
-                <Settings2 className="mr-2 h-4 w-4" />
-                Configurações
-              </Button>
-            </Link>
-            {isPlatformOwner && (
-              <Link href="/plataforma" onClick={() => setOpen(false)}>
-                <Button
-                  variant={pathname === "/plataforma" ? "default" : "ghost"}
-                  className={cn(
-                    "w-full justify-start",
-                    pathname === "/plataforma" && "bg-primary text-primary-foreground"
-                  )}
-                >
-                  <ShieldCheck className="mr-2 h-4 w-4" />
-                  Plataforma
-                </Button>
-              </Link>
-            )}
+          <nav className="flex-1 space-y-4 overflow-y-auto p-4">
+            {GRUPOS_NAVEGACAO.map((grupo) => {
+              const doGrupo = itens.filter((item) => item.grupo === grupo)
+              if (doGrupo.length === 0) return null
+              return (
+                <div key={grupo} className="space-y-1">
+                  <p className="eyebrow px-2 pb-1">{grupo}</p>
+                  {doGrupo.map((item) => {
+                    const Icon = item.icone
+                    const isActive =
+                      pathname === item.href ||
+                      (item.href === "/configuracoes" && pathname === "/implantacao")
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setOpen(false)}
+                      >
+                        <Button
+                          variant={isActive ? "default" : "ghost"}
+                          className={cn(
+                            "w-full justify-start",
+                            isActive && "bg-primary text-primary-foreground"
+                          )}
+                        >
+                          <Icon className="mr-2 h-4 w-4" />
+                          {item.rotulo}
+                        </Button>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )
+            })}
           </nav>
-          <div className="p-4 border-t border-slate-200">
+          <div className="border-t border-slate-200 p-4">
             <Button
               variant="ghost"
               className="w-full justify-start text-destructive hover:text-destructive"

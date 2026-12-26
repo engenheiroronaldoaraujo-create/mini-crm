@@ -53,7 +53,7 @@ export default function RegisterPage() {
         description: "Conta criada com sucesso. Redirecionando...",
       })
 
-      router.push("/dashboard")
+      router.push("/onboarding")
       router.refresh()
     } catch (error: any) {
       toast({

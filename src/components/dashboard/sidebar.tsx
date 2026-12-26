@@ -2,27 +2,15 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, FileBarChart, Users, LogOut, MessagesSquare, Bot, Gauge, CalendarDays, PhoneCall, BarChart3, Settings2, ShieldCheck } from "lucide-react"
+import { LogOut } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { useToast } from "@/hooks/use-toast"
 import { useEquipe, ROTULOS_PAPEL } from "@/hooks/use-equipe"
 import { usePlatformOwner } from "@/hooks/use-platform-owner"
+import { GRUPOS_NAVEGACAO, itensVisiveis } from "@/lib/navegacao"
 import { cn } from "@/lib/utils"
-
-const navItems = [
-  { href: "/dashboard", label: "Pipeline", icon: LayoutDashboard },
-  { href: "/conversao", label: "Conversão", icon: BarChart3 },
-  { href: "/conversas", label: "Conversas", icon: MessagesSquare },
-  { href: "/ligacoes", label: "Ligações", icon: PhoneCall },
-  { href: "/calendario", label: "Calendário", icon: CalendarDays },
-  { href: "/agentes", label: "Agentes IA", icon: Bot },
-  { href: "/relatorios", label: "Relatórios", icon: FileBarChart },
-  { href: "/uso", label: "Uso e auditoria", icon: Gauge },
-  { href: "/equipe", label: "Equipe", icon: Users },
-  { href: "/configuracoes", label: "Configurações", icon: Settings2 },
-]
 
 export function Sidebar() {
   const pathname = usePathname()
@@ -30,13 +18,7 @@ export function Sidebar() {
   const { toast } = useToast()
   const { usuario, workspace, papel } = useEquipe()
   const { data: isPlatformOwner = false } = usePlatformOwner()
-  const itensNavegacao = isPlatformOwner
-    ? [
-        ...navItems,
-        { href: "/plataforma", label: "Plataforma", icon: ShieldCheck },
-      ]
-    : navItems
-
+  const itens = itensVisiveis(isPlatformOwner)
   const iniciais = (usuario?.email ?? "?").slice(0, 2).toUpperCase()
 
   const handleLogout = async () => {
@@ -57,34 +39,44 @@ export function Sidebar() {
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 py-5">
-        <p className="mb-3 truncate px-3 text-[11px] font-medium text-slate-400">
+        <p className="mb-4 truncate px-3 text-[11px] font-medium text-slate-400">
           {workspace?.nome ?? "Workspace"}
         </p>
-        <p className="eyebrow px-3 pb-2">CRM</p>
-        <nav className="space-y-1">
-          {itensNavegacao.map((item) => {
-            const Icon = item.icon
-            const isActive = pathname === item.href
-            return (
-              <Link key={item.href} href={item.href}>
-                <div
-                  className={cn(
-                    "group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-primary text-white shadow-sm shadow-primary/20"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  )}
-                >
-                  {isActive && (
-                    <span className="absolute -left-3 h-6 w-1 rounded-r-full bg-primary" />
-                  )}
-                  <Icon className="h-[18px] w-[18px] shrink-0" />
-                  <span>{item.label}</span>
-                </div>
-              </Link>
-            )
-          })}
-        </nav>
+        {GRUPOS_NAVEGACAO.map((grupo) => {
+          const doGrupo = itens.filter((item) => item.grupo === grupo)
+          if (doGrupo.length === 0) return null
+          return (
+            <div key={grupo} className="mb-4">
+              <p className="eyebrow px-3 pb-2">{grupo}</p>
+              <nav className="space-y-1">
+                {doGrupo.map((item) => {
+                  const Icon = item.icone
+                  const isActive =
+                    pathname === item.href ||
+                    (item.href === "/configuracoes" && pathname === "/implantacao")
+                  return (
+                    <Link key={item.href} href={item.href} title={item.descricao}>
+                      <div
+                        className={cn(
+                          "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                          isActive
+                            ? "bg-primary text-white shadow-sm shadow-primary/20"
+                            : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        )}
+                      >
+                        {isActive && (
+                          <span className="absolute -left-3 h-6 w-1 rounded-r-full bg-primary" />
+                        )}
+                        <Icon className="h-[18px] w-[18px] shrink-0" />
+                        <span>{item.rotulo}</span>
+                      </div>
+                    </Link>
+                  )
+                })}
+              </nav>
+            </div>
+          )
+        })}
       </div>
 
       <div className="border-t border-slate-200 p-3">

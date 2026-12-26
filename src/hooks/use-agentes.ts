@@ -25,6 +25,7 @@ export interface NovoAgente {
   voice_reply_mode?: string
   voice_name?: string | null
   voice_speed?: number
+  conhecimento?: Array<{ titulo: string; conteudo: string }>
 }
 
 export function useAgentes() {
@@ -84,6 +85,22 @@ export function useAgentes() {
           created_by: usuario?.id,
         })
       if (erroVersao) throw erroVersao
+
+      if (dados.conhecimento?.length) {
+        const { error: erroBase } = await supabase
+          .from("ai_agent_knowledge")
+          .insert(
+            dados.conhecimento.map((item) => ({
+              workspace_id: workspaceId,
+              agent_id: agente.id,
+              titulo: item.titulo.trim(),
+              conteudo: item.conteudo.trim(),
+              origem: "manual",
+            }))
+          )
+        if (erroBase) throw erroBase
+      }
+
       const { error: erroAuditoria } = await supabase.from("audit_log").insert({
         workspace_id: workspaceId,
         ator: usuario?.id,
@@ -95,7 +112,10 @@ export function useAgentes() {
       if (erroAuditoria) console.error("[auditoria] criar agente:", erroAuditoria.message)
       return agente as Agente
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["agentes"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["agentes"] })
+      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] })
+    },
   })
 
   const atualizarConfig = useMutation({
@@ -130,7 +150,10 @@ export function useAgentes() {
         console.error("[auditoria] atualizar agente:", erroAuditoria.message)
       }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["agentes"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["agentes"] })
+      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] })
+    },
   })
 
   const criarVersao = useMutation({

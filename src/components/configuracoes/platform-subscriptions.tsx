@@ -3,7 +3,8 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { AlertTriangle, Building2, Save } from "lucide-react"
+import { AlertTriangle, Building2, Copy, Eye, EyeOff, RefreshCw, Save } from "lucide-react"
+import { HelpTip } from "@/components/ui/help-tip"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -187,6 +188,7 @@ function NovaEmpresaForm({
   const [nome, setNome] = useState("")
   const [email, setEmail] = useState("")
   const [senha, setSenha] = useState(gerarSenhaTemporaria)
+  const [mostrarSenha, setMostrarSenha] = useState(false)
   const [planSlug, setPlanSlug] = useState("essencial")
 
   const cadastrar = useMutation({
@@ -258,9 +260,9 @@ function NovaEmpresaForm({
             />
           </Campo>
           <Campo rotulo="Senha de acesso dele">
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
               <Input
-                type="text"
+                type={mostrarSenha ? "text" : "password"}
                 className="h-10 text-sm"
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
@@ -269,10 +271,22 @@ function NovaEmpresaForm({
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 shrink-0 text-xs"
+                size="icon"
+                className="h-10 shrink-0"
+                title={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
+                onClick={() => setMostrarSenha((atual) => !atual)}
+              >
+                {mostrarSenha ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-10 shrink-0"
+                title="Gerar outra senha"
                 onClick={() => setSenha(gerarSenhaTemporaria())}
               >
-                Gerar outra
+                <RefreshCw className="h-4 w-4" />
               </Button>
             </div>
           </Campo>
@@ -306,13 +320,42 @@ function NovaEmpresaForm({
           </div>
         </div>
 
-        <Button
-          className="h-11 w-full bg-[#0A1A3D] text-sm font-bold text-white hover:bg-[#12294d] sm:w-auto sm:px-8"
-          onClick={() => cadastrar.mutate()}
-          disabled={cadastrar.isPending || !nome.trim() || !email.trim() || senha.length < 8}
-        >
-          {cadastrar.isPending ? "Cadastrando..." : "Cadastrar cliente"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            className="h-11 w-full bg-[#0A1A3D] text-sm font-bold text-white hover:bg-[#12294d] sm:w-auto sm:px-8"
+            onClick={() => cadastrar.mutate()}
+            disabled={cadastrar.isPending || !nome.trim() || !email.trim() || senha.length < 8}
+          >
+            {cadastrar.isPending ? "Cadastrando..." : "Cadastrar cliente"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 text-xs"
+            disabled={!nome.trim() || !email.trim()}
+            onClick={async () => {
+              const texto = [
+                `Fluana — acesso de ${nome.trim()}`,
+                `E-mail: ${email.trim()}`,
+                `Senha temporária: ${senha}`,
+                `Entrar: ${window.location.origin}/auth/login`,
+              ].join("\n")
+              try {
+                await navigator.clipboard.writeText(texto)
+                toast({
+                  title: "Dados de acesso copiados",
+                  description: "Envie em canal seguro e oriente a trocar a senha no primeiro login.",
+                })
+              } catch {
+                toast({ title: "Não foi possível copiar", variant: "destructive" })
+              }
+            }}
+          >
+            <Copy className="mr-1.5 h-3.5 w-3.5" />
+            Copiar dados de acesso
+          </Button>
+          <HelpTip texto="A senha fica oculta por padrão. Copie os dados e envie ao cliente por canal seguro (não compartilhe em grupo aberto)." />
+        </div>
         <p className="text-[11px] text-slate-400">
           Começa no plano mensal em período de teste. Ciclo anual, status e
           implantação você ajusta depois, na linha da assinatura dele abaixo.

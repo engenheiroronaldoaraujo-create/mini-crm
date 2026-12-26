@@ -1,113 +1,40 @@
-# 🚀 Deploy para GitHub e Vercel
+# Deploy — GitHub, Vercel e VPS
 
-## 📦 Passo 1: Criar Repositório no GitHub
+## 1. Repositório e Vercel
 
-1. Acesse: https://github.com/new
-2. Preencha:
-   - **Repository name:** `mini-crm` (ou o nome que preferir)
-   - **Description:** Mini CRM com Next.js 14, Supabase e Kanban Board
-   - **Visibility:** Public ou Private (sua escolha)
-   - **NÃO marque** "Add a README file" (já temos um)
-3. Clique em **Create repository**
+1. Conecte o repositório à Vercel (Framework Preset: Next.js, Root Directory: `./`, Build: `npm run build`).
+2. Configure as variáveis de ambiente do bloco **App web** de `env.example`:
 
-## 🔗 Passo 2: Conectar ao GitHub
+**Obrigatórias para o app abrir:**
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
-Execute os comandos abaixo (substitua `SEU_USUARIO` pelo seu username do GitHub):
+**Necessárias para as integrações (webhook, IA nativa, voz):**
+- `SUPABASE_SERVICE_KEY` (server-only)
+- `WHATSAPP_WEBHOOK_SECRET`, `EVOLUTION_URL`, `EVOLUTION_API_KEY`, `FLUANA_EVOLUTION_INSTANCE`
+- `OPENROUTER_API_KEY` (fallback da IA nativa; também pode ser salva criptografada em `/plataforma`)
+- `SETTINGS_ENCRYPTION_KEY` (32+ caracteres aleatórios)
+- `VOICE_API_URL`, `VOICE_API_TOKEN`
+- `NEXT_PUBLIC_APP_URL` (metadados e links)
+- Opcionais: `ASAAS_API_KEY`, `ASAAS_ENV`, `CRON_SECRET`, `PLATFORM_OWNER_EMAILS`, `NEXT_PUBLIC_SIP_WS_URL`, `NEXT_PUBLIC_SIP_DOMAIN`
 
-```bash
-# Adicionar o remote do GitHub
-git remote add origin https://github.com/SEU_USUARIO/mini-crm.git
+3. Execute `supabase/migrations-manual/00-TODAS.sql` no SQL Editor do Supabase (ver `SUPABASE_SETUP.md`).
+4. Faça deploy e valide em **Configurações → Implantação e saúde**.
 
-# Ou se preferir SSH:
-# git remote add origin git@github.com:SEU_USUARIO/mini-crm.git
+## 2. Serviços na VPS
 
-# Fazer push para o GitHub
-git push -u origin main
-```
+- `servico-voz/`: use o bloco `servico-voz/` de `env.example` (Asterisk + Gemini Live).
+- `servico-mcp/`: use o bloco `servico-mcp/` de `env.example` (MCP + OAuth para ChatGPT).
+- Documentações de integração em `docs/integracoes/`.
 
-**Se der erro de autenticação**, você pode:
-- Usar GitHub CLI: `gh auth login`
-- Ou configurar SSH key
-- Ou usar Personal Access Token
+## 3. Troubleshooting
 
-## ☁️ Passo 3: Deploy na Vercel
+| Sintoma | Verificação |
+|---|---|
+| "Invalid supabaseUrl" / chave ausente | Variáveis na Vercel sem espaços ou aspas; usar chave `anon/public` |
+| "Configuração Necessária" | Variáveis ausentes no ambiente do deploy |
+| Webhook sem criar conversa | `WHATSAPP_WEBHOOK_SECRET` igual ao da Evolution + instância vinculada em `/configuracoes` |
+| IA "Pendente" | Chave em `/plataforma` ou `OPENROUTER_API_KEY` no ambiente |
+| Serviço de voz indisponível | `VOICE_API_URL`/`VOICE_API_TOKEN` iguais no app e na VPS |
 
-### Opção A: Via Interface Web (Recomendado)
-
-1. Acesse: https://vercel.com
-2. Faça login com sua conta GitHub
-3. Clique em **Add New Project**
-4. Selecione o repositório `mini-crm`
-5. Configure o projeto:
-   - **Framework Preset:** Next.js (já detectado automaticamente)
-   - **Root Directory:** `./` (padrão)
-   - **Build Command:** `npm run build` (padrão)
-   - **Output Directory:** `.next` (padrão)
-6. **IMPORTANTE:** Adicione as variáveis de ambiente:
-   - Clique em **Environment Variables**
-   - Adicione:
-     ```
-     NEXT_PUBLIC_SUPABASE_URL = sua_url_do_supabase
-     NEXT_PUBLIC_SUPABASE_ANON_KEY = sua_chave_anonima
-     ```
-7. Clique em **Deploy**
-
-### Opção B: Via Vercel CLI
-
-```bash
-# Instalar Vercel CLI globalmente
-npm i -g vercel
-
-# Fazer login
-vercel login
-
-# Deploy
-vercel
-
-# Seguir as instruções interativas
-# Quando perguntar sobre variáveis de ambiente, adicione:
-# NEXT_PUBLIC_SUPABASE_URL
-# NEXT_PUBLIC_SUPABASE_ANON_KEY
-```
-
-## ✅ Passo 4: Configurar Banco de Dados no Supabase
-
-⚠️ **IMPORTANTE:** Antes de usar a aplicação, você precisa:
-
-1. Executar o SQL no Supabase (veja `README.md`)
-2. Configurar as políticas RLS (Row Level Security)
-
-## 🔧 Passo 5: Verificar Deploy
-
-Após o deploy, a Vercel vai fornecer uma URL como:
-```
-https://mini-crm.vercel.app
-```
-
-Acesse e verifique se tudo está funcionando!
-
-## 📝 Notas Importantes
-
-- ✅ O arquivo `.env.local` **NÃO** vai para o GitHub (está no .gitignore)
-- ✅ As variáveis de ambiente devem ser configuradas na Vercel
-- ✅ Cada ambiente (desenvolvimento, produção) precisa das mesmas variáveis
-- ✅ Após cada push para `main`, a Vercel faz deploy automático
-
-## 🐛 Troubleshooting
-
-### Erro: "Invalid supabaseUrl"
-- Verifique se as variáveis de ambiente estão configuradas na Vercel
-- Certifique-se de que não há espaços extras nos valores
-
-### Erro: "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY"
-- Verifique se adicionou a variável na Vercel
-- Certifique-se de usar a chave **anon public**, não a service_role
-
-### Build falha na Vercel
-- Verifique os logs de build na Vercel
-- Certifique-se de que todas as dependências estão no `package.json`
-
-## 🎉 Pronto!
-
-Seu Mini CRM está no ar! 🚀
-
+> `.env.local` está no `.gitignore` e nunca é versionado. Após cada push em `main`, a Vercel publica automaticamente.
