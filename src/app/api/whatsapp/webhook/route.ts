@@ -36,6 +36,11 @@ import {
 import type { Database, Json } from "@/lib/supabase/database.types"
 import { salvarAudioWhatsApp } from "@/lib/server/audio-storage"
 import { obterSegredoWebhookWhatsapp } from "@/lib/server/whatsapp"
+import {
+  analisarConfirmacaoAgendamento,
+  buscarSlotsDisponiveis,
+  formatarSlotsParaPrompt,
+} from "@/lib/server/agenda"
 
 const INSTANCIA_PADRAO =
   process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE || "uana"
@@ -855,6 +860,9 @@ async function responderComIA(params: {
   // Modelos de texto são definidos exclusivamente pelo proprietário da
   // plataforma. O agente do workspace controla apenas comportamento.
   const modeloAgente = configIA.modeloPadrao
+  const slots = params.baixaConfianca
+    ? []
+    : await buscarSlotsDisponiveis(params.workspaceId)
 
   const resposta = params.baixaConfianca
     ? {
@@ -868,11 +876,47 @@ async function responderComIA(params: {
     temperatura: agente.temperatura,
     systemPrompt: agente.system_prompt,
     conhecimento: baseConhecimento || null,
+    instrucoesExtras: formatarSlotsParaPrompt(slots),
     historico,
     nomeContato: params.nomeContato,
     apiKey: configIA.apiKey,
     baseUrl: configIA.baseUrl,
       })
+
+  // Se o contato aceitou explicitamente um slot real, grava na agenda.
+  if (!params.baixaConfianca && slots.length > 0 && params.leadId && configIA.apiKey) {
+    const ultimaEntrada = [...historico]
+      .reverse()
+      .find((turno) => turno.direcao === "entrada")?.conteudo || ""
+    const confirmado = await analisarConfirmacaoAgendamento({
+      mensagemContato: ultimaEntrada,
+      respostaIa: resposta.texto,
+      slots,
+      apiKey: configIA.apiKey,
+      baseUrl: configIA.baseUrl,
+      modelo: configIA.modeloRapido || modeloAgente,
+    })
+    if (confirmado) {
+      const { error: erroAgenda } = await supabase.from("appointments").insert({
+        workspace_id: params.workspaceId,
+        lead_id: params.leadId,
+        title: `Apresentação — ${params.nomeContato || params.contato}`,
+        start_at: confirmado.inicio,
+        end_at: confirmado.fim,
+        status: "agendado",
+      })
+      if (!erroAgenda) {
+        await supabase
+          .from("leads")
+          .update({ ai_next_action: "Apresentação agendada" })
+          .eq("id", params.leadId)
+          .eq("workspace_id", params.workspaceId)
+        resposta.texto = `${resposta.texto}\n\nConfirmado: ${confirmado.label}.`
+      } else {
+        resposta.texto = `${resposta.texto}\n\nNão consegui reservar esse horário agora; nossa equipe confirma em instantes.`
+      }
+    }
+  }
 
   const modoVozAgente = (agente.voice_reply_mode as string) || "espelhar"
   const vozAtiva = agente.voice_enabled !== false

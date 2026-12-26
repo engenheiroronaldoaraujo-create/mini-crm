@@ -58,6 +58,7 @@ export async function gerarRespostaIA(params: {
   nomeContato: string | null
   apiKey?: string | null
   baseUrl?: string | null
+  instrucoesExtras?: string | null
 }): Promise<RespostaIA> {
   const apiKey = params.apiKey || process.env.OPENROUTER_API_KEY
   if (!apiKey) {
@@ -73,6 +74,7 @@ export async function gerarRespostaIA(params: {
     params.nomeContato
       ? `O nome do contato é ${params.nomeContato}.`
       : "",
+    params.instrucoesExtras?.trim() || "",
     "Responda apenas a próxima mensagem para o contato, em português, de forma natural e breve (máximo de 3 parágrafos curtos). Não use formatação markdown pesada; listas simples são aceitáveis.",
   ]
     .filter(Boolean)
