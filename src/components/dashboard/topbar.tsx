@@ -25,6 +25,7 @@ const TITULOS: Record<string, string> = {
   "/configuracoes": "Configurações",
   "/implantacao": "Configurações",
   "/plataforma": "Configurações da plataforma",
+  "/setup-plataforma": "Administradores da plataforma",
   "/design-system": "Design System",
 }
 

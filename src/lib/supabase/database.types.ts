@@ -1915,16 +1915,19 @@ export type Database = {
         Row: {
           user_id: string
           email: string | null
+          origem: string
           created_at: string
         }
         Insert: {
           user_id: string
           email?: string | null
+          origem?: string
           created_at?: string
         }
         Update: {
           user_id?: string
           email?: string | null
+          origem?: string
           created_at?: string
         }
         Relationships: []

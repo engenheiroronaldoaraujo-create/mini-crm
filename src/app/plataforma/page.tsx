@@ -16,6 +16,7 @@ import {
 import { useToast } from "@/hooks/use-toast"
 import { PlatformSubscriptions } from "@/components/configuracoes/platform-subscriptions"
 import { PlatformAsaasCard } from "@/components/configuracoes/platform-asaas-card"
+import { PlatformAdminsPanel } from "@/components/configuracoes/platform-admins-panel"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -116,11 +117,18 @@ const FORM_INICIAL: FormPlataforma = {
 export default function PlataformaPage() {
   const { toast } = useToast()
   const queryClient = useQueryClient()
-  const [aba, setAba] = useState<"clientes" | "integracoes" | "auditoria">("clientes")
+  const [aba, setAba] = useState<
+    "clientes" | "integracoes" | "administradores" | "auditoria"
+  >("clientes")
 
   useEffect(() => {
     const alvo = new URLSearchParams(window.location.search).get("aba")
-    if (alvo === "integracoes" || alvo === "auditoria" || alvo === "clientes") {
+    if (
+      alvo === "integracoes" ||
+      alvo === "administradores" ||
+      alvo === "auditoria" ||
+      alvo === "clientes"
+    ) {
       setAba(alvo)
     }
   }, [])
@@ -258,6 +266,7 @@ export default function PlataformaPage() {
         {([
           ["clientes", "Clientes e assinaturas"],
           ["integracoes", "Integrações"],
+          ["administradores", "Administradores"],
           ["auditoria", "Auditoria"],
         ] as const).map(([chave, rotulo]) => (
           <button
@@ -640,6 +649,8 @@ export default function PlataformaPage() {
 
         </>
       )}
+
+      {aba === "administradores" && <PlatformAdminsPanel />}
 
       {aba === "auditoria" && (
       <Card>

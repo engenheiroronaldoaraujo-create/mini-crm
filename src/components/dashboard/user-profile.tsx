@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
-import { Settings } from "lucide-react"
+import { Settings, ShieldCheck } from "lucide-react"
 
 export function UserProfile() {
   const [user, setUser] = useState<any>(null)
@@ -52,6 +52,12 @@ export function UserProfile() {
           <Link href="/configuracoes" className="cursor-pointer">
             <Settings className="mr-2 h-4 w-4" />
             <span>Configurações</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/setup-plataforma" className="cursor-pointer">
+            <ShieldCheck className="mr-2 h-4 w-4" />
+            <span>Configurar plataforma</span>
           </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>

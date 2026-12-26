@@ -1,26 +1,21 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js"
 import { createAdminClient } from "@/lib/supabase/admin"
 
-export function emailsDonoPlataforma(): string[] {
-  return (process.env.PLATFORM_OWNER_EMAILS || "")
-    .split(",")
-    .map((item) => item.trim().toLowerCase())
-    .filter(Boolean)
-}
-
+/**
+ * Única fonte de verdade: tabela platform_admins, configurada pelo painel.
+ * Linhas 'bootstrap_legado' (inseridas por código em migrations antigas) são ignoradas.
+ */
 export async function ehDonoPlataforma(
   user: Pick<User, "id" | "email"> | null | undefined
 ): Promise<boolean> {
   if (!user) return false
-  const email = (user.email || "").toLowerCase()
-  if (email && emailsDonoPlataforma().includes(email)) return true
-
   const admin = createAdminClient()
   if (!admin) return false
   const { data, error } = await admin
     .from("platform_admins")
     .select("user_id")
     .eq("user_id", user.id)
+    .eq("origem", "painel")
     .maybeSingle()
   if (error) {
     if (error.code !== "42P01") {

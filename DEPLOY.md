@@ -16,10 +16,10 @@
 - `SETTINGS_ENCRYPTION_KEY` (32+ caracteres aleatórios)
 - `VOICE_API_URL`, `VOICE_API_TOKEN`
 - `NEXT_PUBLIC_APP_URL` (metadados e links)
-- Opcionais: `ASAAS_API_KEY`, `ASAAS_ENV` (`sandbox`), `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` (fallback da config salva em `/plataforma` → Integrações), `CRON_SECRET`, `PLATFORM_OWNER_EMAILS`, `NEXT_PUBLIC_SIP_WS_URL`, `NEXT_PUBLIC_SIP_DOMAIN`
+- Opcionais: `ASAAS_API_KEY`, `ASAAS_ENV` (`sandbox`), `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` (fallback da config salva em `/plataforma` → Integrações), `CRON_SECRET`, `NEXT_PUBLIC_SIP_WS_URL`, `NEXT_PUBLIC_SIP_DOMAIN`
 
 3. Execute `supabase/migrations-manual/00-TODAS.sql` no SQL Editor do Supabase (ver `SUPABASE_SETUP.md`).
-4. Faça deploy e valide em **Configurações → Implantação e saúde**.
+4. Faça deploy, acesse `/setup-plataforma` para configurar o primeiro administrador da plataforma pelo painel e valide em **Configurações → Implantação e saúde**.
 
 ## 2. Serviços na VPS
 
