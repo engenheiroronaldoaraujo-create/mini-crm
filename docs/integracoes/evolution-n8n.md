@@ -87,7 +87,8 @@ workspace clica em **"Conectar por QR Code"**. O endpoint autenticado
    `NEXT_PUBLIC_APP_URL/api/whatsapp/webhook?secret=<WHATSAPP_WEBHOOK_SECRET>`,
    com eventos `MESSAGES_UPSERT`, `MESSAGES_UPDATE`, `CONNECTION_UPDATE` e header
    `x-webhook-secret` (tenta objeto e array de headers conforme a versão da Evolution).
-3. `GET /instance/qrcode/{instancia}` exibe o QR para pareamento; o front consulta
+3. `GET /instance/connect/{instancia}` (v2; fallback `/instance/qrcode/{instancia}` na v1)
+   exibe o QR para pareamento; o front consulta
    `GET /instance/connectionState/{instancia}` a cada 4s e renova o QR ao expirar.
 4. Ao connection state `open`, salva `connection_status = 'connected'`,
    `phone_number` e `webhook_configured = true` em `whatsapp_instances`.

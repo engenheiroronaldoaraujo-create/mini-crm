@@ -112,42 +112,90 @@ export async function registrarWebhookEvolution(instancia: string): Promise<stri
   throw new Error(ultimoErro)
 }
 
+function extrairQrDoCorpo(corpo: any): string | null {
+  const candidatos = [
+    typeof corpo === "string" ? corpo : null,
+    corpo?.qrcode,
+    corpo?.base64,
+    corpo?.code,
+    corpo?.response?.qrcode,
+    corpo?.qrcode?.base64,
+    corpo?.data?.qrcode,
+    corpo?.data?.base64,
+  ]
+  const bruto = candidatos.find(
+    (item): item is string => typeof item === "string" && item.trim().length > 20
+  )
+  if (!bruto) return null
+  return bruto.startsWith("data:image")
+    ? bruto
+    : `data:image/png;base64,${bruto.replace(/^data:image\/[a-z]+;base64,/i, "")}`
+}
+
+/**
+ * Obtém o QR Code para pareamento.
+ * Evolution v2 usa GET /instance/connect/{instancia}; versões v1 usam
+ * GET /instance/qrcode/{instancia}. Tenta v2 primeiro e cai para v1.
+ */
 export async function buscarQrCodeEvolution(
   instancia: string
 ): Promise<QrCodeEvolution> {
   if (!EVOLUTION_URL || !EVOLUTION_API_KEY) {
     throw new Error("Evolution API não configurada no servidor.")
   }
-  const resposta = await fetch(
-    `${baseEvolution()}/instance/qrcode/${encodeURIComponent(instancia)}`,
-    {
-      headers: headersEvolution(),
-      signal: AbortSignal.timeout(20000),
+  const caminhos = [
+    `/instance/connect/${encodeURIComponent(instancia)}`,
+    `/instance/qrcode/${encodeURIComponent(instancia)}`,
+  ]
+  let ultimoErro = "Não foi possível gerar o QR Code."
+  let ultimoCorpo: any = null
+
+  for (const caminho of caminhos) {
+    // O QR pode levar alguns instantes para ficar disponível após criar a instância.
+    for (let tentativa = 0; tentativa < 3; tentativa++) {
+      const resposta = await fetch(`${baseEvolution()}${caminho}`, {
+        headers: headersEvolution(),
+        signal: AbortSignal.timeout(20000),
+      }).catch(() => null)
+      const corpo = await resposta?.json().catch(() => null)
+      ultimoCorpo = corpo
+      if (!resposta) {
+        ultimoErro = "Não foi possível conectar à Evolution API."
+        break
+      }
+      if (!resposta.ok) {
+        ultimoErro =
+          corpo?.response?.message ||
+          corpo?.message ||
+          `Endpoint ${caminho} retornou ${resposta.status}.`
+        if (/connected|conectad|already/i.test(ultimoErro)) {
+          return { qrcode: null, connected: true }
+        }
+        break // tenta o próximo caminho
+      }
+      if (corpo?.connected === true || corpo?.state === "open") {
+        return { qrcode: null, connected: true }
+      }
+      const qrcode = extrairQrDoCorpo(corpo)
+      if (qrcode) {
+        return {
+          qrcode,
+          connected: false,
+          paircode: corpo?.pairingCode ?? corpo?.pairing_code ?? null,
+        }
+      }
+      ultimoErro = "QR Code ainda sendo gerado pela Evolution."
+      if (tentativa < 2) {
+        await new Promise((resolver) => setTimeout(resolver, 600))
+      }
     }
-  )
-  const corpo = await resposta.json().catch(() => null)
-  if (!resposta.ok) {
-    const mensagem =
-      corpo?.response?.message || corpo?.message || "Não foi possível gerar o QR Code."
-    if (/connected|conectad|already/i.test(mensagem)) {
-      return { qrcode: null, connected: true }
-    }
-    throw new Error(mensagem)
   }
-  const bruto =
-    typeof corpo === "string"
-      ? corpo
-      : corpo?.qrcode || corpo?.base64 || corpo?.code || corpo?.response?.qrcode
-  if (typeof bruto !== "string" || !bruto.trim()) {
-    if (corpo?.connected === true || corpo?.state === "open") {
-      return { qrcode: null, connected: true }
-    }
-    throw new Error("A Evolution não retornou o QR Code. Tente gerar novamente.")
+  if (ultimoCorpo?.count === 0) {
+    throw new Error(
+      "A Evolution ainda não gerou o QR Code. Aguarde alguns segundos e clique em 'Gerar novo QR'."
+    )
   }
-  const qrcode = bruto.startsWith("data:image")
-    ? bruto
-    : `data:image/png;base64,${bruto.replace(/^data:image\/[a-z]+;base64,/i, "")}`
-  return { qrcode, connected: false, paircode: corpo?.pairingCode ?? null }
+  throw new Error(ultimoErro)
 }
 
 export async function estadoConexaoEvolution(
