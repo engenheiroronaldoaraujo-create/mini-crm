@@ -33,6 +33,15 @@ export async function POST(request: Request) {
   if (!voz) {
     return NextResponse.json({ erro: "Nenhuma voz no catálogo da plataforma." }, { status: 400 })
   }
+  if (!configIA.ttsModelo?.trim()) {
+    return NextResponse.json(
+      {
+        erro:
+          "Modelo de síntese de voz não configurado. Defina um modelo válido em /plataforma → Integrações para ouvir amostras (o padrão do agente é responder em texto).",
+      },
+      { status: 400 }
+    )
+  }
   const velocidade = Math.min(2, Math.max(0.5, Number(body.speed || 1)))
 
   try {
