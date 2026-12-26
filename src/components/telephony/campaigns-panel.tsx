@@ -258,7 +258,7 @@ export function CampaignsPanel() {
             Faça upgrade para discar listas automaticamente, com tentativas
             agendadas e transferência para o consultor.
           </p>
-          <Button asChild className="bg-[#0A1A3D] text-white hover:bg-[#12294d]">
+          <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
             <Link href="/configuracoes">Ver meu plano</Link>
           </Button>
         </CardContent>

@@ -60,12 +60,12 @@ export function Sidebar() {
                         className={cn(
                           "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                           isActive
-                            ? "bg-primary text-white shadow-sm shadow-primary/20"
-                            : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                            ? "bg-secondary font-semibold text-foreground"
+                            : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
                         )}
                       >
                         {isActive && (
-                          <span className="absolute -left-3 h-6 w-1 rounded-r-full bg-primary" />
+                          <span className="absolute -left-3 h-5 w-[3px] rounded-r-full bg-primary" />
                         )}
                         <Icon className="h-[18px] w-[18px] shrink-0" />
                         <span>{item.rotulo}</span>

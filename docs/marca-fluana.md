@@ -27,3 +27,4 @@
 - Não trocar as cores da onda nem usar o laranja do AtendaTop (produto irmão, marca separada).
 - Não adicionar robô, fone de ouvido ou telefone desenhado junto da logo.
 - Respiro mínimo ao redor da logo: altura da letra "a".
+- No produto (app), o azul-marinho vira o token `primary`/`ink` e a onda fica **restrita à logo**; veja `docs/design-system.md` para tokens, primitivos e regras de interface.

@@ -34,7 +34,7 @@ export function AuthShell({ titulo, subtitulo, children }: AuthShellProps) {
         <p className="text-xs text-slate-400">© 2026 Fluana. Todos os direitos reservados.</p>
       </section>
 
-      <section className="flex items-center justify-center bg-[#F6F8FA] p-4 sm:p-8">
+      <section className="flex items-center justify-center bg-background p-4 sm:p-8">
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden">
             <Logo withTagline />

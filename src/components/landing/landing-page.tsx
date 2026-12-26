@@ -279,7 +279,7 @@ export function LandingPage() {
             </a>
             <Button
               size="sm"
-              className="hidden bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d] sm:inline-flex"
+              className="hidden bg-ink font-semibold text-white hover:bg-ink/90 sm:inline-flex"
               onClick={() => irParaDemo("header")}
             >
               Agendar demonstração
@@ -315,7 +315,7 @@ export function LandingPage() {
                 </a>
               ))}
               <Button
-                className="mt-2 bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d]"
+                className="mt-2 bg-ink font-semibold text-white hover:bg-ink/90"
                 onClick={() => {
                   setMenuAberto(false)
                   irParaDemo("menu_movel")
@@ -329,7 +329,7 @@ export function LandingPage() {
       </header>
 
       {/* Hero */}
-      <section id="topo" className="bg-[#0A1A3D] text-white">
+      <section id="topo" className="bg-ink text-white">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-12 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:pb-16 lg:pt-16 lg:gap-14">
           <div className="min-w-0">
             <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">
@@ -343,7 +343,7 @@ export function LandingPage() {
             <div className="mt-7">
               <Button
                 size="lg"
-                className="bg-white font-bold text-[#0A1A3D] shadow-lg hover:bg-slate-200"
+                className="bg-white font-semibold text-ink hover:bg-slate-100"
                 onClick={() => irParaDemo("hero")}
               >
                 Agendar demonstração
@@ -369,7 +369,7 @@ export function LandingPage() {
             ["Opt-out", "respeitado automaticamente em todos os canais"],
           ].map(([valor, rotulo]) => (
             <div key={rotulo}>
-              <p className="font-display text-xl font-semibold tracking-tight text-[#0A1A3D] sm:text-2xl">
+              <p className="font-display text-xl font-semibold tracking-tight text-ink sm:text-2xl">
                 {valor}
               </p>
               <p className="mt-1 text-sm leading-snug text-slate-600">{rotulo}</p>
@@ -403,10 +403,10 @@ export function LandingPage() {
             },
           ].map((item, indice) => (
             <div key={item.titulo} className="grid gap-2 py-5 sm:grid-cols-[64px_240px_1fr] sm:gap-6 sm:items-baseline">
-              <span className="font-display text-sm font-semibold text-[#0A1A3D]">
+              <span className="font-display text-sm font-semibold text-ink">
                 {String(indice + 1).padStart(2, "0")}
               </span>
-              <h3 className="font-bold text-slate-900">{item.titulo}</h3>
+              <h3 className="font-semibold text-slate-900">{item.titulo}</h3>
               <p className="max-w-xl text-sm leading-relaxed text-slate-600">{item.texto}</p>
             </div>
           ))}
@@ -427,7 +427,7 @@ export function LandingPage() {
             <div className="grid gap-8 md:grid-cols-5 md:gap-6">
               {PASSOS.map((passo, indice) => (
                 <div key={passo.titulo} className="relative">
-                  <span className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-sm font-bold text-[#0A1A3D]">
+                  <span className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-sm font-semibold text-ink">
                     {indice + 1}
                   </span>
                   <h3 className="mt-4 font-display text-base font-semibold text-slate-900">
@@ -453,9 +453,9 @@ export function LandingPage() {
         </p>
         <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-14">
           <div className="min-w-0 space-y-8">
-            <div className="border-t-2 border-[#0A1A3D] pt-5">
+            <div className="border-t-2 border-ink pt-5">
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-slate-900">
-                <MessageCircle className="h-5 w-5 text-[#0A1A3D]" />
+                <MessageCircle className="h-5 w-5 text-ink" />
                 WhatsApp com a equipe junta
               </h3>
               <ul className="mt-3 space-y-2 text-sm leading-relaxed text-slate-600">
@@ -466,7 +466,7 @@ export function LandingPage() {
                   "Opt-out respeitado automaticamente em todos os envios",
                 ].map((item) => (
                   <li key={item} className="flex gap-2.5">
-                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-[#0A1A3D]" aria-hidden />
+                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-ink" aria-hidden />
                     {item}
                   </li>
                 ))}
@@ -474,7 +474,7 @@ export function LandingPage() {
             </div>
             <div className="border-t-2 border-slate-200 pt-5">
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-slate-900">
-                <Headphones className="h-5 w-5 text-[#0A1A3D]" />
+                <Headphones className="h-5 w-5 text-ink" />
                 Telefone atendido pela IA
               </h3>
               <ul className="mt-3 space-y-2 text-sm leading-relaxed text-slate-600">
@@ -485,7 +485,7 @@ export function LandingPage() {
                   "Agenda a apresentação direto na disponibilidade da equipe",
                 ].map((item) => (
                   <li key={item} className="flex gap-2.5">
-                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-[#0A1A3D]" aria-hidden />
+                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-ink" aria-hidden />
                     {item}
                   </li>
                 ))}
@@ -494,7 +494,7 @@ export function LandingPage() {
           </div>
           <div id="discador" className="min-w-0 border-t-2 border-slate-200 pt-5 lg:border-t-2">
             <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-slate-900">
-              <RefreshCcw className="h-5 w-5 text-[#0A1A3D]" />
+              <RefreshCcw className="h-5 w-5 text-ink" />
               Discador power-assistido
             </h3>
             <p className="mt-3 text-sm leading-relaxed text-slate-600">
@@ -505,7 +505,7 @@ export function LandingPage() {
             </p>
             <p className="mt-3 text-sm text-slate-600">
               Disponível nos planos{" "}
-              <a href="#planos" className="font-semibold text-[#0A1A3D] underline underline-offset-2">
+              <a href="#planos" className="font-semibold text-ink underline underline-offset-2">
                 Profissional e Performance
               </a>
               .
@@ -556,9 +556,9 @@ export function LandingPage() {
       {/* Agenda + humano no comando */}
       <section className="bg-slate-50 py-16">
         <div className="mx-auto grid max-w-6xl gap-4 px-4 sm:px-6 lg:grid-cols-2">
-          <div className="border-t-2 border-[#0A1A3D] pt-6">
+          <div className="border-t-2 border-ink pt-6">
             <h3 className="flex items-center gap-2 font-display text-xl font-semibold text-slate-900">
-              <CalendarCheck className="h-5 w-5 text-[#0A1A3D]" />
+              <CalendarCheck className="h-5 w-5 text-ink" />
               Agenda e CRM juntos
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
@@ -569,7 +569,7 @@ export function LandingPage() {
           </div>
           <div className="border-t-2 border-slate-300 pt-6">
             <h3 className="flex items-center gap-2 font-display text-xl font-semibold text-slate-900">
-              <ShieldCheck className="h-5 w-5 text-[#0A1A3D]" />
+              <ShieldCheck className="h-5 w-5 text-ink" />
               Humano no comando, sempre
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
@@ -583,7 +583,7 @@ export function LandingPage() {
         <div className="mx-auto mt-10 max-w-6xl px-4 sm:px-6">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
-              <h4 className="font-bold text-emerald-900">Bom encaixe</h4>
+              <h4 className="font-semibold text-emerald-900">Bom encaixe</h4>
               <ul className="mt-2 space-y-1.5 text-sm text-emerald-900/80">
                 <li>• Recebe mensagens/ligações todos os dias</li>
                 <li>• Agenda reuniões ou apresentações comerciais</li>
@@ -591,7 +591,7 @@ export function LandingPage() {
               </ul>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h4 className="font-bold text-slate-900">Não é para você, por enquanto</h4>
+              <h4 className="font-semibold text-slate-900">Não é para você, por enquanto</h4>
               <ul className="mt-2 space-y-1.5 text-sm text-slate-600">
                 <li>• Quer apenas disparo em massa sem atendimento</li>
                 <li>• Não tem ninguém para assumir as conversas qualificadas</li>
@@ -620,19 +620,19 @@ export function LandingPage() {
               key={plano.slug}
               className={`relative flex flex-col rounded-3xl border p-6 shadow-sm ${
                 plano.principal
-                  ? "border-[#0A1A3D] bg-[#0A1A3D] text-white"
+                  ? "border-ink bg-ink text-white"
                   : "border-slate-200 bg-white"
               }`}
             >
               {plano.principal && (
-                <Badge className="absolute -top-3 left-6 bg-[#FF7A59] text-[10px] font-bold text-[#0A1A3D] hover:bg-[#FF7A59]">
+                <Badge className="absolute right-5 top-5 rounded border border-ink/15 bg-coral/20 text-[10px] font-semibold text-ink hover:bg-coral/20">
                   Mais escolhido
                 </Badge>
               )}
               <h3 className="font-extrabold">{plano.nome}</h3>
               <p className={plano.principal ? "text-slate-200" : "text-slate-600"}>{plano.destaque}</p>
               <p className="mt-4">
-                <span className="align-top text-sm font-bold">R$</span>{" "}
+                <span className="align-top text-sm font-semibold">R$</span>{" "}
                 <span className="font-display text-4xl font-semibold tracking-tight">
                   {plano.preco}
                 </span>
@@ -644,7 +644,7 @@ export function LandingPage() {
               <ul className="mt-4 flex-1 space-y-2 text-sm">
                 {plano.itens.map((item) => (
                   <li key={item} className="flex gap-2">
-                    <Check className={`mt-0.5 h-4 w-4 shrink-0 ${plano.principal ? "text-white" : "text-[#0A1A3D]"}`} />
+                    <Check className={`mt-0.5 h-4 w-4 shrink-0 ${plano.principal ? "text-white" : "text-ink"}`} />
                     <span className={plano.principal ? "text-slate-200" : "text-slate-600"}>{item}</span>
                   </li>
                 ))}
@@ -654,7 +654,7 @@ export function LandingPage() {
                   {plano.anual}
                 </p>
                 <Button
-                  className={`mt-3 w-full ${plano.principal ? "bg-white font-bold text-[#0A1A3D] hover:bg-slate-200" : "bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d]"}`}
+                  className={`mt-3 w-full ${plano.principal ? "bg-white font-semibold text-ink hover:bg-slate-200" : "bg-ink font-semibold text-white hover:bg-ink/90"}`}
                   onClick={() => irParaDemo(`plano_${plano.slug}`, plano.nome)}
                 >
                   Agendar demonstração
@@ -688,7 +688,7 @@ export function LandingPage() {
                 <div key={item.pergunta} className="rounded-2xl border border-slate-200 bg-white">
                   <button
                     type="button"
-                    className="flex w-full items-center gap-3 px-5 py-4 text-left font-bold text-slate-900"
+                    className="flex w-full items-center gap-3 px-5 py-4 text-left font-semibold text-slate-900"
                     onClick={() => setFaqAberta(aberto ? -1 : indice)}
                     aria-expanded={aberto}
                   >
@@ -710,7 +710,7 @@ export function LandingPage() {
       </section>
 
       {/* Formulário */}
-      <section id="demo" className="bg-[#0A1A3D] py-16 text-white">
+      <section id="demo" className="bg-ink py-16 text-white">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
           <div>
             <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -742,7 +742,7 @@ export function LandingPage() {
       {/* TODO(dono): adicionar e-mail de contato, razão social, CNPJ e endereço
           da empresa aqui assim que os dados reais estiverem disponíveis.
           Nenhum placeholder deve ser publicado visível. */}
-      <footer className="bg-[#071224] pb-24 pt-10 text-slate-300 sm:pb-10">
+      <footer className="bg-ink-deep pb-24 pt-10 text-slate-300 sm:pb-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-start gap-6 px-4 sm:px-6">
           <div>
             <Logo light className="h-10" />
@@ -768,7 +768,7 @@ export function LandingPage() {
       {/* CTA fixo no celular */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 backdrop-blur sm:hidden">
         <Button
-          className="w-full bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d]"
+          className="w-full bg-ink font-semibold text-white hover:bg-ink/90"
           onClick={() => irParaDemo("cta_movel_fixo")}
         >
           Agendar demonstração
@@ -846,7 +846,7 @@ function LandingForm({
   if (enviado) {
     return (
       <div className="border border-slate-200 bg-white p-8 text-center text-slate-900">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#0A1A3D] text-white">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-ink text-white">
           <Check className="h-7 w-7" />
         </div>
         <h3 className="mt-4 font-display text-xl font-semibold">Pedido recebido!</h3>
@@ -855,7 +855,7 @@ function LandingForm({
           para agendar a demonstração no horário comercial.
         </p>
         {WHATSAPP_URL && (
-          <Button asChild className="mt-5 w-full bg-[#0A1A3D] text-white hover:bg-[#12294d]">
+          <Button asChild className="mt-5 w-full bg-ink text-white hover:bg-ink/90">
             <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" onClick={() => track("whatsapp_click", { origem: "form_sucesso" })}>
               <MessageCircle className="mr-2 h-4 w-4" />
               Falar agora no WhatsApp</a>
@@ -899,7 +899,7 @@ function LandingForm({
           setAdiantarAberto((evento.currentTarget as HTMLDetailsElement).open)
         }
       >
-        <summary className="cursor-pointer text-xs font-semibold text-[#0A1A3D]">
+        <summary className="cursor-pointer text-xs font-semibold text-ink">
           Quer adiantar? (opcional)
         </summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -988,7 +988,7 @@ function LandingForm({
       <Button
         type="submit"
         disabled={enviando}
-        className="mt-5 w-full bg-[#0A1A3D] font-bold text-white hover:bg-[#12294d]"
+        className="mt-5 w-full bg-ink font-semibold text-white hover:bg-ink/90"
       >
         {enviando ? "Enviando..." : "Agendar demonstração"}
         <ArrowRight className="ml-2 h-4 w-4" />

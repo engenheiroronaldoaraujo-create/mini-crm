@@ -19,7 +19,9 @@ import { useToast } from "@/hooks/use-toast"
 import type { StatusOnboarding } from "@/lib/onboarding"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PageHeader } from "@/components/ui/page-header"
 import { Badge } from "@/components/ui/badge"
+import { Progress } from "@/components/ui/progress"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
@@ -115,20 +117,16 @@ export default function OnboardingPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="eyebrow">PRIMEIROS PASSOS</p>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Vamos colocar sua Fluana no ar
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Quatro passos para sua equipe e sua IA atenderem sem perder nenhum lead.
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/dashboard">Ir para o pipeline</Link>
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Primeiros passos"
+        title="Vamos colocar sua Fluana no ar"
+        description="Quatro passos para sua equipe e sua IA atenderem sem perder nenhum lead."
+        action={
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/dashboard">Ir para o pipeline</Link>
+          </Button>
+        }
+      />
 
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
@@ -137,12 +135,7 @@ export default function OnboardingPage() {
           </span>
           <span>{status?.percentual ?? 0}% da implantação</span>
         </div>
-        <div className="h-2 rounded-full bg-slate-200">
-          <div
-            className="h-2 rounded-full bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 transition-all"
-            style={{ width: `${status?.percentual ?? 0}%` }}
-          />
-        </div>
+        <Progress value={status?.percentual ?? 0} />
         <div className="flex flex-wrap gap-2 pt-2">
           {ORDEM.map((chave, indice) => {
             const feita = porChave.get(chave)?.concluida
@@ -169,7 +162,7 @@ export default function OnboardingPage() {
       </div>
 
       {status?.assistido && status.responsavelNome && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+        <div className="rounded-lg border border-border bg-secondary/60 px-4 py-3 text-sm text-foreground">
           <strong>{status.responsavelNome}</strong> da Fluana está acompanhando sua
           implantação. Se travar em alguma etapa, é só nos avisar.
         </div>

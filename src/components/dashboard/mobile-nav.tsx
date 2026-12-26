@@ -78,7 +78,7 @@ export function MobileNav() {
                           variant={isActive ? "default" : "ghost"}
                           className={cn(
                             "w-full justify-start",
-                            isActive && "bg-primary text-primary-foreground"
+                            isActive && "bg-secondary font-semibold text-foreground"
                           )}
                         >
                           <Icon className="mr-2 h-4 w-4" />

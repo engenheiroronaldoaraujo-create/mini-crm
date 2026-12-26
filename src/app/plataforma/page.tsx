@@ -260,7 +260,7 @@ export default function PlataformaPage() {
             onClick={() => setAba(chave)}
             className={`rounded-full px-4 py-2 text-sm font-bold transition-colors ${
               aba === chave
-                ? "bg-[#0A1A3D] text-white hover:bg-[#12294d]"
+                ? "bg-primary text-primary-foreground hover:bg-primary/90"
                 : "border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >

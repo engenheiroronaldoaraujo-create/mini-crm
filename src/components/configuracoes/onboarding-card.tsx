@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Progress } from "@/components/ui/progress"
 
 const ICONES: Record<EtapaOnboarding, typeof MessageCircle> = {
   empresa: MessageCircle,
@@ -142,17 +143,12 @@ export function OnboardingCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         {status?.assistido && status.responsavelNome && (
-          <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+          <p className="rounded-lg border border-border bg-secondary/60 px-3 py-2 text-xs text-foreground">
             <strong>{status.responsavelNome}</strong> da Fluana está acompanhando
             esta implantação com você.
           </p>
         )}
-        <div className="h-2 rounded-full bg-slate-100">
-          <div
-            className="h-2 rounded-full bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400 transition-all"
-            style={{ width: `${percentual}%` }}
-          />
-        </div>
+        <Progress value={percentual} />
         {isLoading ? (
           <div className="h-40 animate-pulse rounded-xl bg-slate-100" />
         ) : (
@@ -162,15 +158,15 @@ export function OnboardingCard() {
               return (
                 <div
                   key={item.chave}
-                  className={`flex items-start gap-3 rounded-xl border p-3 ${
+                  className={`flex items-start gap-3 rounded-lg border p-3 ${
                     item.concluida
-                      ? "border-emerald-200 bg-emerald-50/40"
-                      : "border-slate-200"
+                      ? "border-success/25 bg-success-soft/50"
+                      : "border-border"
                   }`}
                 >
                   <div className="mt-0.5 shrink-0">
                     {item.concluida ? (
-                      <Check className="h-5 w-5 text-emerald-600" />
+                      <Check className="h-5 w-5 text-success" />
                     ) : (
                       <Icone className="h-5 w-5 text-slate-300" />
                     )}

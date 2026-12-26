@@ -302,7 +302,7 @@ function NovaEmpresaForm({
                 onClick={() => setPlanSlug(plano.slug)}
                 className={`rounded-xl border p-3 text-left transition-colors ${
                   planSlug === plano.slug
-                    ? "border-[#0A1A3D] bg-[#0A1A3D] text-white"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-slate-300 bg-white hover:border-slate-400"
                 }`}
               >
@@ -322,7 +322,7 @@ function NovaEmpresaForm({
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            className="h-11 w-full bg-[#0A1A3D] text-sm font-bold text-white hover:bg-[#12294d] sm:w-auto sm:px-8"
+            className="h-11 w-full bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 sm:w-auto sm:px-8"
             onClick={() => cadastrar.mutate()}
             disabled={cadastrar.isPending || !nome.trim() || !email.trim() || senha.length < 8}
           >
@@ -401,7 +401,7 @@ function AssinaturaRow({
       <span className="text-xs text-slate-500">
         {sub?.asaas_subscription_id ? "Cobrança Asaas ativa" : "Cobrança Asaas não ativada"}
       </span>
-      <span className="text-xs font-semibold text-[#0A1A3D]">Editar ›</span>
+      <span className="text-xs font-medium text-foreground">Editar ›</span>
     </Link>
   )
 }

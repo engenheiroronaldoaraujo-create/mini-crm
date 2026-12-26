@@ -471,7 +471,7 @@ export default function ConversaoPage() {
               básicos em Relatórios. Faça upgrade para ver custo por reunião,
               retorno por campanha e a fila de atenção.
             </p>
-            <Button asChild className="bg-[#0A1A3D] text-white hover:bg-[#12294d]">
+            <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
               <Link href="/configuracoes">Ver meu plano</Link>
             </Button>
           </CardContent>

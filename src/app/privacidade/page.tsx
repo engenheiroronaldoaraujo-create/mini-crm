@@ -79,7 +79,7 @@ export default function PrivacidadePage() {
           </section>
         </div>
 
-        <Link href="/" className="mt-10 inline-block text-sm font-semibold text-[#0A1A3D] underline underline-offset-2">
+        <Link href="/" className="mt-10 inline-block text-sm font-medium text-foreground underline underline-offset-2">
           Voltar para a página inicial
         </Link>
       </div>

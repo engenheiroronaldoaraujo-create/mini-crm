@@ -61,10 +61,10 @@ export function KanbanCard({
       {...attributes}
       {...listeners}
       onClick={() => onAbrir(lead.id)}
-      className="relative cursor-grab rounded-xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md active:cursor-grabbing"
+      className="relative cursor-grab rounded-lg border border-border bg-card transition-colors hover:border-foreground/25 active:cursor-grabbing"
     >
       {lead.qualified && (
-        <span className="absolute left-3 top-3 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-700">
+        <span className="absolute left-3 top-3 rounded border border-success/25 bg-success-soft px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-success">
           Qualificado
         </span>
       )}
@@ -77,7 +77,7 @@ export function KanbanCard({
             event.stopPropagation()
             onToggleSelecao(lead.id)
           }}
-          className="absolute right-2 top-2 z-10 rounded bg-white/90 p-1 text-slate-400 hover:text-primary"
+          className="absolute right-2 top-2 z-10 rounded bg-card/90 p-1 text-muted-foreground hover:text-foreground"
         >
           {selecionado ? (
             <CheckSquare className="h-4 w-4 text-primary" />
@@ -86,20 +86,24 @@ export function KanbanCard({
           )}
         </button>
       )}
-      <div className="space-y-3 p-4">
+      <div className="space-y-2.5 p-3.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_COLORS[status]}`} />
-            <h4 className="font-bold text-slate-900 truncate">{lead.name}</h4>
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_COLORS[status]}`} />
+            <p className="truncate text-[14px] font-semibold leading-snug text-foreground">
+              {lead.company || lead.name}
+            </p>
           </div>
-          <p className="text-sm text-slate-600 truncate">{lead.company}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {lead.company ? lead.name : lead.role || "—"}
+          </p>
           {(lead.cidade || lead.segmento) && (
-            <p className="text-xs text-slate-500 truncate mt-0.5">
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
               {[lead.cidade, lead.segmento].filter(Boolean).join(" · ")}
             </p>
           )}
           {(lead.phone || lead.email) && (
-            <p className="text-xs text-slate-500 truncate mt-0.5">
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
               {lead.phone ? formatPhone(lead.phone) : lead.email}
             </p>
           )}
@@ -108,45 +112,44 @@ export function KanbanCard({
               {tags.slice(0, 2).map((tag) => (
                 <span
                   key={tag.id}
-                  className="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+                  className="rounded border px-1.5 py-0.5 text-[10px] font-medium"
                   style={estiloTag(tag.cor)}
                 >
                   {tag.nome}
                 </span>
               ))}
               {tags.length > 2 && (
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                <span className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                   +{tags.length - 2}
                 </span>
               )}
             </div>
           )}
           {diasNoEstagio > 21 && (
-            <p className="mt-1 text-[10px] font-semibold text-amber-700">
+            <p className="mt-1 flex items-center gap-1 text-[10px] font-medium text-warning">
+              <span className="h-1.5 w-1.5 rounded-full bg-warning" />
               {diasNoEstagio} dias neste estágio
             </p>
           )}
           {lead.ai_summary && (
-            <p className="mt-1 line-clamp-2 rounded-md bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700">
+            <p className="mt-1 line-clamp-2 rounded border border-border bg-secondary/50 px-2 py-1 text-[10px] text-muted-foreground">
               IA: {lead.ai_summary}
             </p>
           )}
           {(lead.contact_name || lead.contact_phone) && (
-            <p className="mt-1 line-clamp-2 rounded-md bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-800">
+            <p className="mt-1 line-clamp-2 rounded border border-warning/25 bg-warning-soft px-2 py-1 text-[10px] text-warning">
               Responsável: {lead.contact_name || "—"}
               {lead.contact_phone ? ` · ${formatPhone(lead.contact_phone)}` : ""}
             </p>
           )}
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-base font-extrabold tracking-tight text-primary">
+        <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2">
+          <span className="num text-sm font-semibold tracking-tight text-foreground">
             {formatBRL(lead.value)}
           </span>
-          <div className="flex shrink-0 items-center gap-2">
-            {interacoes > 0 && (
-              <span className="text-xs text-slate-500">{interacoes} nota(s)</span>
-            )}
-            <span className="text-xs text-slate-500">{timeAgo}</span>
+          <div className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
+            {interacoes > 0 && <span>{interacoes} nota(s)</span>}
+            <span>{timeAgo}</span>
           </div>
         </div>
       </div>

@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { formatBRL } from "@/lib/utils"
+import { Progress } from "@/components/ui/progress"
 
 interface Plano {
   slug: string
@@ -86,7 +87,7 @@ export default function ClientePage() {
       <Card>
         <CardContent className="space-y-3 p-6 text-sm text-slate-600">
           <p>Cliente não encontrado.</p>
-          <Link href="/plataforma" className="font-semibold text-[#0A1A3D] underline underline-offset-2">
+          <Link href="/plataforma" className="font-semibold text-foreground underline underline-offset-2">
             Voltar para a lista de clientes
           </Link>
         </CardContent>
@@ -98,7 +99,7 @@ export default function ClientePage() {
     <div className="space-y-4">
       <Link
         href="/plataforma"
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0A1A3D] hover:underline"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground hover:underline"
       >
         <ArrowLeft className="h-4 w-4" />
         Voltar para a lista de clientes
@@ -169,12 +170,7 @@ function AcompanhamentoImplantacao({ workspaceId }: { workspaceId: string }) {
         </Button>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="h-2 rounded-full bg-slate-100">
-          <div
-            className="h-2 rounded-full bg-gradient-to-r from-violet-600 via-pink-500 to-orange-400"
-            style={{ width: `${status.percentual}%` }}
-          />
-        </div>
+        <Progress value={status.percentual} />
         {status.assistido && status.responsavelNome && (
           <p className="text-xs text-slate-600">
             Responsável: <strong>{status.responsavelNome}</strong> · o cliente vê
@@ -408,7 +404,7 @@ function EditarCliente({
 
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
           <Button
-            className="bg-[#0A1A3D] text-white hover:bg-[#12294d]"
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
             onClick={() => salvar.mutate()}
             disabled={salvar.isPending}
           >

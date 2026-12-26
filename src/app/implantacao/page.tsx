@@ -29,6 +29,7 @@ import { ConnectionsTestCard } from "@/components/configuracoes/connections-test
 import { usePlano } from "@/hooks/use-plano"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PageHeader } from "@/components/ui/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -109,6 +110,7 @@ export default function ImplantacaoPage() {
   const [rotulo, setRotulo] = useState("")
   const [modo, setModo] = useState<"controlled" | "official">("controlled")
   const [mostrarAvancado, setMostrarAvancado] = useState(false)
+  const [aba, setAba] = useState<"visao" | "canais" | "agentes" | "limites">("visao")
 
   const { data: iaStatus } = useQuery({
     queryKey: ["ia-status"],
@@ -387,27 +389,48 @@ export default function ImplantacaoPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="eyebrow">OPERAÇÃO ASSISTIDA</p>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Implantação e saúde
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Checklist do piloto, conexões, franquias e política de privacidade.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          onClick={() => queryClient.invalidateQueries({ queryKey: ["implantacao"] })}
-        >
-          <RefreshCw className="mr-2 h-4 w-4" />
-          Atualizar
-        </Button>
+      <PageHeader
+        title="Configurações"
+        description="Implantação, conexões, limites e privacidade do workspace."
+        action={
+          <Button
+            variant="outline"
+            onClick={() => queryClient.invalidateQueries({ queryKey: ["implantacao"] })}
+          >
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Atualizar
+          </Button>
+        }
+      />
+
+      <div className="flex flex-wrap gap-1 border-b border-border" role="tablist">
+        {(
+          [
+            ["visao", "Visão geral"],
+            ["canais", "Canais"],
+            ["agentes", "Agentes e agenda"],
+            ["limites", "Limites e privacidade"],
+          ] as const
+        ).map(([chave, rotulo]) => (
+          <button
+            key={chave}
+            type="button"
+            role="tab"
+            aria-selected={aba === chave}
+            onClick={() => setAba(chave)}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-[13px] font-medium transition-colors ${
+              aba === chave
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {rotulo}
+          </button>
+        ))}
       </div>
 
       {iaStatus?.platformOwner && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-secondary/60 px-4 py-3 text-sm text-foreground">
           <Settings2 className="h-4 w-4" />
           <span className="font-semibold">
             Você é proprietário da plataforma. A chave e os modelos globais de IA
@@ -419,7 +442,9 @@ export default function ImplantacaoPage() {
         </div>
       )}
 
-      <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50/80 to-white">
+      {aba === "visao" && (
+        <>
+      <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex flex-wrap items-center gap-2 text-base">
             <Bot className="h-4 w-4 text-primary" />
@@ -475,7 +500,7 @@ export default function ImplantacaoPage() {
       </Card>
 
       {data?.pendingCount ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">
           <AlertTriangle className="h-4 w-4" />
           <span className="font-semibold">
             {data.pendingCount} conversa(s) aguardando atendimento humano.
@@ -579,22 +604,45 @@ export default function ImplantacaoPage() {
 
       <ConnectionsTestCard />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <PlanoCard />
-        <OnboardingCard />
-      </div>
+      <OnboardingCard />
+        </>
+      )}
 
+      {aba === "agentes" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Bot className="h-4 w-4 text-primary" />
+              Agentes e agenda
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+            <p className="min-w-0 flex-1">
+              Configure o comportamento, a base de conhecimento e o simulador dos
+              agentes, além da disponibilidade para agendamento.
+            </p>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/agentes">Abrir agentes de IA</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/calendario">Abrir agenda</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {aba === "canais" && (
+        <>
       <div className="grid gap-4 lg:grid-cols-2">
         <TelephonyConfigCard />
         <TransferTargetsCard />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <MessageSquareText className="h-4 w-4 text-primary" />
-              Instâncias de WhatsApp
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <MessageSquareText className="h-4 w-4 text-primary" />
+            Instâncias de WhatsApp
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -697,7 +745,12 @@ export default function ImplantacaoPage() {
             )}
           </CardContent>
         </Card>
+        </>
+      )}
 
+      {aba === "limites" && (
+        <>
+        <PlanoCard />
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -792,7 +845,8 @@ export default function ImplantacaoPage() {
             )}
           </CardContent>
         </Card>
-      </div>
+        </>
+      )}
     </div>
   )
 }

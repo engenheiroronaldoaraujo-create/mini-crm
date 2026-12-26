@@ -4,25 +4,36 @@
 
 @layer base {
   :root {
-    --background: 210 33% 97%;
-    --foreground: 222 47% 11%;
+    /* Identidade Fluana: azul-marinho da marca sobre neutro frio. */
+    --background: 220 20% 98%;
+    --foreground: 221 72% 15%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 221 72% 15%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 175 78% 27%;
+    --popover-foreground: 221 72% 15%;
+    --primary: 221 72% 15%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 20% 40%;
-    --accent: 174 60% 95%;
-    --accent-foreground: 175 78% 24%;
-    --destructive: 0 72% 48%;
+    --secondary: 220 20% 95%;
+    --secondary-foreground: 221 72% 15%;
+    --muted: 220 20% 95%;
+    --muted-foreground: 218 14% 42%;
+    --accent: 220 20% 94%;
+    --accent-foreground: 221 72% 15%;
+    /* Teal contido: apenas estado "IA ativa/online", não CTA. */
+    --ia: 174 65% 25%;
+    --ia-soft: 174 45% 95%;
+    /* Onda da marca (uso reservado: logo e acento editorial da landing). */
+    --wave-coral: 12 100% 67%;
+    --ink-deep: 222 72% 8%;
+    --destructive: 0 68% 45%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214 32% 91%;
-    --input: 214 32% 89%;
-    --ring: 175 78% 30%;
+    --success: 158 55% 28%;
+    --success-soft: 158 40% 95%;
+    --warning: 35 85% 38%;
+    --warning-soft: 40 90% 96%;
+    --border: 221 32% 89%;
+    --input: 221 25% 86%;
+    --ring: 221 72% 25%;
     --radius: 0.75rem;
   }
 
@@ -33,19 +44,21 @@
     --card-foreground: 210 40% 98%;
     --popover: 222 47% 11%;
     --popover-foreground: 210 40% 98%;
-    --primary: 174 72% 42%;
-    --primary-foreground: 222 47% 8%;
+    --primary: 210 40% 96%;
+    --primary-foreground: 221 72% 15%;
     --secondary: 217 33% 17%;
     --secondary-foreground: 210 40% 98%;
     --muted: 217 33% 17%;
     --muted-foreground: 215 20% 68%;
-    --accent: 175 40% 18%;
+    --accent: 217 33% 20%;
     --accent-foreground: 210 40% 98%;
+    --ia: 174 55% 45%;
+    --ia-soft: 175 40% 18%;
     --destructive: 0 63% 45%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217 33% 20%;
-    --input: 217 33% 22%;
-    --ring: 174 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 217 33% 22%;
+    --input: 217 33% 24%;
+    --ring: 210 40% 80%;
   }
 }
 
@@ -59,22 +72,22 @@
   }
 
   body {
-    @apply bg-[#F6F8FA] text-foreground antialiased;
+    @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv11", "ss01";
     text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    @apply bg-primary/20 text-foreground;
+    @apply bg-foreground/15 text-foreground;
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-ring/40 ring-offset-2 ring-offset-background;
+    @apply outline-none ring-2 ring-ring/30 ring-offset-2 ring-offset-background;
   }
 
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
   }
 
   ::-webkit-scrollbar-track {
@@ -82,36 +95,50 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply rounded-full border-2 border-transparent bg-slate-300/80 bg-clip-content;
+    @apply rounded-full border-2 border-transparent bg-foreground/15 bg-clip-content;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-400/80;
+    @apply bg-foreground/25;
   }
 }
 
 @layer components {
+  /* Superfícies: hairline e sem elevação por padrão. */
   .surface {
-    @apply rounded-xl border border-slate-200/80 bg-white shadow-sm;
+    @apply rounded-xl border border-border bg-card;
   }
 
   .surface-hover {
-    @apply transition-all duration-200 hover:border-slate-300 hover:shadow-md;
+    @apply transition-colors duration-150 hover:border-foreground/25;
   }
 
   .eyebrow {
-    @apply text-[11px] font-bold uppercase tracking-[0.14em] text-primary;
+    @apply text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground;
   }
 
   .font-display {
     font-family: var(--font-poppins), Inter, system-ui, sans-serif;
   }
 
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
   .app-input {
-    @apply flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 hover:border-slate-400 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply flex h-10 w-full rounded-lg border border-input bg-white px-3 text-sm text-foreground transition-colors placeholder:text-muted-foreground/70 hover:border-foreground/25 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .brand-gradient {
-    background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #0f4f4a 100%);
+    background: hsl(var(--primary));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -59,10 +59,10 @@ export function KanbanColumn({
     return (
       <div className="w-[78vw] max-w-[320px] shrink-0 snap-start sm:w-64">
         <div ref={setNodeRef}>
-          <Card className="bg-slate-50 shadow-none border-dashed">
+          <Card className="border-dashed bg-secondary/40">
             <div className="px-4 py-5 text-center">
-              <h3 className="text-sm font-semibold text-slate-500">{title}</h3>
-              <p className="text-xs text-slate-400 mt-1">Nenhum resultado</p>
+              <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">Nenhum resultado</p>
             </div>
           </Card>
         </div>
@@ -72,39 +72,32 @@ export function KanbanColumn({
 
   return (
     <div className="w-[78vw] max-w-[320px] shrink-0 snap-start sm:w-80 sm:max-w-none">
-      <Card className="overflow-hidden border-slate-200/80 bg-white shadow-sm">
-        <div className="border-b border-slate-100 bg-white px-4 py-4">
+      <Card className="overflow-hidden bg-background/60">
+        <div className="border-b border-border bg-card px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className={cn("h-2.5 w-2.5 rounded-full", STATUS_COLORS[status])} />
-            <h3 className="flex-1 truncate text-sm font-bold text-slate-900">{title}</h3>
+            <span className={cn("h-2 w-2 rounded-full", STATUS_COLORS[status])} />
+            <h3 className="flex-1 truncate text-[13px] font-semibold text-foreground">
+              {title}
+            </h3>
+            <span className="num text-xs text-muted-foreground">{leads.length}</span>
             {onCriar && (
               <button
                 type="button"
                 title={`Criar negócio em ${title}`}
                 onClick={() => onCriar(status)}
-                className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-primary"
+                className="rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
               >
                 <Plus className="h-4 w-4" />
               </button>
             )}
           </div>
-          <div className="mt-2 flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Total
-              </p>
-              <p className="truncate text-lg font-extrabold tracking-tight text-primary">
-                {formatBRL(total)}
-              </p>
-            </div>
-            <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">
-              {leads.length}
-            </span>
-          </div>
+          <p className="num mt-1 text-sm font-semibold tracking-tight text-foreground">
+            {formatBRL(total)}
+          </p>
         </div>
         <div
           ref={setNodeRef}
-          className="max-h-[calc(100vh-280px)] min-h-[400px] space-y-3 overflow-y-auto bg-slate-50/60 p-3"
+          className="max-h-[calc(100vh-280px)] min-h-[400px] space-y-2 overflow-y-auto p-2.5"
         >
           <SortableContext
             items={leads.slice(0, limite).map((lead) => lead.id)}
@@ -129,7 +122,7 @@ export function KanbanColumn({
               <button
                 type="button"
                 onClick={() => onCriar(status)}
-                className="w-full rounded-lg border border-dashed border-slate-300 bg-white/60 px-4 py-6 text-sm font-semibold text-slate-500 transition hover:border-primary/50 hover:text-primary"
+                className="w-full rounded-lg border border-dashed border-border bg-card/60 px-4 py-6 text-[13px] font-medium text-muted-foreground transition hover:border-foreground/25 hover:text-foreground"
               >
                 + Criar negócio
               </button>

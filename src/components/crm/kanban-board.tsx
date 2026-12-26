@@ -29,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Search, X, Plus, Download, Copy, Wallet, TrendingUp, Target, Clock3, PhoneCall, MessageCircle, Trash2, CheckSquare } from "lucide-react"
+import { Search, X, Plus, Download, Copy, PhoneCall, MessageCircle, Trash2, CheckSquare } from "lucide-react"
 import { formatBRL, normalizar } from "@/lib/utils"
 import { STATUS_LABELS } from "@/lib/labels"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -56,37 +56,35 @@ interface KanbanBoardProps {
   onNovoLead?: (status?: LeadStatus, pipelineId?: string) => void
 }
 
-function KpiCard({
-  titulo,
-  valor,
-  icone: Icone,
-  tom = "primary",
+function FiltroChip({
+  rotulo,
+  onRemover,
 }: {
-  titulo: string
-  valor: string
-  icone: typeof Wallet
-  tom?: "primary" | "green" | "amber" | "slate"
+  rotulo: string
+  onRemover: () => void
 }) {
-  const tons = {
-    primary: "bg-primary/10 text-primary",
-    green: "bg-emerald-50 text-emerald-600",
-    amber: "bg-amber-50 text-amber-600",
-    slate: "bg-slate-100 text-slate-600",
-  }
-
   return (
-    <div className="surface surface-hover flex items-start gap-3 p-4">
-      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tons[tom]}`}>
-        <Icone className="h-[18px] w-[18px]" />
-      </div>
-      <div className="min-w-0">
-        <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          {titulo}
-        </p>
-        <p className="mt-1 truncate text-lg font-extrabold tracking-tight text-slate-900">
-          {valor}
-        </p>
-      </div>
+    <button
+      type="button"
+      onClick={onRemover}
+      title="Remover filtro"
+      className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 font-medium text-foreground transition hover:border-foreground/25"
+    >
+      <span className="max-w-[180px] truncate">{rotulo}</span>
+      <X className="h-3 w-3 text-muted-foreground" />
+    </button>
+  )
+}
+
+function KpiItem({ titulo, valor }: { titulo: string; valor: string }) {
+  return (
+    <div className="min-w-0 px-5 py-4">
+      <p className="truncate text-[11px] font-medium text-muted-foreground">
+        {titulo}
+      </p>
+      <p className="num mt-1 truncate text-2xl font-semibold tracking-tight text-foreground">
+        {valor}
+      </p>
     </div>
   )
 }
@@ -670,21 +668,21 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiCard titulo="Em aberto" valor={formatBRL(kpis.emAberto)} icone={Wallet} />
-        <KpiCard titulo="Ganhos" valor={formatBRL(kpis.ganhos)} icone={TrendingUp} tom="green" />
-        <KpiCard titulo="Conversão" valor={`${kpis.conversao}%`} icone={Target} tom="primary" />
-        <KpiCard titulo="Parados 7+ dias" valor={String(kpis.parados)} icone={Clock3} tom="amber" />
+      <div className="surface grid grid-cols-2 divide-y divide-border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <KpiItem titulo="Em aberto" valor={formatBRL(kpis.emAberto)} />
+        <KpiItem titulo="Ganhos" valor={formatBRL(kpis.ganhos)} />
+        <KpiItem titulo="Conversão" valor={`${kpis.conversao}%`} />
+        <KpiItem titulo="Parados 7+ dias" valor={String(kpis.parados)} />
       </div>
 
       <FollowUpsPanel leads={leads} readOnly={!podeEditar} />
 
-      <div className="surface flex flex-col gap-2 p-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="surface flex flex-col gap-2 p-2.5 sm:flex-row sm:flex-wrap sm:items-center">
         <Select
           value={pipelineParam ?? pipelineAtivo ?? "todos"}
           onValueChange={(v) => atualizarFiltro("pipeline", v)}
         >
-          <SelectTrigger className="w-full sm:w-[180px]" aria-label="Pipeline">
+          <SelectTrigger className="h-9 w-full sm:w-[160px]" aria-label="Pipeline">
             <SelectValue placeholder="Pipeline" />
           </SelectTrigger>
           <SelectContent>
@@ -712,7 +710,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
             value={busca}
             onChange={(event) => setBusca(event.target.value)}
             placeholder="Buscar por nome, empresa, cidade, e-mail..."
-            className="pl-9 pr-9"
+            className="h-9 pl-9 pr-9"
             aria-label="Buscar leads"
           />
           {busca && (
@@ -728,7 +726,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         </div>
 
         <Select value={origem || "todos"} onValueChange={(v) => atualizarFiltro("origem", v)}>
-          <SelectTrigger className="w-full sm:w-[170px]" aria-label="Filtrar por origem">
+          <SelectTrigger className="h-9 w-full sm:w-[145px]" aria-label="Filtrar por origem">
             <SelectValue placeholder="Origem" />
           </SelectTrigger>
           <SelectContent>
@@ -742,7 +740,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         </Select>
 
         <Select value={segmento || "todos"} onValueChange={(v) => atualizarFiltro("segmento", v)}>
-          <SelectTrigger className="w-full sm:w-[170px]" aria-label="Filtrar por segmento">
+          <SelectTrigger className="h-9 w-full sm:w-[145px]" aria-label="Filtrar por segmento">
             <SelectValue placeholder="Segmento" />
           </SelectTrigger>
           <SelectContent>
@@ -756,7 +754,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         </Select>
 
         <Select value={contato || "todos"} onValueChange={(v) => atualizarFiltro("contato", v)}>
-          <SelectTrigger className="w-full sm:w-[150px]" aria-label="Filtrar por contato">
+          <SelectTrigger className="h-9 w-full sm:w-[135px]" aria-label="Filtrar por contato">
             <SelectValue placeholder="Contato" />
           </SelectTrigger>
           <SelectContent>
@@ -767,7 +765,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         </Select>
 
         <Select value={tag || "todos"} onValueChange={(v) => atualizarFiltro("tag", v)}>
-          <SelectTrigger className="w-full sm:w-[150px]" aria-label="Filtrar por etiqueta">
+          <SelectTrigger className="h-9 w-full sm:w-[135px]" aria-label="Filtrar por etiqueta">
             <SelectValue placeholder="Etiqueta" />
           </SelectTrigger>
           <SelectContent>
@@ -781,7 +779,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         </Select>
 
         <Select value={soMeus ? "sim" : "nao"} onValueChange={(v) => atualizarFiltro("meus", v === "sim" ? "1" : "")}>
-          <SelectTrigger className="w-full sm:w-[150px]" aria-label="Responsável">
+          <SelectTrigger className="h-9 w-full sm:w-[135px]" aria-label="Responsável">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -791,7 +789,7 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         </Select>
 
         <Select value={ordem} onValueChange={(v) => atualizarFiltro("ordem", v)}>
-          <SelectTrigger className="w-full sm:w-[150px]" aria-label="Ordenar">
+          <SelectTrigger className="h-9 w-full sm:w-[135px]" aria-label="Ordenar">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -804,12 +802,34 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
         {filtrando && (
           <Button variant="ghost" size="sm" onClick={limparFiltros} className="w-full sm:w-auto">
             <X className="mr-1 h-4 w-4" />
-            Limpar filtros
+            Limpar
           </Button>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+      {filtrando && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+          <span>Filtros ativos:</span>
+          {busca && (
+            <FiltroChip rotulo={`Busca: ${busca}`} onRemover={() => setBusca("")} />
+          )}
+          {origem && origem !== "todos" && (
+            <FiltroChip rotulo={`Origem: ${origem}`} onRemover={() => atualizarFiltro("origem", "")} />
+          )}
+          {segmento && segmento !== "todos" && (
+            <FiltroChip rotulo={`Segmento: ${segmento}`} onRemover={() => atualizarFiltro("segmento", "")} />
+          )}
+          {contato && contato !== "todos" && (
+            <FiltroChip rotulo={`Contato: ${contato === "com" ? "com contato" : "sem contato"}`} onRemover={() => atualizarFiltro("contato", "")} />
+          )}
+          {tag && tag !== "todos" && (
+            <FiltroChip rotulo={`Etiqueta: ${tags.find((t) => t.id === tag)?.nome ?? tag}`} onRemover={() => atualizarFiltro("tag", "")} />
+          )}
+          {soMeus && <FiltroChip rotulo="Só meus leads" onRemover={() => atualizarFiltro("meus", "")} />}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
         {filtrando && (
           <p>
             <span className="font-semibold text-slate-900">{leadsFiltrados.length}</span> de{" "}
