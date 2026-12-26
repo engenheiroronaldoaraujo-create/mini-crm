@@ -56,10 +56,19 @@ export async function criarInstanciaEvolution(instancia: string): Promise<void> 
 
 function origemPublica(requestOrigin?: string): string {
   return (
+    (requestOrigin ? new URL(requestOrigin).origin.replace(/\/$/, "") : "") ||
     process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "") ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "") ||
-    (requestOrigin ? new URL(requestOrigin).origin.replace(/\/$/, "") : "")
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "")
   )
+}
+
+function urlBase(url: string): string {
+  try {
+    const u = new URL(url)
+    return `${u.origin}${u.pathname.replace(/\/$/, "")}`
+  } catch {
+    return url.split("?")[0].replace(/\/$/, "")
+  }
 }
 
 /** Lê o webhook registrado na instância (Evolution v2: GET /webhook/find). */
@@ -71,7 +80,7 @@ export async function obterWebhookEvolution(
     `${baseEvolution()}/webhook/find/${encodeURIComponent(instancia)}`,
     {
       headers: headersEvolution(),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(8000),
     }
   ).catch(() => null)
   if (!resposta?.ok) return null
@@ -85,11 +94,21 @@ export async function obterWebhookEvolution(
   }
 }
 
+/** Confirma se o webhook está ativo e aponta para este app (ignora query string). */
+export async function webhookEstaAtivo(
+  instancia: string,
+  requestOrigin?: string
+): Promise<boolean> {
+  const atual = await obterWebhookEvolution(instancia)
+  if (!atual?.enabled) return false
+  const origem = origemPublica(requestOrigin)
+  if (!origem) return false
+  return urlBase(atual.url) === urlBase(`${origem}/api/whatsapp/webhook`)
+}
+
 /**
- * Registra o webhook do CRM na instância seguindo o schema da Evolution v2:
- * headers como objeto, byEvents/base64 e eventos uppercase.
- * Após gravar, confirma com GET /webhook/find para não marcar como configurado
- * um webhook que a Evolution ignorou.
+ * Registra o webhook do CRM na instância. Tenta variações de payload aceitas
+ * pelas versões da Evolution v2 e confirma a persistência via /webhook/find.
  */
 export async function registrarWebhookEvolution(
   instancia: string,
@@ -107,45 +126,56 @@ export async function registrarWebhookEvolution(
     throw new Error("Não foi possível determinar a URL pública para o webhook.")
   }
   const url = `${origem}/api/whatsapp/webhook?secret=${encodeURIComponent(segredo)}`
-  const payload = {
-    webhook: {
-      enabled: true,
-      url,
-      headers: { "x-webhook-secret": segredo },
-      byEvents: false,
-      base64: true,
-      events: ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE"],
-    },
+  const baseWebhook = {
+    enabled: true,
+    url,
+    byEvents: false,
+    base64: true,
+    events: ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE"],
   }
 
-  const resposta = await fetch(
-    `${baseEvolution()}/webhook/set/${encodeURIComponent(instancia)}`,
-    {
-      method: "POST",
-      headers: headersEvolution(),
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(20000),
-    }
-  ).catch(() => null)
-  if (!resposta || !resposta.ok) {
+  // v2.3.x exige headers objeto; versões antigas aceitam array; o segredo
+  // também vai na query string para funcionar mesmo sem header customizado.
+  const variantes = [
+    { ...baseWebhook, headers: { "x-webhook-secret": segredo } },
+    baseWebhook,
+    { ...baseWebhook, headers: [{ name: "x-webhook-secret", value: segredo }] },
+  ]
+
+  let ultimoErro = "Falha ao registrar webhook na Evolution."
+  for (const webhook of variantes) {
+    const resposta = await fetch(
+      `${baseEvolution()}/webhook/set/${encodeURIComponent(instancia)}`,
+      {
+        method: "POST",
+        headers: headersEvolution(),
+        body: JSON.stringify({ webhook }),
+        signal: AbortSignal.timeout(12000),
+      }
+    ).catch(() => null)
     const corpo = await resposta?.json().catch(() => null)
-    throw new Error(
-      corpo?.response?.message ||
+    if (!resposta?.ok) {
+      ultimoErro =
+        corpo?.response?.message ||
         corpo?.message ||
-        `Falha ao registrar webhook na Evolution (${resposta?.status ?? "sem resposta"}).`
-    )
-  }
-
-  // Confirmação real: algumas versões respondem 201 mas não persistem o webhook.
-  const registrado = await obterWebhookEvolution(instancia)
-  if (registrado) {
-    if (!registrado.enabled || registrado.url !== url) {
-      throw new Error(
-        "A Evolution não confirmou o webhook registrado. Verifique /webhook/find e tente novamente."
-      )
+        `Evolution recusou o webhook (${resposta?.status ?? "sem resposta"}).`
+      continue
     }
+    const registrado = await obterWebhookEvolution(instancia)
+    if (!registrado) {
+      // Versão sem /webhook/find: aceita o 201/200 da escrita.
+      return url
+    }
+    if (
+      registrado.enabled &&
+      urlBase(registrado.url) === urlBase(url)
+    ) {
+      return url
+    }
+    ultimoErro = `Evolution não confirmou o webhook (enabled=${registrado.enabled}, url=${registrado.url || "vazia"}).`
+    break // POST foi aceito; tentar outros headers não resolveria a confirmação.
   }
-  return url
+  throw new Error(ultimoErro)
 }
 
 function extrairQrDoCorpo(corpo: any): string | null {

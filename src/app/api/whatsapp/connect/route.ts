@@ -8,9 +8,9 @@ import {
   estadoConexaoEvolution,
   evolutionConfigurada,
   gerarNomeInstancia,
-  obterWebhookEvolution,
   registrarWebhookEvolution,
   telefoneInstanciaEvolution,
+  webhookEstaAtivo,
 } from "@/lib/whatsapp/evolution"
 
 export const dynamic = "force-dynamic"
@@ -179,18 +179,8 @@ export async function GET(request: Request) {
   try {
     const estado = await estadoConexaoEvolution(instancia)
     if (estado === "open") {
-      // Sempre confirma na Evolution ao conectar: se o webhook não estiver
-      // ativo ou apontando para este app, registra novamente.
-      const atual = await obterWebhookEvolution(instancia)
-      const segredo = process.env.WHATSAPP_WEBHOOK_SECRET?.trim() || ""
-      const origem =
-        process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "") ||
-        (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "") ||
-        new URL(request.url).origin
-      const urlEsperada = `${origem}/api/whatsapp/webhook?secret=${encodeURIComponent(segredo)}`
-      let webhookConfigurado = Boolean(
-        atual?.enabled && atual.url === urlEsperada
-      )
+      // Confirma na Evolution ao conectar e re-registra se estiver ausente.
+      let webhookConfigurado = await webhookEstaAtivo(instancia, request.url)
       let webhookErro: string | null = null
       if (!webhookConfigurado) {
         try {
@@ -306,7 +296,6 @@ export async function PUT(request: Request) {
         { status: 404 }
       )
     }
-    const telefone = estado === "open" ? await telefoneInstanciaEvolution(instancia) : null
     const { data: criado, error } = await supabase
       .from("whatsapp_instances")
       .insert({
@@ -316,7 +305,6 @@ export async function PUT(request: Request) {
         modo: "controlled",
         ativo: true,
         connection_status: estado === "open" ? "connected" : "pending",
-        phone_number: telefone,
         connected_at: estado === "open" ? new Date().toISOString() : null,
         webhook_configured: false,
       })
@@ -342,10 +330,15 @@ export async function PUT(request: Request) {
       .eq("instancia", instancia)
     return NextResponse.json({ ok: true, instancia, webhookConfigurado: true })
   } catch (erro) {
-    return NextResponse.json(
-      { webhookConfigurado: false, erro: erro instanceof Error ? erro.message : "Falha ao registrar webhook." },
-      { status: 502 }
-    )
+    // Não usar 502: o gateway do app está saudável; o erro é da configuração
+    // do webhook na Evolution e deve aparecer legível para o usuário.
+    return NextResponse.json({
+      ok: false,
+      instancia,
+      webhookConfigurado: false,
+      webhookErro:
+        erro instanceof Error ? erro.message : "Falha ao registrar webhook.",
+    })
   }
 }
 

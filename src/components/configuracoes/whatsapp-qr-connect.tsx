@@ -55,6 +55,7 @@ export function WhatsAppQrConnect({
   const [manualRotulo, setManualRotulo] = useState("")
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const [erroWebhook, setErroWebhook] = useState<string | null>(null)
   const [qr, setQr] = useState<QrState | null>(null)
   const [restante, setRestante] = useState(0)
   const qrRef = useRef<QrState | null>(null)
@@ -163,11 +164,14 @@ export function WhatsAppQrConnect({
       })
       const corpo = await resposta.json().catch(() => null)
       if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao vincular instância.")
+      setErroWebhook(corpo.webhookConfigurado ? null : corpo.webhookErro || null)
       toast({
-        title: "Instância vinculada.",
+        title: corpo.webhookConfigurado
+          ? "Instância vinculada e webhook confirmado."
+          : "Instância vinculada, mas o webhook não foi confirmado",
         description: corpo.webhookConfigurado
-          ? "Webhook registrado e confirmado na Evolution."
-          : "Instância vinculada, mas o webhook ainda não foi confirmado na Evolution.",
+          ? undefined
+          : corpo.webhookErro || "Verifique o botão 'Registrar webhook' abaixo.",
         variant: corpo.webhookConfigurado ? "default" : "destructive",
       })
       setManualInstancia("")
@@ -213,7 +217,17 @@ export function WhatsAppQrConnect({
       })
       const corpo = await resposta.json().catch(() => null)
       if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao registrar webhook.")
-      toast({ title: "Webhook registrado automaticamente." })
+      if (!corpo?.webhookConfigurado) {
+        setErroWebhook(corpo?.webhookErro || "Webhook não confirmado na Evolution.")
+        toast({
+          title: "Não foi possível confirmar o webhook",
+          description: corpo?.webhookErro,
+          variant: "destructive",
+        })
+      } else {
+        setErroWebhook(null)
+        toast({ title: "Webhook registrado e confirmado na Evolution." })
+      }
       onChanged()
     } catch (e: any) {
       toast({ title: "Erro", description: e.message, variant: "destructive" })
@@ -325,6 +339,23 @@ export function WhatsAppQrConnect({
             <XCircle className="h-4 w-4 shrink-0" />
             {erro}
           </p>
+        )}
+
+        {erroWebhook && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <XCircle className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              Webhook não confirmado na Evolution: {erroWebhook}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={carregando}
+              onClick={() => registrarWebhook(instances[0]?.instancia || "")}
+            >
+              Tentar novamente
+            </Button>
+          </div>
         )}
 
         <div className="space-y-2">
