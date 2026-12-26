@@ -2797,3 +2797,15 @@ alter table public.platform_settings
   add column if not exists asaas_api_key_ciphertext text,
   add column if not exists asaas_api_key_hint text,
   add column if not exists asaas_webhook_token_ciphertext text;
+
+-- ===== 20261226010000_whatsapp_qr_connect.sql =====
+
+-- Estado de conexão por QR Code e registro automático de webhook por instância.
+
+alter table public.whatsapp_instances
+  add column if not exists connection_status text not null default 'pending'
+    check (connection_status in ('pending', 'connected', 'disconnected')),
+  add column if not exists phone_number text,
+  add column if not exists webhook_configured boolean not null default false,
+  add column if not exists connected_at timestamptz,
+  add column if not exists qr_generated_at timestamptz;

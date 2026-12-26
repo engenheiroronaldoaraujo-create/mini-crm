@@ -74,9 +74,32 @@ O trigger `detectar_handoff_optout` roda em toda mensagem de entrada:
 Todos com `chmod 600`. **Nunca no repositório.**
 
 
-## Configurar um número real
+## Conexão por QR Code no app (padrão atual)
 
-Para cada instância da Evolution que deve atender pela Fluana:
+Em **Configurações → Canais → Conexão do WhatsApp**, o proprietário/admin do
+workspace clica em **"Conectar por QR Code"**. O endpoint autenticado
+`POST/GET/PUT/DELETE /api/whatsapp/connect` executa:
+
+1. `POST /instance/create` na Evolution com `instanceName = fluana-<workspace>-<aleatório>`,
+   `qrcode: true`, `integration: "WHATSAPP-BAILEYS"` (nome único, sem exigir
+   que o cliente o informe).
+2. `POST /webhook/set/{instancia}` apontando para
+   `NEXT_PUBLIC_APP_URL/api/whatsapp/webhook?secret=<WHATSAPP_WEBHOOK_SECRET>`,
+   com eventos `MESSAGES_UPSERT`, `MESSAGES_UPDATE`, `CONNECTION_UPDATE` e header
+   `x-webhook-secret` (tenta objeto e array de headers conforme a versão da Evolution).
+3. `GET /instance/qrcode/{instancia}` exibe o QR para pareamento; o front consulta
+   `GET /instance/connectionState/{instancia}` a cada 4s e renova o QR ao expirar.
+4. Ao connection state `open`, salva `connection_status = 'connected'`,
+   `phone_number` e `webhook_configured = true` em `whatsapp_instances`.
+5. **"Desconectar"** chama `DELETE /instance/delete/{instancia}` e remove o vínculo.
+
+Requisitos no servidor: `EVOLUTION_URL`, `EVOLUTION_API_KEY`,
+`WHATSAPP_WEBHOOK_SECRET`, `SUPABASE_SERVICE_KEY` e `NEXT_PUBLIC_APP_URL` (ou
+`VERCEL_URL`) para montar a URL pública do webhook.
+
+## Configurar um número real (legado / manual)
+
+Para instâncias pré-existentes que não passaram pelo QR do app:
 
 ```
 POST /webhook/set/{instancia}

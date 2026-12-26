@@ -1,0 +1,379 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import {
+  Camera,
+  CheckCircle2,
+  Loader2,
+  MessageSquareText,
+  RefreshCw,
+  Trash2,
+  XCircle,
+} from "lucide-react"
+import { useToast } from "@/hooks/use-toast"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { StatusLabel } from "@/components/ui/status-dot"
+import { formatPhone } from "@/lib/utils"
+
+export interface InstanciaWhatsAppUI {
+  id: string
+  instancia: string
+  rotulo: string | null
+  modo: "controlled" | "official"
+  ativo: boolean
+  connection_status?: string | null
+  phone_number?: string | null
+  webhook_configured?: boolean | null
+  created_at: string
+}
+
+interface QrState {
+  instancia: string
+  qrcode: string | null
+  connected: boolean
+  webhookConfigurado: boolean
+  webhookErro: string | null
+  expiresAt: number
+}
+
+export function WhatsAppQrConnect({
+  instances,
+  podeGerenciar,
+  onChanged,
+}: {
+  instances: InstanciaWhatsAppUI[]
+  podeGerenciar: boolean
+  onChanged: () => void
+}) {
+  const { toast } = useToast()
+  const [rotulo, setRotulo] = useState("")
+  const [carregando, setCarregando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const [qr, setQr] = useState<QrState | null>(null)
+  const [restante, setRestante] = useState(0)
+  const qrRef = useRef<QrState | null>(null)
+  qrRef.current = qr
+
+  const finalizar = useCallback(() => {
+    setQr(null)
+    setRotulo("")
+    onChanged()
+  }, [onChanged])
+
+  async function iniciar(instanciaExistente?: string) {
+    setCarregando(true)
+    setErro(null)
+    try {
+      const resposta = await fetch("/api/whatsapp/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rotulo: rotulo.trim() || undefined,
+          instancia: instanciaExistente,
+        }),
+      })
+      const corpo = await resposta.json().catch(() => null)
+      if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao gerar o QR Code.")
+      if (corpo.connected) {
+        toast({ title: "WhatsApp já conectado." })
+        finalizar()
+        return
+      }
+      setQr({
+        instancia: corpo.instancia,
+        qrcode: corpo.qrcode,
+        connected: false,
+        webhookConfigurado: Boolean(corpo.webhookConfigurado),
+        webhookErro: corpo.webhookErro ?? null,
+        expiresAt: Date.now() + (corpo.expiresInSeconds ?? 60) * 1000,
+      })
+      onChanged()
+      if (corpo.webhookErro) {
+        toast({
+          title: "QR gerado, mas o webhook não foi registrado",
+          description: corpo.webhookErro,
+          variant: "destructive",
+        })
+      }
+    } catch (e: any) {
+      setErro(e.message || "Não foi possível conectar.")
+      toast({
+        title: "Erro ao conectar WhatsApp",
+        description: e.message,
+        variant: "destructive",
+      })
+    } finally {
+      setCarregando(false)
+    }
+  }
+
+  // Atualiza contagem do QR e consulta o estado da conexão a cada 4s.
+  useEffect(() => {
+    if (!qr || qr.connected) return
+    const timer = setInterval(async () => {
+      const atual = qrRef.current
+      if (!atual || atual.connected) return
+      setRestante(Math.max(0, Math.ceil((atual.expiresAt - Date.now()) / 1000)))
+      try {
+        const resposta = await fetch(
+          `/api/whatsapp/connect?instancia=${encodeURIComponent(atual.instancia)}`,
+          { cache: "no-store" }
+        )
+        if (!resposta.ok) return
+        const corpo = await resposta.json()
+        if (corpo.connected) {
+          setQr({ ...atual, connected: true, qrcode: null })
+          toast({
+            title: corpo.webhookErro
+              ? "WhatsApp conectado, mas o webhook precisa de atenção"
+              : "WhatsApp conectado!",
+            description:
+              corpo.webhookErro ||
+              (corpo.phone
+                ? `Número ${formatPhone(corpo.phone)} vinculado.`
+                : "Webhook registrado automaticamente."),
+            variant: corpo.webhookErro ? "destructive" : "default",
+          })
+          finalizar()
+        }
+      } catch {
+        // mantém tentativa no próximo ciclo
+      }
+    }, 4000)
+    return () => clearInterval(timer)
+  }, [qr, finalizar])
+
+  async function desconectar(instancia: string) {
+    if (!window.confirm("Desconectar e remover esta instância do WhatsApp?")) return
+    setCarregando(true)
+    try {
+      const resposta = await fetch(
+        `/api/whatsapp/connect?instancia=${encodeURIComponent(instancia)}`,
+        { method: "DELETE" }
+      )
+      const corpo = await resposta.json().catch(() => null)
+      if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao desconectar.")
+      toast({ title: "Instância desconectada." })
+      finalizar()
+    } catch (e: any) {
+      toast({ title: "Erro", description: e.message, variant: "destructive" })
+    } finally {
+      setCarregando(false)
+    }
+  }
+
+  async function registrarWebhook(instancia: string) {
+    setCarregando(true)
+    try {
+      const resposta = await fetch("/api/whatsapp/connect", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instancia }),
+      })
+      const corpo = await resposta.json().catch(() => null)
+      if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao registrar webhook.")
+      toast({ title: "Webhook registrado automaticamente." })
+      onChanged()
+    } catch (e: any) {
+      toast({ title: "Erro", description: e.message, variant: "destructive" })
+    } finally {
+      setCarregando(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardTitle className="flex items-center gap-2">
+          <MessageSquareText className="h-4 w-4 text-primary" />
+          Conexão do WhatsApp
+        </CardTitle>
+        <Badge variant="outline" className="text-[10px]">
+          QR Code · webhook automático
+        </Badge>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-xs text-muted-foreground">
+          Conecte o número do cliente escaneando o QR Code com o WhatsApp. A
+          instância e o webhook de mensagens são criados automaticamente — não
+          é preciso copiar nomes nem configurar webhook na Evolution.
+        </p>
+
+        {podeGerenciar && !qr && (
+          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-secondary/30 p-3">
+            <div className="min-w-[180px] flex-1 space-y-1">
+              <Label className="text-xs">Rótulo do número (opcional)</Label>
+              <Input
+                value={rotulo}
+                onChange={(e) => setRotulo(e.target.value)}
+                placeholder="Ex.: Comercial principal"
+              />
+            </div>
+            <Button onClick={() => iniciar()} disabled={carregando}>
+              {carregando ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Camera className="mr-2 h-4 w-4" />
+              )}
+              Conectar por QR Code
+            </Button>
+          </div>
+        )}
+
+        {qr && (
+          <div className="flex flex-col gap-4 rounded-lg border border-border bg-secondary/30 p-4 sm:flex-row sm:items-center">
+            <div className="flex h-48 w-48 shrink-0 items-center justify-center rounded-lg border border-border bg-white p-2">
+              {qr.qrcode ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={qr.qrcode}
+                  alt="QR Code para parear o WhatsApp"
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1 space-y-2 text-xs">
+              <p className="text-sm font-semibold text-foreground">
+                Escaneie no WhatsApp → Aparelhos conectados
+              </p>
+              <p className="text-muted-foreground">
+                Instância: <code>{qr.instancia}</code>
+              </p>
+              {qr.webhookConfigurado ? (
+                <StatusLabel tone="success">Webhook registrado automaticamente</StatusLabel>
+              ) : qr.webhookErro ? (
+                <div className="space-y-1">
+                  <StatusLabel tone="warning">Webhook pendente</StatusLabel>
+                  <p className="text-warning">{qr.webhookErro}</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => registrarWebhook(qr.instancia)}
+                  >
+                    Tentar registrar novamente
+                  </Button>
+                </div>
+              ) : null}
+              <p className="text-muted-foreground">
+                {restante > 0
+                  ? `QR válido por mais ${restante}s · verificando conexão automaticamente...`
+                  : "QR expirado — gere um novo código."}
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={carregando}
+                  onClick={() => iniciar(qr.instancia)}
+                >
+                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                  Gerar novo QR
+                </Button>
+                <Button size="sm" variant="ghost" onClick={finalizar}>
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {erro && !qr && (
+          <p className="flex items-center gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <XCircle className="h-4 w-4 shrink-0" />
+            {erro}
+          </p>
+        )}
+
+        <div className="space-y-2">
+          {instances.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              Nenhum número conectado ainda.
+            </p>
+          )}
+          {instances.map((item) => {
+            const conectado =
+              item.connection_status === "connected" ||
+              (item.connection_status == null && item.ativo)
+            return (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {item.rotulo || item.instancia}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {item.phone_number ? formatPhone(item.phone_number) : item.instancia} ·{" "}
+                    {item.modo === "official" ? "Cloud API oficial" : "piloto controlado"}
+                  </p>
+                </div>
+                <StatusLabel tone={conectado ? "success" : "warning"}>
+                  {conectado ? "Conectado" : "Aguardando QR"}
+                </StatusLabel>
+                {conectado && item.webhook_configured && (
+                  <span title="Webhook registrado automaticamente">
+                    <CheckCircle2 className="h-4 w-4 text-success" />
+                  </span>
+                )}
+                {podeGerenciar && (
+                  <>
+                    {item.connection_status === "pending" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={carregando}
+                        onClick={() => iniciar(item.instancia)}
+                      >
+                        Novo QR
+                      </Button>
+                    )}
+                    {!item.webhook_configured && item.modo !== "official" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={carregando}
+                        onClick={() => registrarWebhook(item.instancia)}
+                      >
+                        Registrar webhook
+                      </Button>
+                    )}
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-destructive"
+                      disabled={carregando}
+                      onClick={() => desconectar(item.instancia)}
+                      title="Desconectar número"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        {podeGerenciar && (
+          <details className="rounded-lg border border-border p-3 text-xs">
+            <summary className="cursor-pointer font-medium text-muted-foreground">
+              Vincular instância existente (Cloud API oficial)
+            </summary>
+            <p className="mt-2 text-muted-foreground">
+              Instâncias já criadas fora do Fluana e apontadas para o webhook do
+              CRM podem ser vinculadas manualmente pelo nome em Configurações da
+              Evolution. Para números novos, prefira o QR Code acima.
+            </p>
+          </details>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

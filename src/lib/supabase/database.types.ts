@@ -1123,6 +1123,11 @@ export type Database = {
           rotulo: string | null
           modo: 'controlled' | 'official'
           ativo: boolean
+          connection_status: string
+          phone_number: string | null
+          webhook_configured: boolean
+          connected_at: string | null
+          qr_generated_at: string | null
           created_at: string
           updated_at: string
         }
@@ -1133,6 +1138,11 @@ export type Database = {
           rotulo?: string | null
           modo?: 'controlled' | 'official'
           ativo?: boolean
+          connection_status?: string
+          phone_number?: string | null
+          webhook_configured?: boolean
+          connected_at?: string | null
+          qr_generated_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -1143,6 +1153,11 @@ export type Database = {
           rotulo?: string | null
           modo?: 'controlled' | 'official'
           ativo?: boolean
+          connection_status?: string
+          phone_number?: string | null
+          webhook_configured?: boolean
+          connected_at?: string | null
+          qr_generated_at?: string | null
           created_at?: string
           updated_at?: string
         }

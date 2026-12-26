@@ -8,12 +8,9 @@ import {
   CheckCircle2,
   Circle,
   KeyRound,
-  MessageSquareText,
-  Plus,
   RefreshCw,
   Save,
   Settings2,
-  Trash2,
 } from "lucide-react"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
@@ -26,6 +23,7 @@ import {
 import { PlanoCard } from "@/components/configuracoes/plano-card"
 import { OnboardingCard } from "@/components/configuracoes/onboarding-card"
 import { ConnectionsTestCard } from "@/components/configuracoes/connections-test-card"
+import { WhatsAppQrConnect } from "@/components/configuracoes/whatsapp-qr-connect"
 import { usePlano } from "@/hooks/use-plano"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -35,14 +33,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { HelpTip } from "@/components/ui/help-tip"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-
 interface ConfigWorkspace {
   workspace_id: string
   monthly_ai_cost_usd: number
@@ -60,6 +50,9 @@ interface InstanciaWhatsApp {
   rotulo: string | null
   modo: "controlled" | "official"
   ativo: boolean
+  connection_status?: string | null
+  phone_number?: string | null
+  webhook_configured?: boolean | null
   created_at: string
 }
 
@@ -106,9 +99,6 @@ export default function ImplantacaoPage() {
 
   const [config, setConfig] = useState<ConfigWorkspace>(CONFIG_INICIAL)
   const hidratadoPara = useRef<string | null>(null)
-  const [instancia, setInstancia] = useState("")
-  const [rotulo, setRotulo] = useState("")
-  const [modo, setModo] = useState<"controlled" | "official">("controlled")
   const [mostrarAvancado, setMostrarAvancado] = useState(false)
   const [aba, setAba] = useState<"visao" | "canais" | "agentes" | "limites">("visao")
 
@@ -254,77 +244,6 @@ export default function ImplantacaoPage() {
       toast({
         title: "Erro ao salvar configuração",
         description: erro.message || "Tente novamente.",
-        variant: "destructive",
-      }),
-  })
-
-  const adicionarInstancia = useMutation({
-    mutationFn: async () => {
-      if (!instancia.trim()) throw new Error("Informe o nome da instância.")
-      const { error } = await supabase.from("whatsapp_instances").insert({
-        workspace_id: workspaceId,
-        instancia: instancia.trim(),
-        rotulo: rotulo.trim() || null,
-        modo,
-        ativo: true,
-      })
-      if (error) throw error
-    },
-    onSuccess: () => {
-      setInstancia("")
-      setRotulo("")
-      setModo("controlled")
-      toast({ title: "Instância vinculada ao workspace." })
-      queryClient.invalidateQueries({ queryKey: ["implantacao"] })
-      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] })
-    },
-    onError: (erro: any) =>
-      toast({
-        title: "Erro ao vincular instância",
-        description: erro.message || "Verifique se o nome já está em uso.",
-        variant: "destructive",
-      }),
-  })
-
-  const alternarInstancia = useMutation({
-    mutationFn: async (item: InstanciaWhatsApp) => {
-      const { error } = await supabase
-        .from("whatsapp_instances")
-        .update({ ativo: !item.ativo, updated_at: new Date().toISOString() })
-        .eq("id", item.id)
-        .eq("workspace_id", workspaceId)
-      if (error) throw error
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["implantacao"] })
-      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] })
-    },
-    onError: (erro: any) =>
-      toast({
-        title: "Erro ao atualizar instância",
-        description: erro.message,
-        variant: "destructive",
-      }),
-  })
-
-  const removerInstancia = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from("whatsapp_instances")
-        .delete()
-        .eq("id", id)
-        .eq("workspace_id", workspaceId)
-      if (error) throw error
-    },
-    onSuccess: () => {
-      toast({ title: "Instância removida." })
-      queryClient.invalidateQueries({ queryKey: ["implantacao"] })
-      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] })
-    },
-    onError: (erro: any) =>
-      toast({
-        title: "Erro ao remover instância",
-        description: erro.message,
         variant: "destructive",
       }),
   })
@@ -638,113 +557,14 @@ export default function ImplantacaoPage() {
         <TransferTargetsCard />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MessageSquareText className="h-4 w-4 text-primary" />
-            Instâncias de WhatsApp
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {(data?.instances ?? []).length === 0 && (
-              <p className="text-xs text-slate-500">
-                Nenhuma instância vinculada. Sem vínculo explícito o webhook não
-                identifica o workspace com segurança.
-              </p>
-            )}
-            {(data?.instances ?? []).map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 px-3 py-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900">
-                    {item.rotulo || item.instancia}
-                  </p>
-                  <p className="truncate text-xs text-slate-500">
-                    {item.instancia} ·{" "}
-                    {item.modo === "official" ? "Cloud API oficial" : "piloto controlado"}
-                  </p>
-                </div>
-                <Badge variant={item.ativo ? "default" : "secondary"}>
-                  {item.ativo ? "Ativa" : "Inativa"}
-                </Badge>
-                {podeGerenciar && (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => alternarInstancia.mutate(item)}
-                      disabled={alternarInstancia.isPending}
-                    >
-                      {item.ativo ? "Pausar" : "Ativar"}
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 text-destructive"
-                      onClick={() => removerInstancia.mutate(item.id)}
-                      disabled={removerInstancia.isPending}
-                      title="Remover instância"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </>
-                )}
-              </div>
-            ))}
-
-            {podeGerenciar && (
-              <div className="space-y-3 rounded-lg border border-dashed border-slate-300 p-3">
-                <p className="text-xs font-bold text-slate-600">Vincular instância</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs">Nome na Evolution *</Label>
-                    <Input
-                      value={instancia}
-                      onChange={(evento) => setInstancia(evento.target.value)}
-                      placeholder="ex.: cliente-acme"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Rótulo interno</Label>
-                    <Input
-                      value={rotulo}
-                      onChange={(evento) => setRotulo(evento.target.value)}
-                      placeholder="ex.: Comercial principal"
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="min-w-[190px] flex-1 space-y-1">
-                    <Label className="text-xs">Modo de conexão</Label>
-                    <Select
-                      value={modo}
-                      onValueChange={(valor) =>
-                        setModo(valor as "controlled" | "official")
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="controlled">Piloto controlado (Evolution)</SelectItem>
-                        <SelectItem value="official">Cloud API oficial</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button
-                    onClick={() => adicionarInstancia.mutate()}
-                    disabled={adicionarInstancia.isPending || !instancia.trim()}
-                  >
-                    <Plus className="mr-1 h-4 w-4" />
-                    Vincular
-                  </Button>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <WhatsAppQrConnect
+        instances={data?.instances ?? []}
+        podeGerenciar={podeGerenciar}
+        onChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: ["implantacao"] })
+          void queryClient.invalidateQueries({ queryKey: ["onboarding-status"] })
+        }}
+      />
         </>
       )}
 
