@@ -105,10 +105,10 @@ const FORM_INICIAL: FormPlataforma = {
   globalMonthlyLimitUsd: 0,
   automationEnabled: false,
   transcriptionProvider: "openrouter",
-  transcriptionModel: "openai/whisper-large-v3",
+  transcriptionModel: "",
   transcriptionCostPerMinUsd: 0.006,
   ttsProvider: "openrouter",
-  ttsModel: "openai/gpt-4o-mini-tts",
+  ttsModel: "",
   ttsCostPerMinUsd: 0.015,
 }
 
@@ -144,10 +144,10 @@ export default function PlataformaPage() {
       globalMonthlyLimitUsd: Number(data.settings.globalMonthlyLimitUsd || 0),
       automationEnabled: data.settings.automationEnabled,
       transcriptionProvider: data.settings.transcriptionProvider || "openrouter",
-      transcriptionModel: data.settings.transcriptionModel || "openai/whisper-large-v3",
+      transcriptionModel: data.settings.transcriptionModel || "",
       transcriptionCostPerMinUsd: Number(data.settings.transcriptionCostPerMinUsd ?? 0.006),
       ttsProvider: data.settings.ttsProvider || "openrouter",
-      ttsModel: data.settings.ttsModel || "openai/gpt-4o-mini-tts",
+      ttsModel: data.settings.ttsModel || "",
       ttsCostPerMinUsd: Number(data.settings.ttsCostPerMinUsd ?? 0.015),
     })
   }, [data?.settings?.updatedAt, data])
@@ -472,7 +472,10 @@ export default function PlataformaPage() {
                 Invisível para o cliente: ele só vê a franquia de conversas.
                 Custo por minuto é a estimativa interna somada ao teto global.
                 Provedor <b>gemini</b> usa a API do Google; os demais usam o
-                endpoint compatível da plataforma.
+                endpoint compatível da plataforma. Informe o ID de modelo hoje
+                disponível no seu provedor (não há modelo fixo no sistema). Por
+                padrão a Fluana responde em texto; áudio de saída é opcional por
+                agente e OpenRouter não oferece endpoint <code>/audio/speech</code>.
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
@@ -493,7 +496,7 @@ export default function PlataformaPage() {
                   <Input
                     value={form.transcriptionModel}
                     onChange={(e) => setForm({ ...form, transcriptionModel: e.target.value })}
-                    placeholder="openai/whisper-large-v3"
+                    placeholder="ID do modelo de transcrição disponível no provedor"
                   />
                 </div>
                 <div className="space-y-1">
@@ -522,7 +525,7 @@ export default function PlataformaPage() {
                   <Input
                     value={form.ttsModel}
                     onChange={(e) => setForm({ ...form, ttsModel: e.target.value })}
-                    placeholder="openai/gpt-4o-mini-tts"
+                    placeholder="ID do modelo de síntese disponível no provedor"
                   />
                 </div>
                 <div className="space-y-1">

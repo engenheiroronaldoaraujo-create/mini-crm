@@ -94,8 +94,8 @@ const FORM_VAZIO: FormAgente = {
   horario_inicio: "",
   horario_fim: "",
   limite_min_mes: "",
-  voice_enabled: true,
-  voice_reply_mode: "espelhar",
+  voice_enabled: false,
+  voice_reply_mode: "texto",
   voice_name: "feminina-calma",
   voice_speed: "1",
 }
@@ -202,7 +202,7 @@ export default function AgentesPage() {
       horario_fim: agente.horario_fim?.slice(0, 5) ?? "",
       limite_min_mes: agente.limite_min_mes ? String(agente.limite_min_mes) : "",
       voice_enabled: agente.voice_enabled !== false,
-      voice_reply_mode: agente.voice_reply_mode || "espelhar",
+      voice_reply_mode: agente.voice_reply_mode || "texto",
       voice_name: agente.voice_name || "feminina-calma",
       voice_speed: String(agente.voice_speed || 1),
     })
@@ -906,8 +906,9 @@ export default function AgentesPage() {
                               <audio controls src={amostraUrl} className="h-9 w-full max-w-sm" />
                             )}
                             <p className="text-[11px] text-slate-500">
-                              Voz sintética padrão da plataforma. Respostas longas
-                              são resumidas em áudio curto e o detalhe vai em texto.
+                              Voz sintética da plataforma. O padrão é responder sempre
+                              em texto; áudio de saída exige provedor de síntese válido
+                              em /plataforma (OpenRouter não oferece TTS).
                             </p>
                           </div>
                         </div>

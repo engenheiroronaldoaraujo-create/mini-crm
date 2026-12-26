@@ -57,6 +57,7 @@ export interface ConfiguracaoPlataformaIA {
   vozes: VozCatalogo[]
 }
 
+/** Vozes padrão compatíveis com OpenAI / endpoints /audio/speech. */
 export const VOZES_PADRAO: VozCatalogo[] = [
   { id: "feminina-calma", rotulo: "Feminina calma", provider_voice: "nova", idioma: "pt-BR" },
   { id: "feminina-clara", rotulo: "Feminina clara", provider_voice: "shimmer", idioma: "pt-BR" },
@@ -131,11 +132,13 @@ export async function obterConfiguracaoPlataformaIA(
     origemChave,
     limiteGlobalUsd: Number(row?.ai_global_monthly_limit_usd || 0),
     automacaoAtiva: Boolean(row?.ai_automation_enabled),
+    // Sem IDs de modelo fixos: catálogos mudam com frequência. Se vazio, o
+    // recurso de áudio reporta configuração pendente em vez de chamar modelo morto.
     transcricaoProvider: row?.transcription_provider?.trim() || "openrouter",
-    transcricaoModelo: row?.transcription_model?.trim() || "openai/whisper-large-v3",
+    transcricaoModelo: row?.transcription_model?.trim() || "",
     transcricaoCustoMinUsd: Number(row?.transcription_cost_per_min_usd ?? 0.006),
     ttsProvider: row?.tts_provider?.trim() || "openrouter",
-    ttsModelo: row?.tts_model?.trim() || "openai/gpt-4o-mini-tts",
+    ttsModelo: row?.tts_model?.trim() || "",
     ttsCustoMinUsd: Number(row?.tts_cost_per_min_usd ?? 0.015),
     vozes: (() => {
       const catalogo = row?.voice_catalog

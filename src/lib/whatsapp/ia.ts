@@ -278,7 +278,8 @@ export async function transcreverAudioIA(params: {
   if (params.provider === "gemini") {
     const apiKey = params.geminiApiKey || params.apiKey
     if (!apiKey) throw new Error("Provedor de transcrição não configurado.")
-    const modelo = params.modelo || "gemini-2.5-flash"
+    const modelo = params.modelo?.trim()
+    if (!modelo) throw new Error("Modelo de transcrição não configurado em /plataforma.")
     const resposta = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
       {
@@ -325,6 +326,8 @@ export async function transcreverAudioIA(params: {
 
   const apiKey = params.apiKey || process.env.OPENROUTER_API_KEY
   if (!apiKey) throw new Error("Provedor de transcrição não configurado.")
+  const modelo = params.modelo?.trim()
+  if (!modelo) throw new Error("Modelo de transcrição não configurado em /plataforma.")
   const baseUrl = params.baseUrl.replace(/\/$/, "")
   const resposta = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
@@ -333,7 +336,7 @@ export async function transcreverAudioIA(params: {
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: params.modelo || "openai/whisper-large-v3",
+      model: modelo,
       temperature: 0,
       messages: [
         {
@@ -390,7 +393,8 @@ export async function gerarAudioIA(params: {
   if (params.provider === "gemini") {
     const apiKey = params.geminiApiKey || params.apiKey
     if (!apiKey) throw new Error("Provedor de voz não configurado.")
-    const modelo = params.modelo || "gemini-2.5-flash-preview-tts"
+    const modelo = params.modelo?.trim()
+    if (!modelo) throw new Error("Modelo de síntese de voz não configurado em /plataforma.")
     const resposta = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
       {
@@ -434,6 +438,8 @@ export async function gerarAudioIA(params: {
 
   const apiKey = params.apiKey || process.env.OPENROUTER_API_KEY
   if (!apiKey) throw new Error("Provedor de voz não configurado.")
+  const modelo = params.modelo?.trim()
+  if (!modelo) throw new Error("Modelo de síntese de voz não configurado em /plataforma.")
   const baseUrl = params.baseUrl.replace(/\/$/, "")
   const resposta = await fetch(`${baseUrl}/audio/speech`, {
     method: "POST",
@@ -442,7 +448,7 @@ export async function gerarAudioIA(params: {
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: params.modelo || "openai/gpt-4o-mini-tts",
+      model: modelo,
       input: textoLimpo,
       voice: params.vozProvedor || "nova",
       response_format: "opus",
