@@ -2843,3 +2843,11 @@ set accepted_at = null
 where workspace_id = '950c910e-73a6-417d-a023-816a64b32cac'
   and lower(email) = 'comercial@atenda.top'
   and accepted_at is not null;
+
+-- ===== 20261226030000_whatsapp_webhook_secret.sql =====
+
+-- Segredo do webhook WhatsApp configurável pelo painel do proprietário.
+-- Mantém WHATSAPP_WEBHOOK_SECRET como fallback de ambiente.
+
+alter table public.platform_settings
+  add column if not exists whatsapp_webhook_secret_ciphertext text;

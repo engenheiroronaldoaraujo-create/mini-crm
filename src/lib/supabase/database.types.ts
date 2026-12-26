@@ -1854,6 +1854,7 @@ export type Database = {
           asaas_api_key_ciphertext: string | null
           asaas_api_key_hint: string | null
           asaas_webhook_token_ciphertext: string | null
+          whatsapp_webhook_secret_ciphertext: string | null
           updated_by: string | null
           updated_at: string
         }
@@ -1880,6 +1881,7 @@ export type Database = {
           asaas_api_key_ciphertext?: string | null
           asaas_api_key_hint?: string | null
           asaas_webhook_token_ciphertext?: string | null
+          whatsapp_webhook_secret_ciphertext?: string | null
           updated_by?: string | null
           updated_at?: string
         }
@@ -1906,6 +1908,7 @@ export type Database = {
           asaas_api_key_ciphertext?: string | null
           asaas_api_key_hint?: string | null
           asaas_webhook_token_ciphertext?: string | null
+          whatsapp_webhook_secret_ciphertext?: string | null
           updated_by?: string | null
           updated_at?: string
         }

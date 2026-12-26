@@ -2,7 +2,8 @@ import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { obterContextoUsuario } from "@/lib/server/workspace"
 import { obterConfiguracaoPlataformaIA } from "@/lib/server/platform"
-import { evolutionConfigurada } from "@/lib/whatsapp/evolution"
+import { evolutionConfigurada, obterWebhookEvolution } from "@/lib/whatsapp/evolution"
+import { obterSegredoWebhookWhatsapp } from "@/lib/server/whatsapp"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -75,16 +76,17 @@ async function testarWhatsApp(
     return {
       ok: false,
       titulo: "Evolution não configurada no servidor",
-      detalhe: "Defina EVOLUTION_URL, EVOLUTION_API_KEY e WHATSAPP_WEBHOOK_SECRET.",
+      detalhe: "Defina EVOLUTION_URL e EVOLUTION_API_KEY no ambiente.",
       acao: { rotulo: "Ver ambiente", href: "/configuracoes" },
     }
   }
-  if (!process.env.WHATSAPP_WEBHOOK_SECRET) {
+  const { segredo } = await obterSegredoWebhookWhatsapp()
+  if (!segredo) {
     return {
       ok: false,
       titulo: "Webhook sem proteção",
-      detalhe: "Defina WHATSAPP_WEBHOOK_SECRET antes de receber mensagens.",
-      acao: { rotulo: "Ver ambiente", href: "/configuracoes" },
+      detalhe: "Configure o segredo em /plataforma → Integrações → Webhook WhatsApp.",
+      acao: { rotulo: "Configurar segredo", href: "/plataforma?aba=integracoes" },
     }
   }
   const { data: instancias } = await supabase
@@ -97,8 +99,17 @@ async function testarWhatsApp(
     return {
       ok: false,
       titulo: "Nenhuma instância ativa vinculada",
-      detalhe: "Vincule o nome da instância na Evolution a este workspace.",
-      acao: { rotulo: "Vincular instância", href: "/configuracoes" },
+      detalhe: "Conecte um número por QR Code em Configurações → Canais.",
+      acao: { rotulo: "Conectar WhatsApp", href: "/configuracoes" },
+    }
+  }
+  const webhook = await obterWebhookEvolution(instancia.instancia)
+  if (!webhook?.enabled) {
+    return {
+      ok: false,
+      titulo: "Webhook não registrado na Evolution",
+      detalhe: "Use 'Registrar webhook' em Configurações → Canais para gravá-lo automaticamente.",
+      acao: { rotulo: "Registrar webhook", href: "/configuracoes" },
     }
   }
 

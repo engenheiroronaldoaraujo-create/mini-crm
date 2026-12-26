@@ -1,3 +1,5 @@
+import { obterSegredoWebhookWhatsapp } from "@/lib/server/whatsapp"
+
 const EVOLUTION_URL = process.env.EVOLUTION_URL
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY
 
@@ -117,9 +119,11 @@ export async function registrarWebhookEvolution(
   if (!EVOLUTION_URL || !EVOLUTION_API_KEY) {
     throw new Error("Evolution API não configurada no servidor.")
   }
-  const segredo = process.env.WHATSAPP_WEBHOOK_SECRET?.trim()
+  const { segredo } = await obterSegredoWebhookWhatsapp()
   if (!segredo) {
-    throw new Error("WHATSAPP_WEBHOOK_SECRET não configurado no servidor.")
+    throw new Error(
+      "Segredo do webhook não configurado. Defina em /plataforma → Integrações → Webhook WhatsApp (ou WHATSAPP_WEBHOOK_SECRET no ambiente)."
+    )
   }
   const origem = origemPublica(requestOrigin)
   if (!origem) {

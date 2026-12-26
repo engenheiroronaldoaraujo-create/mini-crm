@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { obterContextoUsuario } from "@/lib/server/workspace"
 import { obterConfiguracaoPlataformaIA } from "@/lib/server/platform"
+import { obterSegredoWebhookWhatsapp } from "@/lib/server/whatsapp"
 
 export const dynamic = "force-dynamic"
 
@@ -16,7 +17,10 @@ export async function GET() {
     return NextResponse.json({ erro: "Não autenticado." }, { status: 401 })
   }
 
-  const configIA = await obterConfiguracaoPlataformaIA()
+  const [configIA, segredoWebhook] = await Promise.all([
+    obterConfiguracaoPlataformaIA(),
+    obterSegredoWebhookWhatsapp(),
+  ])
 
   return NextResponse.json({
     whatsapp: Boolean(
@@ -24,7 +28,8 @@ export async function GET() {
         process.env.EVOLUTION_API_KEY &&
         (process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE)
     ),
-    webhookProtegido: Boolean(process.env.WHATSAPP_WEBHOOK_SECRET),
+    webhookProtegido: Boolean(segredoWebhook.segredo),
+    webhookSecretSource: segredoWebhook.origem,
     agenteIA: Boolean(configIA.apiKey),
     keySource: configIA.origemChave,
     voz: Boolean(process.env.VOICE_API_URL && process.env.VOICE_API_TOKEN),

@@ -36,6 +36,7 @@
 | Webhook sem criar conversa | `WHATSAPP_WEBHOOK_SECRET` igual ao da Evolution + instância vinculada em `/configuracoes` |
 | IA "Pendente" | Chave em `/plataforma` → Integrações ou `OPENROUTER_API_KEY` no ambiente |
 | "Asaas não configurado" | Chave/ambiente em `/plataforma` → Integrações (ou `ASAAS_API_KEY` no ambiente) e token do webhook no painel do Asaas |
+| "Segredo do webhook não configurado" | Gere o segredo em `/plataforma` → Integrações → Webhook WhatsApp (ou defina `WHATSAPP_WEBHOOK_SECRET`) e use "Registrar webhook" em Configurações → Canais |
 | Serviço de voz indisponível | `VOICE_API_URL`/`VOICE_API_TOKEN` iguais no app e na VPS |
 
 > `.env.local` está no `.gitignore` e nunca é versionado. Após cada push em `main`, a Vercel publica automaticamente.

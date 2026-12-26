@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast"
 import { PlatformSubscriptions } from "@/components/configuracoes/platform-subscriptions"
 import { PlatformAsaasCard } from "@/components/configuracoes/platform-asaas-card"
 import { PlatformAdminsPanel } from "@/components/configuracoes/platform-admins-panel"
+import { PlatformWhatsappWebhookCard } from "@/components/configuracoes/platform-whatsapp-webhook-card"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -315,6 +316,7 @@ export default function PlataformaPage() {
         </p>
       </div>
 
+      <PlatformWhatsappWebhookCard />
       <PlatformAsaasCard />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

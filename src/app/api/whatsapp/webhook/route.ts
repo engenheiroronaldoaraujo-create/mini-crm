@@ -35,6 +35,7 @@ import {
 } from "@/lib/server/plans"
 import type { Database, Json } from "@/lib/supabase/database.types"
 import { salvarAudioWhatsApp } from "@/lib/server/audio-storage"
+import { obterSegredoWebhookWhatsapp } from "@/lib/server/whatsapp"
 
 const INSTANCIA_PADRAO =
   process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE || "uana"
@@ -43,8 +44,8 @@ const INSTANCIA_LEGADA =
 const WORKSPACE_LEGADO =
   process.env.FLUANA_WORKSPACE_ID || process.env.UANA_WORKSPACE_ID || ""
 
-function segredoValido(request: Request): boolean {
-  const segredo = process.env.WHATSAPP_WEBHOOK_SECRET
+async function segredoValido(request: Request): Promise<boolean> {
+  const { segredo } = await obterSegredoWebhookWhatsapp()
   if (!segredo) return false
 
   const cabecalho = request.headers.get("x-webhook-secret")
@@ -94,11 +95,11 @@ export async function GET() {
 export async function POST(request: Request) {
   if (!process.env.WHATSAPP_WEBHOOK_SECRET) {
     return NextResponse.json(
-      { erro: "Webhook não configurado com segredo de autenticação." },
+      { erro: "Webhook não configurado. Defina o segredo em /plataforma → Integrações." },
       { status: 503 }
     )
   }
-  if (!segredoValido(request)) {
+  if (!(await segredoValido(request))) {
     return NextResponse.json({ erro: "Segredo inválido." }, { status: 401 })
   }
 
