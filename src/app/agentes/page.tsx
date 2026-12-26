@@ -137,6 +137,7 @@ export default function AgentesPage() {
   const [mensagensSimulacao, setMensagensSimulacao] = useState("")
   const [erros, setErros] = useState<Record<string, string>>({})
   const [segmentoEmpresa, setSegmentoEmpresa] = useState("")
+  const [nomeAssistente, setNomeAssistente] = useState("")
 
   const [agenteSim, setAgenteSim] = useState<Agente | null>(null)
   const [turnosSim, setTurnosSim] = useState<TurnoSimulacao[]>([])
@@ -155,7 +156,7 @@ export default function AgentesPage() {
         setSegmentoEmpresa(descricao)
         if (presetInicial) {
           abrirNovo()
-          escolherPreset(presetInicial, descricao)
+          escolherPreset(presetInicial, "", descricao)
         }
       })
       .catch(() => undefined)
@@ -171,15 +172,17 @@ export default function AgentesPage() {
     setPresetSel(null)
     setConhecimentoPreset([])
     setMensagensSimulacao("")
+    setNomeAssistente("")
     setErros({})
     setDialogo("novo")
   }
 
   function escolherPreset(
     preset: PresetSegmento,
+    nome = nomeAssistente,
     descricaoEmpresa = segmentoEmpresa
   ) {
-    const aplicado = aplicarPreset(preset, descricaoEmpresa)
+    const aplicado = aplicarPreset(preset, nome, descricaoEmpresa)
     setPresetSel(preset)
     setForm((atual) => ({
       ...atual,
@@ -648,6 +651,19 @@ export default function AgentesPage() {
 
           {dialogo === "novo" && passoNovo === 0 && (
             <div className="space-y-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Nome da assistente/agente</Label>
+                <Input
+                  value={nomeAssistente}
+                  onChange={(e) => setNomeAssistente(e.target.value)}
+                  placeholder="Ex.: Sofia, Luana, Ana..."
+                />
+                <p className="text-[11px] text-slate-500">
+                  É o nome que a IA usa para se apresentar e que aparece no
+                  prompt. Se deixar em branco, usamos a sugestão do modelo
+                  escolhido — nunca "Fluana".
+                </p>
+              </div>
               <p className="text-sm text-slate-600">
                 Escolha um ponto de partida para não começar com a página em branco.
                 Você pode editar tudo depois.

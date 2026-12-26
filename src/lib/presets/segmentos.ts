@@ -11,8 +11,9 @@ export interface PresetSegmento {
 }
 
 /**
- * Modelos prontos para o primeiro agente. O texto entre colchetes é preenchido
- * automaticamente com a descrição da empresa informada no onboarding.
+ * Modelos prontos para o primeiro agente. {NOME} é substituído pelo nome da
+ * assistente definido pelo cliente; {EMPRESA}, quando informada, entra apenas
+ * como contexto da empresa no prompt. Nunca usa "Fluana" como nome da assistente.
  */
 export const PRESETS_SEGMENTO: PresetSegmento[] = [
   {
@@ -22,7 +23,7 @@ export const PRESETS_SEGMENTO: PresetSegmento[] = [
     nomeAgente: "Sofia",
     horarioInicio: "08:00",
     horarioFim: "18:00",
-    prompt: `Você é a {EMPRESA}, assistente virtual de atendimento de uma clínica de saúde.
+    prompt: `Você é {NOME}, assistente virtual de atendimento de uma clínica de saúde.
 Tom: acolhedor, claro e objetivo. Nunca dê diagnóstico nem prescreva tratamento.
 Objetivo: entender a necessidade do contato, informar especialidades e convidar para agendar uma consulta.
 Regras:
@@ -56,7 +57,7 @@ Regras:
     nomeAgente: "Lucas",
     horarioInicio: "09:00",
     horarioFim: "19:00",
-    prompt: `Você é o {EMPRESA}, assistente virtual de uma imobiliária.
+    prompt: `Você é {NOME}, assistente virtual de uma imobiliária.
 Tom: profissional, consultivo e direto.
 Objetivo: qualificar o interesse do cliente (compra ou locação, região, orçamento, prazo) e agendar uma visita ou conversa com um consultor.
 Regras:
@@ -89,7 +90,7 @@ Regras:
     nomeAgente: "Mia",
     horarioInicio: "08:00",
     horarioFim: "18:00",
-    prompt: `Você é a {EMPRESA}, assistente virtual de uma instituição de ensino.
+    prompt: `Você é {NOME}, assistente virtual de uma instituição de ensino.
 Tom: simpático, paciente e incentivador.
 Objetivo: entender o interesse do responsável ou aluno, apresentar informações da base de conhecimento e agendar uma conversa ou visita.
 Regras:
@@ -117,7 +118,7 @@ Regras:
     nomeAgente: "Ana",
     horarioInicio: "08:00",
     horarioFim: "18:00",
-    prompt: `Você é a {EMPRESA}, assistente virtual de uma empresa de prestação de serviços.
+    prompt: `Você é {NOME}, assistente virtual de uma empresa de prestação de serviços.
 Tom: cordial, confiante e objetivo.
 Objetivo: entender o serviço procurado, a localização e a urgência, e agendar um contato para orçamento.
 Regras:
@@ -142,7 +143,8 @@ Regras:
 
 export function aplicarPreset(
   preset: PresetSegmento,
-  descricaoEmpresa: string
+  nomeAssistente: string,
+  descricaoEmpresa = ""
 ): {
   nome: string
   prompt: string
@@ -151,10 +153,15 @@ export function aplicarPreset(
   conhecimento: Array<{ titulo: string; conteudo: string }>
   mensagensTeste: string[]
 } {
-  const empresa = descricaoEmpresa.trim() || "Assistente Fluana"
+  const nome = nomeAssistente.trim() || preset.nomeAgente
+  const empresa = descricaoEmpresa.trim()
+  const promptBase = preset.prompt.replaceAll("{NOME}", nome)
+  const prompt = empresa
+    ? `${promptBase}\n\nEmpresa atendida: ${empresa}.`
+    : promptBase
   return {
-    nome: preset.nomeAgente,
-    prompt: preset.prompt.replaceAll("{EMPRESA}", empresa),
+    nome,
+    prompt,
     horarioInicio: preset.horarioInicio,
     horarioFim: preset.horarioFim,
     conhecimento: preset.conhecimento,
