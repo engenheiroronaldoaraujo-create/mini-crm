@@ -28,18 +28,39 @@ export async function POST() {
     return NextResponse.json({ erro: "Configure o tronco SIP antes do teste." }, { status: 400 })
   }
 
-  try {
-    const resposta = await fetch(`${VOICE_API_URL}/telephony/test`, {
+  const chamar = async (caminho: string) => {
+    const resposta = await fetch(`${VOICE_API_URL}${caminho}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${VOICE_API_TOKEN}`,
       },
       body: JSON.stringify({ workspace_id: contexto.workspaceId }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(20000),
     })
     const corpo = await resposta.json().catch(() => null)
+    return { resposta, corpo }
+  }
+
+  try {
+    let { resposta, corpo } = await chamar("/telephony/test")
+    // Versões antigas do servico-voz não têm /telephony/test; /telephony/sync
+    // provisiona o endpoint PJSIP e retorna o estado da sincronização.
+    if (resposta.status === 404) {
+      const fallback = await chamar("/telephony/sync")
+      resposta = fallback.resposta
+      corpo = fallback.corpo
+    }
     if (!resposta.ok) {
+      if (resposta.status === 404) {
+        return NextResponse.json(
+          {
+            erro:
+              "O servico-voz implantado na VPS não possui /telephony/test nem /telephony/sync (versão antiga). Reimplante o container a partir de servico-voz/src/index.ts.",
+          },
+          { status: 502 }
+        )
+      }
       return NextResponse.json(
         { erro: corpo?.erro || "Falha ao testar o tronco SIP." },
         { status: resposta.status === 401 ? 401 : 502 }

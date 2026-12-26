@@ -211,25 +211,35 @@ async function testarSIP(
     }
   }
 
+  const base = process.env.VOICE_API_URL.replace(/\/$/, "")
+  const chamar = async (caminho: string) => {
+    const resposta = await fetch(`${base}${caminho}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${process.env.VOICE_API_TOKEN}`,
+      },
+      body: JSON.stringify({ workspace_id: workspaceId }),
+      signal: AbortSignal.timeout(20000),
+    })
+    return { resposta, corpo: await resposta.json().catch(() => null) }
+  }
+
   try {
-    const resposta = await fetch(
-      `${process.env.VOICE_API_URL.replace(/\/$/, "")}/telephony/test`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${process.env.VOICE_API_TOKEN}`,
-        },
-        body: JSON.stringify({ workspace_id: workspaceId }),
-        signal: AbortSignal.timeout(30000),
-      }
-    )
-    const corpo = await resposta.json().catch(() => null)
+    let { resposta, corpo } = await chamar("/telephony/test")
+    if (resposta.status === 404) {
+      const fallback = await chamar("/telephony/sync")
+      resposta = fallback.resposta
+      corpo = fallback.corpo
+    }
     if (!resposta.ok) {
       return {
         ok: false,
         titulo: "Teste do tronco SIP falhou",
-        detalhe: corpo?.erro || "Confira host, portas, usuário e senha do tronco.",
+        detalhe:
+          resposta.status === 404
+            ? "O servico-voz na VPS está em versão antiga: reimplante a partir de servico-voz/src/index.ts."
+            : corpo?.erro || "Confira host, portas, usuário e senha do tronco.",
         acao: { rotulo: "Revisar SIP", href: "/configuracoes" },
       }
     }
