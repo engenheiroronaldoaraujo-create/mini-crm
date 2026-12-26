@@ -71,6 +71,7 @@ export function useAgentes() {
         .single()
       if (error) throw error
 
+      try {
       const { error: erroVersao } = await supabase.from("ai_agent_versions")
         .insert({
           workspace_id: workspaceId,
@@ -111,6 +112,11 @@ export function useAgentes() {
       })
       if (erroAuditoria) console.error("[auditoria] criar agente:", erroAuditoria.message)
       return agente as Agente
+      } catch (erro) {
+        // Não deixa agente órfão se a versão ou a base falharem.
+        await supabase.from("ai_agents").delete().eq("id", agente.id)
+        throw erro
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["agentes"] })
@@ -237,7 +243,39 @@ export function useAgentes() {
     },
   })
 
-  return { agentes, isLoading, criar, atualizarConfig, criarVersao, ativarVersao }
+  const excluir = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from("ai_agents")
+        .delete()
+        .eq("id", id)
+        .eq("workspace_id", workspaceId)
+      if (error) throw error
+      const { error: erroAuditoria } = await supabase.from("audit_log").insert({
+        workspace_id: workspaceId,
+        ator: usuario?.id,
+        acao: "excluir_agente",
+        entidade: "ai_agent",
+        entidade_id: id,
+        detalhe: {},
+      })
+      if (erroAuditoria) console.error("[auditoria] excluir agente:", erroAuditoria.message)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["agentes"] })
+      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] })
+    },
+  })
+
+  return {
+    agentes,
+    isLoading,
+    criar,
+    atualizarConfig,
+    criarVersao,
+    ativarVersao,
+    excluir,
+  }
 }
 
 export function useVersoes(agentId: string | null) {

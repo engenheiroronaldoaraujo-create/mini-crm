@@ -110,8 +110,15 @@ export default function AgentesPage() {
   const { toast } = useToast()
   const { podeEditar } = useEquipe()
   const queryClient = useQueryClient()
-  const { agentes, isLoading, criar, atualizarConfig, criarVersao, ativarVersao } =
-    useAgentes()
+  const {
+    agentes,
+    isLoading,
+    criar,
+    atualizarConfig,
+    criarVersao,
+    ativarVersao,
+    excluir,
+  } = useAgentes()
   const { data: planoData } = usePlano()
   const vozes = planoData?.vozes?.length ? planoData.vozes : VOZES_FALLBACK
   const [amostraUrl, setAmostraUrl] = useState<string | null>(null)
@@ -569,6 +576,33 @@ export default function AgentesPage() {
                   >
                     <Power className="mr-1 h-3 w-3" />
                     {agente.ativo ? "Pausar" : "Ativar"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive"
+                    disabled={excluir.isPending}
+                    title="Excluir agente"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Excluir o agente "${agente.nome}" e todo o seu histórico de prompt e base de conhecimento?`
+                        )
+                      ) {
+                        excluir.mutate(agente.id, {
+                          onSuccess: () => toast({ title: "Agente excluído." }),
+                          onError: (erro: any) =>
+                            toast({
+                              title: "Erro ao excluir",
+                              description: erro.message,
+                              variant: "destructive",
+                            }),
+                        })
+                      }
+                    }}
+                  >
+                    <Trash2 className="mr-1 h-3 w-3" />
+                    Excluir
                   </Button>
                 </div>
               )}
