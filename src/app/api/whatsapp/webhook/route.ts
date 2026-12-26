@@ -44,8 +44,10 @@ const INSTANCIA_LEGADA =
 const WORKSPACE_LEGADO =
   process.env.FLUANA_WORKSPACE_ID || process.env.UANA_WORKSPACE_ID || ""
 
-async function segredoValido(request: Request): Promise<boolean> {
-  const { segredo } = await obterSegredoWebhookWhatsapp()
+async function segredoValido(
+  request: Request,
+  segredo: string | null
+): Promise<boolean> {
   if (!segredo) return false
 
   const cabecalho = request.headers.get("x-webhook-secret")
@@ -93,13 +95,14 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!process.env.WHATSAPP_WEBHOOK_SECRET) {
+  const { segredo: segredoEsperado } = await obterSegredoWebhookWhatsapp()
+  if (!segredoEsperado) {
     return NextResponse.json(
       { erro: "Webhook não configurado. Defina o segredo em /plataforma → Integrações." },
       { status: 503 }
     )
   }
-  if (!(await segredoValido(request))) {
+  if (!(await segredoValido(request, segredoEsperado))) {
     return NextResponse.json({ erro: "Segredo inválido." }, { status: 401 })
   }
 
