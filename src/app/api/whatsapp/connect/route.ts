@@ -8,6 +8,7 @@ import {
   estadoConexaoEvolution,
   evolutionConfigurada,
   gerarNomeInstancia,
+  obterWebhookEvolution,
   registrarWebhookEvolution,
   telefoneInstanciaEvolution,
 } from "@/lib/whatsapp/evolution"
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
 
     if (!webhookConfigurado) {
       try {
-        await registrarWebhookEvolution(instancia)
+        await registrarWebhookEvolution(instancia, request.url)
         webhookConfigurado = true
         await supabase
           .from("whatsapp_instances")
@@ -178,11 +179,22 @@ export async function GET(request: Request) {
   try {
     const estado = await estadoConexaoEvolution(instancia)
     if (estado === "open") {
-      let webhookConfigurado = Boolean(registro.webhook_configured)
+      // Sempre confirma na Evolution ao conectar: se o webhook não estiver
+      // ativo ou apontando para este app, registra novamente.
+      const atual = await obterWebhookEvolution(instancia)
+      const segredo = process.env.WHATSAPP_WEBHOOK_SECRET?.trim() || ""
+      const origem =
+        process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "") ||
+        (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "") ||
+        new URL(request.url).origin
+      const urlEsperada = `${origem}/api/whatsapp/webhook?secret=${encodeURIComponent(segredo)}`
+      let webhookConfigurado = Boolean(
+        atual?.enabled && atual.url === urlEsperada
+      )
       let webhookErro: string | null = null
       if (!webhookConfigurado) {
         try {
-          await registrarWebhookEvolution(instancia)
+          await registrarWebhookEvolution(instancia, request.url)
           webhookConfigurado = true
         } catch (erro) {
           webhookErro =
@@ -243,14 +255,14 @@ export async function GET(request: Request) {
   }
 }
 
-/** Tenta novamente registrar o webhook de uma instância do workspace. */
+/** Vincula instância existente ou re-registra o webhook, sempre com confirmação. */
 export async function PUT(request: Request) {
   const auth = await autorizar()
   if ("erro" in auth) {
     return NextResponse.json({ erro: auth.erro }, { status: auth.status })
   }
   const { supabase, contexto } = auth
-  let corpo: { instancia?: string }
+  let corpo: { instancia?: string; rotulo?: string; acao?: string }
   try {
     corpo = await request.json()
   } catch {
@@ -260,28 +272,78 @@ export async function PUT(request: Request) {
   if (!instancia) {
     return NextResponse.json({ erro: "Informe a instância." }, { status: 400 })
   }
-  const registro = await instanciaDoWorkspace(
+
+  let registro = await instanciaDoWorkspace(
     supabase,
     contexto.workspaceId,
     instancia
   )
-  if (!registro) {
+
+  if (corpo.acao === "vincular") {
+    if (registro) {
+      return NextResponse.json(
+        { erro: "Esta instância já está vinculada a este workspace." },
+        { status: 409 }
+      )
+    }
+    const { data: ocupada } = await supabase
+      .from("whatsapp_instances")
+      .select("id")
+      .eq("instancia", instancia)
+      .maybeSingle()
+    if (ocupada) {
+      return NextResponse.json(
+        { erro: "Esta instância já está vinculada a outro workspace." },
+        { status: 409 }
+      )
+    }
+    let estado: "open" | "close" | "connecting"
+    try {
+      estado = await estadoConexaoEvolution(instancia)
+    } catch {
+      return NextResponse.json(
+        { erro: "Instância não encontrada na Evolution API." },
+        { status: 404 }
+      )
+    }
+    const telefone = estado === "open" ? await telefoneInstanciaEvolution(instancia) : null
+    const { data: criado, error } = await supabase
+      .from("whatsapp_instances")
+      .insert({
+        workspace_id: contexto.workspaceId,
+        instancia,
+        rotulo: corpo.rotulo?.trim() || null,
+        modo: "controlled",
+        ativo: true,
+        connection_status: estado === "open" ? "connected" : "pending",
+        phone_number: telefone,
+        connected_at: estado === "open" ? new Date().toISOString() : null,
+        webhook_configured: false,
+      })
+      .select("*")
+      .maybeSingle()
+    if (error) {
+      return NextResponse.json({ erro: error.message }, { status: 500 })
+    }
+    registro = criado
+  } else if (!registro) {
     return NextResponse.json(
       { erro: "Instância não pertence a este workspace." },
       { status: 403 }
     )
   }
+
   try {
-    await registrarWebhookEvolution(instancia)
+    await registrarWebhookEvolution(instancia, request.url)
     await supabase
       .from("whatsapp_instances")
       .update({ webhook_configured: true, updated_at: new Date().toISOString() })
       .eq("workspace_id", contexto.workspaceId)
       .eq("instancia", instancia)
-    return NextResponse.json({ ok: true, webhookConfigurado: true })
+    return NextResponse.json({ ok: true, instancia, webhookConfigurado: true })
   } catch (erro) {
     return NextResponse.json(
-      { erro: erro instanceof Error ? erro.message : "Falha ao registrar webhook." },
+      { webhookConfigurado: false, erro: erro instanceof Error ? erro.message : "Falha ao registrar webhook." },
       { status: 502 }
     )
   }

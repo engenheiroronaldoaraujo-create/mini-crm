@@ -51,6 +51,8 @@ export function WhatsAppQrConnect({
 }) {
   const { toast } = useToast()
   const [rotulo, setRotulo] = useState("")
+  const [manualInstancia, setManualInstancia] = useState("")
+  const [manualRotulo, setManualRotulo] = useState("")
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [qr, setQr] = useState<QrState | null>(null)
@@ -146,6 +148,41 @@ export function WhatsAppQrConnect({
     }, 4000)
     return () => clearInterval(timer)
   }, [qr, finalizar])
+
+  async function vincularManual() {
+    setCarregando(true)
+    try {
+      const resposta = await fetch("/api/whatsapp/connect", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          acao: "vincular",
+          instancia: manualInstancia.trim(),
+          rotulo: manualRotulo.trim() || undefined,
+        }),
+      })
+      const corpo = await resposta.json().catch(() => null)
+      if (!resposta.ok) throw new Error(corpo?.erro || "Falha ao vincular instância.")
+      toast({
+        title: "Instância vinculada.",
+        description: corpo.webhookConfigurado
+          ? "Webhook registrado e confirmado na Evolution."
+          : "Instância vinculada, mas o webhook ainda não foi confirmado na Evolution.",
+        variant: corpo.webhookConfigurado ? "default" : "destructive",
+      })
+      setManualInstancia("")
+      setManualRotulo("")
+      onChanged()
+    } catch (e: any) {
+      toast({
+        title: "Erro ao vincular instância",
+        description: e.message,
+        variant: "destructive",
+      })
+    } finally {
+      setCarregando(false)
+    }
+  }
 
   async function desconectar(instancia: string) {
     if (!window.confirm("Desconectar e remover esta instância do WhatsApp?")) return
@@ -364,13 +401,34 @@ export function WhatsAppQrConnect({
         {podeGerenciar && (
           <details className="rounded-lg border border-border p-3 text-xs">
             <summary className="cursor-pointer font-medium text-muted-foreground">
-              Vincular instância existente (Cloud API oficial)
+              Vincular instância existente manualmente (registra o webhook)
             </summary>
-            <p className="mt-2 text-muted-foreground">
-              Instâncias já criadas fora do Fluana e apontadas para o webhook do
-              CRM podem ser vinculadas manualmente pelo nome em Configurações da
-              Evolution. Para números novos, prefira o QR Code acima.
-            </p>
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <div className="min-w-[180px] flex-1 space-y-1">
+                <Label className="text-xs">Nome da instância na Evolution</Label>
+                <Input
+                  value={manualInstancia}
+                  onChange={(e) => setManualInstancia(e.target.value)}
+                  placeholder="ex.: cliente-acme"
+                />
+              </div>
+              <div className="min-w-[150px] flex-1 space-y-1">
+                <Label className="text-xs">Rótulo (opcional)</Label>
+                <Input
+                  value={manualRotulo}
+                  onChange={(e) => setManualRotulo(e.target.value)}
+                  placeholder="Ex.: Comercial"
+                />
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={carregando || !manualInstancia.trim()}
+                onClick={vincularManual}
+              >
+                Vincular e registrar webhook
+              </Button>
+            </div>
           </details>
         )}
       </CardContent>

@@ -83,10 +83,13 @@ workspace clica em **"Conectar por QR Code"**. O endpoint autenticado
 1. `POST /instance/create` na Evolution com `instanceName = fluana-<workspace>-<aleatório>`,
    `qrcode: true`, `integration: "WHATSAPP-BAILEYS"` (nome único, sem exigir
    que o cliente o informe).
-2. `POST /webhook/set/{instancia}` apontando para
-   `NEXT_PUBLIC_APP_URL/api/whatsapp/webhook?secret=<WHATSAPP_WEBHOOK_SECRET>`,
-   com eventos `MESSAGES_UPSERT`, `MESSAGES_UPDATE`, `CONNECTION_UPDATE` e header
-   `x-webhook-secret` (tenta objeto e array de headers conforme a versão da Evolution).
+2. `POST /webhook/set/{instancia}` com o schema da Evolution v2:
+   `{ "webhook": { "enabled": true, "url": "<origem>/api/whatsapp/webhook?secret=...", "headers": { "x-webhook-secret": "..." }, "byEvents": false, "base64": true, "events": ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE"] } }`,
+   usando `NEXT_PUBLIC_APP_URL`, `VERCEL_URL` ou a origem da requisição.
+   Depois confirma com `GET /webhook/find/{instancia}` que `enabled` e `url`
+   foram realmente persistidos antes de marcar `webhook_configured = true`.
+   Ao conectar o QR (ou vincular manualmente), o status do webhook é revalidado
+   e registrado novamente se estiver ausente.
 3. `GET /instance/connect/{instancia}` (v2; fallback `/instance/qrcode/{instancia}` na v1)
    exibe o QR para pareamento; o front consulta
    `GET /instance/connectionState/{instancia}` a cada 4s e renova o QR ao expirar.
