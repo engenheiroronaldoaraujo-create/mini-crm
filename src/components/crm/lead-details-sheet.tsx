@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createClient } from "@/lib/supabase/client"
-import { Lead, Interaction, InteractionType, LeadStatus } from "@/types/database"
+import { Lead, InteractionType, LeadStatus } from "@/types/database"
 import {
   Sheet,
   SheetContent,
@@ -26,8 +26,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
-import { formatDistanceToNow } from "date-fns"
-import { ptBR } from "date-fns/locale"
+import { LeadAiControl } from "@/components/crm/lead-ai-control"
+import { LeadQualificationCard } from "@/components/crm/lead-qualification-card"
+import { LeadAgentTimeline } from "@/components/crm/lead-agent-timeline"
 import {
   Phone,
   Mail,
@@ -69,20 +70,6 @@ interface LeadDetailsSheetProps {
   leadId: string
   open: boolean
   onOpenChange: (open: boolean) => void
-}
-
-const interactionIcons = {
-  call: Phone,
-  email: Mail,
-  meeting: Calendar,
-  note: FileText,
-}
-
-const interactionLabels = {
-  call: "Ligação",
-  email: "Email",
-  meeting: "Reunião",
-  note: "Nota",
 }
 
 const STATUS_OPTIONS: LeadStatus[] = [
@@ -129,21 +116,6 @@ export function LeadDetailsSheet({
 
       if (error) throw error
       return data as unknown as Lead
-    },
-    enabled: open && !!leadId,
-  })
-
-  const { data: interactions = [] } = useQuery({
-    queryKey: ["interactions", leadId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("interactions")
-        .select("*")
-        .eq("lead_id", leadId)
-        .order("created_at", { ascending: false })
-
-      if (error) throw error
-      return (data || []) as unknown as Interaction[]
     },
     enabled: open && !!leadId,
   })
@@ -242,6 +214,7 @@ export function LeadDetailsSheet({
         description: "Interação adicionada com sucesso.",
       })
       queryClient.invalidateQueries({ queryKey: ["interactions", leadId] })
+      queryClient.invalidateQueries({ queryKey: ["lead-timeline", leadId] })
       queryClient.invalidateQueries({ queryKey: ["interaction-counts"] })
       resetInteraction()
     },
@@ -468,6 +441,7 @@ export function LeadDetailsSheet({
       queryClient.invalidateQueries({ queryKey: ["lead", leadId] })
       queryClient.invalidateQueries({ queryKey: ["conversas"] })
       queryClient.invalidateQueries({ queryKey: ["interactions", leadId] })
+      queryClient.invalidateQueries({ queryKey: ["lead-timeline", leadId] })
     } catch (erro) {
       toast({
         title: "Erro ao chamar no WhatsApp",
@@ -599,6 +573,20 @@ export function LeadDetailsSheet({
 
         <ScrollArea className="h-[calc(100vh-160px)] mt-6">
           <div className="space-y-6 pr-4">
+            <LeadAiControl
+              leadId={leadId}
+              value={lead.ai_mode}
+              disabled={!podeEditar}
+              onChange={(modo) => {
+                queryClient.setQueryData(["lead", leadId], (atual: unknown) =>
+                  atual && typeof atual === "object"
+                    ? { ...(atual as Record<string, unknown>), ai_mode: modo }
+                    : atual
+                )
+                queryClient.invalidateQueries({ queryKey: ["conversas"] })
+              }}
+            />
+
             {/* Lead Info — leitura */}
             {!editando && (
               <Card>
@@ -956,38 +944,16 @@ export function LeadDetailsSheet({
               </CardContent>
             </Card>
 
-            {/* Resumo da IA */}
-            {(lead.ai_summary || (lead.ai_data && Object.keys(lead.ai_data).length > 0)) && (
-              <Card className="border-emerald-200 bg-emerald-50/40">
-                <CardContent className="space-y-2 pt-6">
-                  <h4 className="font-semibold text-emerald-900">Resumo da IA</h4>
-                  {lead.ai_summary && (
-                    <p className="text-sm text-slate-700 whitespace-pre-line">
-                      {lead.ai_summary}
-                    </p>
-                  )}
-                  {lead.ai_data && Object.keys(lead.ai_data).length > 0 && (
-                    <dl className="grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
-                      {Object.entries(lead.ai_data).map(([chave, valor]) => (
-                        <div
-                          key={chave}
-                          className="flex gap-2 rounded-md bg-white/70 px-2 py-1"
-                        >
-                          <dt className="font-semibold capitalize text-slate-500">
-                            {chave.replace(/_/g, " ")}:
-                          </dt>
-                          <dd className="min-w-0 break-words text-slate-800">
-                            {typeof valor === "object"
-                              ? JSON.stringify(valor)
-                              : String(valor)}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                </CardContent>
-              </Card>
-            )}
+            {/* Qualificação e Resumo da IA */}
+            <LeadQualificationCard
+              lastAiSummary={lead.last_ai_summary || lead.ai_summary}
+              qualificationData={
+                lead.qualification_data &&
+                Object.keys(lead.qualification_data).length > 0
+                  ? lead.qualification_data
+                  : lead.ai_data ?? null
+              }
+            />
 
             {/* Contato do responsável */}
             {(lead.contact_name ||
@@ -1056,45 +1022,8 @@ export function LeadDetailsSheet({
               </Card>
             )}
 
-            {/* Interactions Timeline */}
-            <div>
-              <h3 className="text-lg font-semibold mb-4">
-                Histórico de Interações ({interactions.length})
-              </h3>
-              <div className="space-y-4">
-                {interactions.map((interaction) => {
-                  const Icon = interactionIcons[interaction.type]
-                  const timeAgo = formatDistanceToNow(
-                    new Date(interaction.created_at),
-                    { addSuffix: true, locale: ptBR }
-                  )
-
-                  return (
-                    <div key={interaction.id} className="flex gap-4">
-                      <div className="flex-shrink-0">
-                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                          <Icon className="h-5 w-5 text-primary" />
-                        </div>
-                      </div>
-                      <div className="flex-1 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-sm">
-                            {interactionLabels[interaction.type]}
-                          </span>
-                          <span className="text-xs text-slate-500">{timeAgo}</span>
-                        </div>
-                        <p className="text-sm text-slate-700">{interaction.content}</p>
-                      </div>
-                    </div>
-                  )
-                })}
-                {interactions.length === 0 && (
-                  <p className="text-sm text-slate-500 text-center py-8">
-                    Nenhuma interação registrada ainda
-                  </p>
-                )}
-              </div>
-            </div>
+            {/* Timeline unificada: IA, Humano e Sistema */}
+            <LeadAgentTimeline leadId={leadId} />
 
             {/* Add Interaction Form */}
             <Card className={podeEditar ? "" : "hidden"}>

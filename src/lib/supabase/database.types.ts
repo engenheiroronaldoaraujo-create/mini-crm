@@ -38,6 +38,10 @@ export type Database = {
           ai_data: Json
           ai_next_action: string | null
           ai_contacted_at: string | null
+          ai_mode: 'active' | 'paused' | 'human_only'
+          qualification_data: Json
+          last_ai_summary: string | null
+          last_contact_channel: 'whatsapp_text' | 'whatsapp_audio' | 'voice_call' | null
           contact_name: string | null
           contact_phone: string | null
           contact_role: string | null
@@ -89,6 +93,10 @@ export type Database = {
           ai_data?: Json
           ai_next_action?: string | null
           ai_contacted_at?: string | null
+          ai_mode?: 'active' | 'paused' | 'human_only'
+          qualification_data?: Json
+          last_ai_summary?: string | null
+          last_contact_channel?: 'whatsapp_text' | 'whatsapp_audio' | 'voice_call' | null
           contact_name?: string | null
           contact_phone?: string | null
           contact_role?: string | null
@@ -139,6 +147,10 @@ export type Database = {
           ai_data?: Json
           ai_next_action?: string | null
           ai_contacted_at?: string | null
+          ai_mode?: 'active' | 'paused' | 'human_only'
+          qualification_data?: Json
+          last_ai_summary?: string | null
+          last_contact_channel?: 'whatsapp_text' | 'whatsapp_audio' | 'voice_call' | null
           contact_name?: string | null
           contact_phone?: string | null
           contact_role?: string | null
@@ -1961,6 +1973,144 @@ export type Database = {
           user_id?: string
           email?: string | null
           origem?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      agent_audit_logs: {
+        Row: {
+          id: string
+          workspace_id: string
+          lead_id: string | null
+          actor_type: 'ai' | 'human' | 'system'
+          action: string
+          reason: string | null
+          payload: Json
+          confidence_score: number | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id?: string
+          lead_id?: string | null
+          actor_type?: 'ai' | 'human' | 'system'
+          action: string
+          reason?: string | null
+          payload?: Json
+          confidence_score?: number | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          lead_id?: string | null
+          actor_type?: 'ai' | 'human' | 'system'
+          action?: string
+          reason?: string | null
+          payload?: Json
+          confidence_score?: number | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      agent_settings: {
+        Row: {
+          workspace_id: string
+          agent_name: string | null
+          offer_description: string | null
+          price_rules: string | null
+          available_hours: Json
+          qualification_questions: Json
+          objection_handlers: Json
+          forbidden_promises: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          workspace_id: string
+          agent_name?: string | null
+          offer_description?: string | null
+          price_rules?: string | null
+          available_hours?: Json
+          qualification_questions?: Json
+          objection_handlers?: Json
+          forbidden_promises?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          workspace_id?: string
+          agent_name?: string | null
+          offer_description?: string | null
+          price_rules?: string | null
+          available_hours?: Json
+          qualification_questions?: Json
+          objection_handlers?: Json
+          forbidden_promises?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          id: string
+          workspace_id: string
+          user_id: string | null
+          lead_id: string | null
+          type: string
+          title: string
+          body: string | null
+          read_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id?: string
+          user_id?: string | null
+          lead_id?: string | null
+          type?: string
+          title: string
+          body?: string | null
+          read_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          user_id?: string | null
+          lead_id?: string | null
+          type?: string
+          title?: string
+          body?: string | null
+          read_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      agent_event_dedup: {
+        Row: {
+          id: string
+          workspace_id: string
+          event_key: string
+          event_type: string
+          lead_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id?: string
+          event_key: string
+          event_type: string
+          lead_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          event_key?: string
+          event_type?: string
+          lead_id?: string | null
           created_at?: string
         }
         Relationships: []

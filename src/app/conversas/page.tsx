@@ -49,7 +49,7 @@ type FiltroResponsavel = "todos" | "meus" | "ia"
 export default function ConversasPage() {
   const { toast } = useToast()
   const { workspaceId, usuario, podeEditar } = useEquipe()
-  const { conversas, isLoading, criar, assumir, alterarStatus } = useConversas()
+  const { conversas, isLoading, criar, assumir, alterarStatus, reativarIA } = useConversas()
   const [selecionadaId, setSelecionadaId] = useState<string | null>(null)
   const [busca, setBusca] = useState("")
   const [canalFiltro, setCanalFiltro] = useState<string>("todos")
@@ -100,6 +100,8 @@ export default function ConversasPage() {
   const selecionada = conversas.find((conversa) => conversa.id === selecionadaId) ?? null
   const minhaConversa = selecionada?.responsavel === usuario?.id
   const daIa = selecionada?.responsavel === "ai"
+  const modoIA = selecionada?.leads?.ai_mode ?? "active"
+  const iaBloqueada = modoIA === "paused" || modoIA === "human_only"
 
   function abrirNova() {
     setNovaCanal("whatsapp")
@@ -244,6 +246,22 @@ export default function ConversasPage() {
                   {conversa.leads?.source?.includes("Ads") && (
                     <Badge className="px-1.5 py-0 text-[10px]">Anúncio</Badge>
                   )}
+                  {conversa.leads?.ai_mode === "paused" && (
+                    <Badge
+                      variant="outline"
+                      className="border-amber-200 bg-amber-50 px-1.5 py-0 text-[10px] text-amber-700"
+                    >
+                      IA pausada
+                    </Badge>
+                  )}
+                  {conversa.leads?.ai_mode === "human_only" && (
+                    <Badge
+                      variant="outline"
+                      className="border-violet-200 bg-violet-50 px-1.5 py-0 text-[10px] text-violet-700"
+                    >
+                      Humano
+                    </Badge>
+                  )}
                   <span className="truncate">{conversa.contato}</span>
                   {esperando && (
                     <span className="ml-auto shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
@@ -290,6 +308,18 @@ export default function ConversasPage() {
                   {selecionada.contato} · {CANAL_LABEL[selecionada.canal]}
                 </p>
               </div>
+              {modoIA !== "active" && (
+                <Badge
+                  variant="outline"
+                  className={
+                    modoIA === "paused"
+                      ? "border-amber-200 bg-amber-50 text-amber-700"
+                      : "border-violet-200 bg-violet-50 text-violet-700"
+                  }
+                >
+                  {modoIA === "paused" ? "IA pausada" : "Atendimento humano"}
+                </Badge>
+              )}
               <Select
                 value={selecionada.status}
                 disabled={!podeEditar}
@@ -310,28 +340,59 @@ export default function ConversasPage() {
                 </SelectContent>
               </Select>
               {podeEditar && (
-                <Button
-                  size="sm"
-                  variant={daIa ? "default" : "outline"}
-                  onClick={() =>
-                    assumir.mutate({
-                      id: selecionada.id,
-                      para: daIa ? "humano" : "ai",
-                    })
-                  }
-                >
-                  {daIa ? (
-                    <>
-                      <UserRound className="mr-1 h-4 w-4" />
-                      Assumir
-                    </>
-                  ) : (
-                    <>
-                      <Bot className="mr-1 h-4 w-4" />
-                      Devolver à IA
-                    </>
-                  )}
-                </Button>
+                iaBloqueada && selecionada.lead_id ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={reativarIA.isPending}
+                    onClick={() =>
+                      reativarIA.mutate(
+                        { leadId: selecionada.lead_id as string },
+                        {
+                          onSuccess: () =>
+                            toast({
+                              title: "IA reativada",
+                              description:
+                                "O controle da IA do lead voltou para Ativa.",
+                            }),
+                          onError: (erro: any) =>
+                            toast({
+                              title: "Erro ao reativar IA",
+                              description:
+                                erro?.message || "Tente novamente.",
+                              variant: "destructive",
+                            }),
+                        }
+                      )
+                    }
+                  >
+                    <Bot className="mr-1 h-4 w-4" />
+                    Reativar IA
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant={daIa ? "default" : "outline"}
+                    onClick={() =>
+                      assumir.mutate({
+                        id: selecionada.id,
+                        para: daIa ? "humano" : "ai",
+                      })
+                    }
+                  >
+                    {daIa ? (
+                      <>
+                        <UserRound className="mr-1 h-4 w-4" />
+                        Assumir
+                      </>
+                    ) : (
+                      <>
+                        <Bot className="mr-1 h-4 w-4" />
+                        Devolver à IA
+                      </>
+                    )}
+                  </Button>
+                )
               )}
             </header>
 
@@ -526,20 +587,34 @@ export default function ConversasPage() {
               <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                 Resumo inteligente
               </p>
-              {selecionada.leads?.ai_summary ? (
+              {selecionada.leads?.last_ai_summary ||
+              selecionada.leads?.ai_summary ||
+              (selecionada.leads?.qualification_data &&
+                Object.keys(selecionada.leads.qualification_data).length > 0) ||
+              (selecionada.leads?.ai_data &&
+                Object.keys(selecionada.leads.ai_data).length > 0) ? (
                 <>
                   <p className="mt-1 whitespace-pre-line text-xs text-slate-700">
-                    {selecionada.leads.ai_summary}
+                    {selecionada.leads?.last_ai_summary ||
+                      selecionada.leads?.ai_summary}
                   </p>
-                  {selecionada.leads.ai_next_action && (
+                  {selecionada.leads?.ai_next_action && (
                     <p className="mt-2 rounded-md bg-white/70 px-2 py-1.5 text-xs font-medium text-emerald-900">
                       Próxima ação: {selecionada.leads.ai_next_action}
                     </p>
                   )}
-                  {selecionada.leads.ai_data &&
-                    Object.keys(selecionada.leads.ai_data).length > 0 && (
+                  {(() => {
+                    const qualificacao =
+                      selecionada.leads?.qualification_data &&
+                      Object.keys(selecionada.leads.qualification_data).length > 0
+                        ? selecionada.leads.qualification_data
+                        : selecionada.leads?.ai_data
+                    if (!qualificacao || Object.keys(qualificacao).length === 0) {
+                      return null
+                    }
+                    return (
                       <dl className="mt-2 space-y-1 text-[11px]">
-                        {Object.entries(selecionada.leads.ai_data).map(([chave, valor]) => (
+                        {Object.entries(qualificacao).map(([chave, valor]) => (
                           <div key={chave} className="flex gap-1">
                             <dt className="font-semibold capitalize text-slate-500">
                               {chave.replace(/_/g, " ")}:
@@ -552,7 +627,8 @@ export default function ConversasPage() {
                           </div>
                         ))}
                       </dl>
-                    )}
+                    )
+                  })()}
                 </>
               ) : (
                 <p className="mt-1 text-xs text-slate-500">

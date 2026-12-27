@@ -1,6 +1,19 @@
 export type LeadStatus = 'new' | 'contacted' | 'negotiation' | 'closed' | 'lost';
 export type InteractionType = 'call' | 'email' | 'meeting' | 'note';
 
+export type AiMode = 'active' | 'paused' | 'human_only';
+export type LastContactChannel = 'whatsapp_text' | 'whatsapp_audio' | 'voice_call';
+
+export interface QualificationData {
+  dor?: string | null;
+  orcamento?: string | null;
+  prazo?: string | null;
+  decisor?: string | null;
+  temperatura?: string | null;
+  observacoes?: string | null;
+  [key: string]: unknown;
+}
+
 export interface Lead {
   id: string;
   user_id: string;
@@ -23,6 +36,10 @@ export interface Lead {
   ai_data?: Record<string, unknown> | null;
   ai_next_action?: string | null;
   ai_contacted_at?: string | null;
+  ai_mode?: AiMode;
+  qualification_data?: QualificationData | null;
+  last_ai_summary?: string | null;
+  last_contact_channel?: LastContactChannel | null;
   contact_name?: string | null;
   contact_phone?: string | null;
   contact_role?: string | null;

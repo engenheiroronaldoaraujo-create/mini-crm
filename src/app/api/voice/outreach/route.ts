@@ -4,6 +4,7 @@ import { obterContextoUsuario } from "@/lib/server/workspace"
 import { contatoEstaSuprimido } from "@/lib/server/optout"
 import { verificarLimiteVoz } from "@/lib/server/quota"
 import { obterAssinatura } from "@/lib/server/plans"
+import { enfileirarLigacaoIA } from "@/lib/server/voice"
 
 const VOICE_API_URL = (process.env.VOICE_API_URL || "").replace(/\/$/, "")
 const VOICE_API_TOKEN = process.env.VOICE_API_TOKEN || ""
@@ -112,32 +113,20 @@ export async function POST(request: Request) {
         throw new Error("Contato com opt-out para ligações")
       }
 
-      const resposta = await fetch(`${VOICE_API_URL}/call`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${VOICE_API_TOKEN}`,
+      const enfileirada = await enfileirarLigacaoIA({
+        supabase,
+        workspaceId,
+        lead: {
+          id: lead.id,
+          name: lead.name,
+          phone: lead.phone,
+          company: lead.company || "",
         },
-        body: JSON.stringify({
-          telefone: lead.phone,
-          lead_id: lead.id,
-          workspace_id: workspaceId,
-          nome: lead.name,
-          empresa: lead.company || "",
-        }),
-        signal: AbortSignal.timeout(20000),
       })
-      const retorno = await resposta.json().catch(() => null)
-      if (!resposta.ok) {
-        throw new Error(retorno?.erro || "Falha ao enfileirar ligação")
+      if (!enfileirada.ok) {
+        throw new Error(enfileirada.erro || "Falha ao enfileirar ligação")
       }
-
-      await supabase.from("interactions").insert({
-        lead_id: lead.id,
-        type: "note",
-        content: "Ligação com IA enfileirada.",
-      })
-      resultados.push({ leadId, ok: true, callId: retorno?.callId })
+      resultados.push({ leadId, ok: true, callId: enfileirada.callId })
     } catch (erro) {
       resultados.push({
         leadId,

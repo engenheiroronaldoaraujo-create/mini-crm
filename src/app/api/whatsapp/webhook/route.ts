@@ -3,7 +3,6 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import {
   baixarMidiaEvolution,
   enviarAudioWhatsApp,
-  enviarTextoWhatsApp,
 } from "@/lib/whatsapp/evolution"
 import {
   gerarAudioIA,
@@ -37,11 +36,8 @@ import type { Database, Json } from "@/lib/supabase/database.types"
 import { salvarAudioWhatsApp } from "@/lib/server/audio-storage"
 import { obterSegredoWebhookWhatsapp } from "@/lib/server/whatsapp"
 import { agendarFollowUpPorResposta, obterConfigFollowUp } from "@/lib/server/followup"
-import {
-  analisarConfirmacaoAgendamento,
-  buscarSlotsDisponiveis,
-  formatarSlotsParaPrompt,
-} from "@/lib/server/agenda"
+import { orquestrarAgente } from "@/services/agent/orchestrator"
+import { enviarTextoWhatsappRegistrado } from "@/services/agent/channels/whatsapp"
 
 const INSTANCIA_PADRAO =
   process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE || "uana"
@@ -507,6 +503,7 @@ export async function POST(request: Request) {
         instancia,
         leadId,
         nomeContato: msg.pushName,
+        messageId: msg.messageId,
         entradaAudio: msg.tipo === "audio",
         baixaConfianca:
           confiancaTranscricao !== null && confiancaTranscricao < 0.5,
@@ -693,6 +690,7 @@ async function responderComIA(params: {
   instancia: string
   leadId: string | null
   nomeContato: string | null
+  messageId: string
   entradaAudio?: boolean
   baixaConfianca?: boolean
 }): Promise<boolean> {
@@ -845,18 +843,6 @@ async function responderComIA(params: {
     }
   }
 
-  const { data: conhecimento } = await supabase
-    .from("ai_agent_knowledge")
-    .select("titulo, conteudo")
-    .eq("workspace_id", params.workspaceId)
-    .eq("agent_id", agente.id)
-    .order("created_at", { ascending: true })
-    .limit(20)
-  const baseConhecimento = (conhecimento ?? [])
-    .map((item) => `${item.titulo}\n${item.conteudo}`)
-    .join("\n\n")
-    .slice(0, 6000)
-
   const { data: historicoDesc } = await supabase
     .from("conversation_messages")
     .select("direcao, conteudo")
@@ -865,65 +851,59 @@ async function responderComIA(params: {
     .order("created_at", { ascending: false })
     .limit(20)
   const historico = [...(historicoDesc ?? [])].reverse()
+  const ultimaEntrada = [...historico]
+    .reverse()
+    .find((turno) => turno.direcao === "entrada")?.conteudo?.trim() || null
 
-  // Modelos de texto são definidos exclusivamente pelo proprietário da
-  // plataforma. O agente do workspace controla apenas comportamento.
-  const modeloAgente = configIA.modeloPadrao
-  const slots = params.baixaConfianca
-    ? []
-    : await buscarSlotsDisponiveis(params.workspaceId)
-
-  const resposta = params.baixaConfianca
-    ? {
-        texto:
-          "Não consegui ouvir seu áudio com clareza. Pode repetir ou escrever, por favor?",
-        tokensTotal: 0,
-        custoUsd: 0,
-      }
-    : await gerarRespostaIA({
-    modelo: modeloAgente,
-    temperatura: agente.temperatura,
-    systemPrompt: agente.system_prompt,
-    conhecimento: baseConhecimento || null,
-    instrucoesExtras: formatarSlotsParaPrompt(slots),
-    historico,
-    nomeContato: params.nomeContato,
-    apiKey: configIA.apiKey,
-    baseUrl: configIA.baseUrl,
-      })
-
-  // Se o contato aceitou explicitamente um slot real, grava na agenda.
-  if (!params.baixaConfianca && slots.length > 0 && params.leadId && configIA.apiKey) {
-    const ultimaEntrada = [...historico]
-      .reverse()
-      .find((turno) => turno.direcao === "entrada")?.conteudo || ""
-    const confirmado = await analisarConfirmacaoAgendamento({
-      mensagemContato: ultimaEntrada,
-      respostaIa: resposta.texto,
-      slots,
-      apiKey: configIA.apiKey,
-      baseUrl: configIA.baseUrl,
-      modelo: configIA.modeloRapido || modeloAgente,
+  let resposta: { texto: string; tokensTotal: number; custoUsd: number }
+  if (params.baixaConfianca) {
+    resposta = {
+      texto:
+        "Não consegui ouvir seu áudio com clareza. Pode repetir ou escrever, por favor?",
+      tokensTotal: 0,
+      custoUsd: 0,
+    }
+  } else {
+    const orquestracao = await orquestrarAgente({
+      tenantId: params.workspaceId,
+      leadId: params.leadId,
+      channel: "whatsapp",
+      eventType: "message_received",
+      conversationId: params.conversaId,
+      contact: params.contato,
+      contactName: params.nomeContato,
+      messageContent: ultimaEntrada,
+      audioTranscript: params.entradaAudio ? ultimaEntrada : null,
+      incomingAudio: Boolean(params.entradaAudio),
+      eventKey: `whatsapp:${params.messageId}`,
+      llm: {
+        model: configIA.modeloPadrao,
+        temperature: agente.temperatura,
+        apiKey: configIA.apiKey,
+        baseUrl: configIA.baseUrl,
+      },
     })
-    if (confirmado) {
-      const { error: erroAgenda } = await supabase.from("appointments").insert({
-        workspace_id: params.workspaceId,
-        lead_id: params.leadId,
-        title: `Apresentação — ${params.nomeContato || params.contato}`,
-        start_at: confirmado.inicio,
-        end_at: confirmado.fim,
-        status: "agendado",
-      })
-      if (!erroAgenda) {
-        await supabase
-          .from("leads")
-          .update({ ai_next_action: "Apresentação agendada" })
-          .eq("id", params.leadId)
-          .eq("workspace_id", params.workspaceId)
-        resposta.texto = `${resposta.texto}\n\nConfirmado: ${confirmado.label}.`
-      } else {
-        resposta.texto = `${resposta.texto}\n\nNão consegui reservar esse horário agora; nossa equipe confirma em instantes.`
+    if (orquestracao.skipped) return false
+    if (!orquestracao.replyText) {
+      // Ferramentas podem ter sido executadas sem texto final: registra o
+      // consumo mesmo sem enviar resposta ao contato.
+      if (orquestracao.tokensTotal > 0 || orquestracao.costUsd > 0) {
+        await supabase.from("usage_records").insert({
+          workspace_id: params.workspaceId,
+          provedor: "openrouter",
+          recurso: "whatsapp_resposta_ia",
+          quantidade: orquestracao.tokensTotal,
+          unidade: "tokens",
+          custo_usd: orquestracao.costUsd,
+          referencia_id: params.conversaId,
+        })
       }
+      return false
+    }
+    resposta = {
+      texto: orquestracao.replyText,
+      tokensTotal: orquestracao.tokensTotal,
+      custoUsd: orquestracao.costUsd,
     }
   }
 
@@ -936,26 +916,14 @@ async function responderComIA(params: {
       (modoVozAgente === "espelhar" && Boolean(params.entradaAudio)))
 
   const enviarTextoERegistrar = async (textoEnvio: string) => {
-    const messageId = await enviarTextoWhatsApp(
-      params.instancia,
-      params.contato,
-      textoEnvio
-    )
-    const { error: erroMsg } = await supabase.from("conversation_messages").insert({
-      workspace_id: params.workspaceId,
-      conversation_id: params.conversaId,
-      message_id: messageId,
-      direcao: "saida",
-      tipo: "texto",
-      conteudo: textoEnvio,
-      delivery_status: "sent",
+    await enviarTextoWhatsappRegistrado({
+      supabase,
+      workspaceId: params.workspaceId,
+      conversationId: params.conversaId,
+      instancia: params.instancia,
+      contato: params.contato,
+      texto: textoEnvio,
     })
-    if (erroMsg) {
-      console.error(
-        "[whatsapp-webhook] resposta enviada, mas não registrada:",
-        erroMsg.message
-      )
-    }
   }
 
   let enviouAudio = false
@@ -1084,6 +1052,14 @@ async function responderComIA(params: {
       .eq("workspace_id", params.workspaceId)
       .is("ai_contacted_at", null)
 
+    await supabase
+      .from("leads")
+      .update({
+        last_contact_channel: enviouAudio ? "whatsapp_audio" : "whatsapp_text",
+      })
+      .eq("id", params.leadId)
+      .eq("workspace_id", params.workspaceId)
+
     await atualizarResumoConversa({
       workspaceId: params.workspaceId,
       conversaId: params.conversaId,
@@ -1138,7 +1114,7 @@ async function atualizarResumoConversa(params: {
 
     const { data: lead } = await supabase
       .from("leads")
-      .select("ai_data")
+      .select("ai_data, qualification_data")
       .eq("id", params.leadId)
       .eq("workspace_id", params.workspaceId)
       .maybeSingle()
@@ -1146,13 +1122,25 @@ async function atualizarResumoConversa(params: {
       lead?.ai_data && typeof lead.ai_data === "object" && !Array.isArray(lead.ai_data)
         ? (lead.ai_data as Record<string, unknown>)
         : {}
+    const qualificacaoAnterior =
+      lead?.qualification_data &&
+      typeof lead.qualification_data === "object" &&
+      !Array.isArray(lead.qualification_data)
+        ? (lead.qualification_data as Record<string, unknown>)
+        : {}
+    const dadosMesclados = { ...dadosAnteriores, ...resumo.dados } as Json
 
     await supabase
       .from("leads")
       .update({
         ai_summary: resumo.resumo,
+        last_ai_summary: resumo.resumo,
         ai_next_action: resumo.proximaAcao,
-        ai_data: { ...dadosAnteriores, ...resumo.dados } as Json,
+        ai_data: dadosMesclados,
+        qualification_data: {
+          ...qualificacaoAnterior,
+          ...resumo.dados,
+        } as Json,
       })
       .eq("id", params.leadId)
       .eq("workspace_id", params.workspaceId)

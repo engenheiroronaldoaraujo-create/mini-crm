@@ -29,6 +29,10 @@ export interface Conversa {
     ai_summary?: string | null
     ai_next_action?: string | null
     ai_data?: Record<string, unknown> | null
+    ai_mode?: "active" | "paused" | "human_only" | null
+    last_ai_summary?: string | null
+    qualification_data?: Record<string, unknown> | null
+    last_contact_channel?: "whatsapp_text" | "whatsapp_audio" | "voice_call" | null
   } | null
 }
 

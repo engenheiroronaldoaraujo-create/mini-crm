@@ -24,6 +24,11 @@ const WORKER_ID =
   process.env.VOICE_WORKER_ID || `${process.env.HOSTNAME || "voice"}-${randomUUID().slice(0, 8)}`;
 const CAMPAIGN_POLL_MS = Number(process.env.VOICE_CAMPAIGN_POLL_MS || 5000);
 const VOICE_API_TOKEN = process.env.VOICE_API_TOKEN || "";
+const FLUANA_APP_URL = (
+  process.env.FLUANA_APP_URL ||
+  process.env.APP_URL ||
+  ""
+).replace(/\/$/, "");
 const AMI_HOST = process.env.ASTERISK_AMI_HOST || "";
 const AMI_PORT = Number(process.env.ASTERISK_AMI_PORT || 5038);
 const AMI_USER = process.env.ASTERISK_AMI_USER || "";
@@ -944,6 +949,31 @@ async function sbFetch(caminho: string, init: RequestInit = {}) {
   if (!resposta.ok) throw new Error(await resposta.text());
   const texto = await resposta.text();
   return texto ? JSON.parse(texto) : null;
+}
+
+/** Notifica o orquestrador da Fluana (fallback dual-write já foi gravado antes). */
+async function notificarAgenteEvento(payload: Record<string, unknown>) {
+  if (!FLUANA_APP_URL || !VOICE_API_TOKEN) return;
+  try {
+    const resposta = await fetch(`${FLUANA_APP_URL}/api/agent/events`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${VOICE_API_TOKEN}`,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!resposta.ok) {
+      console.error(
+        "VOZ: /api/agent/events retornou",
+        resposta.status,
+        await resposta.text().catch(() => "")
+      );
+    }
+  } catch (erro) {
+    console.error("VOZ: falha ao notificar /api/agent/events", erro);
+  }
 }
 
 interface AmiMensagem {
@@ -2213,6 +2243,27 @@ async function registrarNoCrm(dados: {
         }),
       });
     }
+
+    // Orquestrador central (idempotente). A escrita direta acima permanece
+    // como fallback dual-write caso esta chamada falhe.
+    const transcricaoCompleta = [
+      dados.entrada.trim() ? `Cliente: ${dados.entrada.trim()}` : "",
+      dados.saida.trim() ? `Agente: ${dados.saida.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .slice(0, 12000);
+    void notificarAgenteEvento({
+      workspaceId,
+      leadId: leadId || null,
+      eventType: "call_completed",
+      eventKey: `voice:call_completed:${dados.callId}`,
+      callId: dados.callId,
+      summary: analise?.resumo || null,
+      transcript: transcricaoCompleta || null,
+      outcome: resultadoFinal,
+      durationSeconds: dados.duracaoS,
+    });
 
     if (dados.meta?.campaignLeadId) {
       try {

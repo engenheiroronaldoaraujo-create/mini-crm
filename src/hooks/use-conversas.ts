@@ -21,7 +21,7 @@ export function useConversas() {
     queryFn: async () => {
       const { data, error } = await supabase.from("conversations")
         .select(
-          "*, leads(id, name, company, phone, status, value, source, assigned_to, campaign_name, ad_title, qualified, ai_summary, ai_next_action, ai_data)"
+          "*, leads(id, name, company, phone, status, value, source, assigned_to, campaign_name, ad_title, qualified, ai_summary, ai_next_action, ai_data, ai_mode, last_ai_summary, qualification_data, last_contact_channel)"
         )
         .eq("workspace_id", workspaceId)
         .order("updated_at", { ascending: false })
@@ -145,7 +145,26 @@ export function useConversas() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["conversas"] }),
   })
 
-  return { conversas, isLoading, criar, assumir, alterarStatus }
+  const reativarIA = useMutation({
+    mutationFn: async ({ leadId }: { leadId: string }) => {
+      const resposta = await fetch(`/api/leads/${leadId}/ai-mode`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ai_mode: "active" }),
+      })
+      const corpo = await resposta.json().catch(() => null)
+      if (!resposta.ok) {
+        throw new Error(corpo?.erro || "Falha ao reativar a IA.")
+      }
+      return corpo
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["conversas"] })
+      queryClient.invalidateQueries({ queryKey: ["lead"] })
+    },
+  })
+
+  return { conversas, isLoading, criar, assumir, alterarStatus, reativarIA }
 }
 
 export function useMensagens(conversationId: string | null, workspaceId: string) {
