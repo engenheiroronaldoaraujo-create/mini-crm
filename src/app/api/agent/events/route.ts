@@ -5,12 +5,12 @@ export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
 function tokenValido(request: Request): boolean {
-  const esperado = process.env.VOICE_API_TOKEN || ""
+  const esperado = (process.env.VOICE_API_TOKEN || "").trim()
   if (!esperado) return false
   const cabecalho = request.headers.get("authorization") || ""
   const token = cabecalho.startsWith("Bearer ")
     ? cabecalho.slice(7).trim()
-    : request.headers.get("x-voice-token") || ""
+    : (request.headers.get("x-voice-token") || "").trim()
   return token === esperado
 }
 
@@ -26,6 +26,13 @@ export async function POST(request: Request) {
     )
   }
   if (!tokenValido(request)) {
+    console.warn(
+      "[agent_events_auth_failed]",
+      JSON.stringify({
+        has_authorization: Boolean(request.headers.get("authorization")),
+        has_voice_token: Boolean(request.headers.get("x-voice-token")),
+      })
+    )
     return NextResponse.json({ erro: "Token inválido." }, { status: 401 })
   }
 
@@ -67,6 +74,18 @@ export async function POST(request: Request) {
     corpo.eventKey?.trim() ||
     (callId ? `voice:call_completed:${callId}` : null)
 
+  console.info(
+    "[agent_events_hit]",
+    JSON.stringify({
+      workspace_id: workspaceId,
+      lead_id: leadId,
+      event_type: eventType,
+      event_key: eventKey,
+      has_summary: Boolean(corpo.summary),
+      has_transcript: Boolean(corpo.transcript),
+    })
+  )
+
   try {
     const resultado = await orquestrarAgente({
       tenantId: workspaceId,
@@ -84,6 +103,18 @@ export async function POST(request: Request) {
         durationSeconds: corpo.durationSeconds ?? null,
       },
     })
+    console.info(
+      "[agent_events_result]",
+      JSON.stringify({
+        workspace_id: workspaceId,
+        lead_id: leadId,
+        event_key: eventKey,
+        skipped: resultado.skipped,
+        skip_reason: resultado.skipReason ?? null,
+        duplicate: resultado.duplicate ?? false,
+        tools_executed: resultado.toolsExecuted,
+      })
+    )
     return NextResponse.json({
       ok: true,
       skipped: resultado.skipped,

@@ -49,6 +49,23 @@ export async function executarAgendarReuniao(
       hour: "2-digit",
       minute: "2-digit",
     }).format(new Date(existente.start_at))
+    await gravarAuditoriaAgente(params.supabase, {
+      workspaceId: params.workspaceId,
+      leadId: params.leadId,
+      actorType: "ai",
+      action: "meeting_scheduled",
+      reason:
+        args.reason ||
+        `Reunião já existente para ${label}; chamada idempotente.`,
+      payload: {
+        appointment_id: existente.id,
+        start_at: existente.start_at,
+        end_at: existente.end_at,
+        label,
+        ja_existia: true,
+        event_key: params.eventKey,
+      },
+    })
     return {
       ok: true,
       resultado: {

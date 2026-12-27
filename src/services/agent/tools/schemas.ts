@@ -64,19 +64,19 @@ export const DEFINICOES_FERRAMENTAS: LlmToolDefinition[] = [
       parameters: {
         type: "object",
         properties: {
-          dor: { type: ["string", "null"], description: "Principal dor/necessidade do lead." },
-          orcamento: { type: ["string", "null"], description: "Orçamento disponível ou faixa." },
-          prazo: { type: ["string", "null"], description: "Prazo/urgência informado." },
-          decisor: { type: ["string", "null"], description: "Quem decide a compra." },
-          temperatura: { type: ["string", "null"], description: "Temperatura: frio, morno ou quente." },
-          observacoes: { type: ["string", "null"], description: "Observações relevantes." },
+          dor: { type: "string", description: "Principal dor/necessidade do lead." },
+          orcamento: { type: "string", description: "Orçamento disponível ou faixa." },
+          prazo: { type: "string", description: "Prazo/urgência informado." },
+          decisor: { type: "string", description: "Quem decide a compra." },
+          temperatura: { type: "string", description: "Temperatura: frio, morno ou quente." },
+          observacoes: { type: "string", description: "Observações relevantes." },
           etapa: {
-            type: ["string", "null"],
-            enum: ["new", "contacted", "negotiation", "closed", "lost", null],
+            type: "string",
+            enum: ["new", "contacted", "negotiation", "closed", "lost"],
             description: "Nova etapa do funil, se houver.",
           },
           qualification_score: {
-            type: ["integer", "null"],
+            type: "integer",
             minimum: 0,
             maximum: 100,
           },
@@ -131,13 +131,13 @@ export const DEFINICOES_FERRAMENTAS: LlmToolDefinition[] = [
       parameters: {
         type: "object",
         properties: {
-          resumo: { type: ["string", "null"] },
-          transcricao: { type: ["string", "null"] },
-          call_id: { type: ["string", "null"] },
-          resultado: { type: ["string", "null"] },
+          resumo: { type: "string" },
+          transcricao: { type: "string" },
+          call_id: { type: "string" },
+          resultado: { type: "string" },
           canal: {
-            type: ["string", "null"],
-            enum: ["voice_call", "whatsapp_text", "whatsapp_audio", null],
+            type: "string",
+            enum: ["voice_call", "whatsapp_text", "whatsapp_audio"],
           },
           reason: { type: "string" },
         },

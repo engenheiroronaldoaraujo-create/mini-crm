@@ -953,8 +953,23 @@ async function sbFetch(caminho: string, init: RequestInit = {}) {
 
 /** Notifica o orquestrador da Fluana (fallback dual-write já foi gravado antes). */
 async function notificarAgenteEvento(payload: Record<string, unknown>) {
-  if (!FLUANA_APP_URL || !VOICE_API_TOKEN) return;
+  if (!FLUANA_APP_URL || !VOICE_API_TOKEN) {
+    console.warn(
+      "VOZ: FLUANA_APP_URL ou VOICE_API_TOKEN ausentes; usando apenas fallback dual-write",
+      {
+        hasAppUrl: Boolean(FLUANA_APP_URL),
+        hasVoiceToken: Boolean(VOICE_API_TOKEN),
+        eventKey: payload.eventKey ?? null,
+      }
+    );
+    return;
+  }
   try {
+    console.log("VOZ: notificando /api/agent/events", {
+      url: `${FLUANA_APP_URL}/api/agent/events`,
+      eventType: payload.eventType,
+      eventKey: payload.eventKey ?? null,
+    });
     const resposta = await fetch(`${FLUANA_APP_URL}/api/agent/events`, {
       method: "POST",
       headers: {
@@ -970,7 +985,14 @@ async function notificarAgenteEvento(payload: Record<string, unknown>) {
         resposta.status,
         await resposta.text().catch(() => "")
       );
+      return;
     }
+    const corpo = await resposta.json().catch(() => null);
+    console.log("VOZ: /api/agent/events ok", {
+      skipped: corpo?.skipped ?? null,
+      duplicate: corpo?.duplicate ?? null,
+      toolsExecuted: corpo?.toolsExecuted ?? null,
+    });
   } catch (erro) {
     console.error("VOZ: falha ao notificar /api/agent/events", erro);
   }

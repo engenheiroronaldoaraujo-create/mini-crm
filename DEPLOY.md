@@ -23,7 +23,7 @@
 
 ## 2. Serviços na VPS
 
-- `servico-voz/`: use o bloco `servico-voz/` de `env.example` (Asterisk + Gemini Live).
+- `servico-voz/`: use o bloco `servico-voz/` de `env.example` (Asterisk + Gemini Live). Defina também `FLUANA_APP_URL` (ex.: `https://fluana.com.br`) para o pós-ligação notificar `POST /api/agent/events`; sem essa variável o serviço usa apenas o fallback dual-write direto no Supabase.
 - `servico-mcp/`: use o bloco `servico-mcp/` de `env.example` (MCP + OAuth para ChatGPT).
 - Documentações de integração em `docs/integracoes/`.
 
@@ -38,5 +38,6 @@
 | "Asaas não configurado" | Chave/ambiente em `/plataforma` → Integrações (ou `ASAAS_API_KEY` no ambiente) e token do webhook no painel do Asaas |
 | "Segredo do webhook não configurado" | Gere o segredo em `/plataforma` → Integrações → Webhook WhatsApp (ou defina `WHATSAPP_WEBHOOK_SECRET`) e use "Registrar webhook" em Configurações → Canais |
 | Serviço de voz indisponível | `VOICE_API_URL`/`VOICE_API_TOKEN` iguais no app e na VPS |
+| Pós-ligação não gera `agent_audit_logs` | `FLUANA_APP_URL` na VPS apontando para o app público e mesmo `VOICE_API_TOKEN`; rota `/api/agent/events` é liberada no middleware e autenticada por token |
 
 > `.env.local` está no `.gitignore` e nunca é versionado. Após cada push em `main`, a Vercel publica automaticamente.

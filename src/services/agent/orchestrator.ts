@@ -49,13 +49,55 @@ export async function orquestrarAgente(
   input: OrchestratorInput
 ): Promise<OrchestratorResult> {
   const supabase = createAdminClient()
-  if (!supabase) return resultadoPulado("sem_credenciais_servico")
+  if (!supabase) {
+    console.warn(
+      "[ai_mode_gate_reason]",
+      JSON.stringify({ reason: "sem_credenciais_servico" })
+    )
+    return resultadoPulado("sem_credenciais_servico")
+  }
 
   const workspaceId = input.tenantId
-  if (!workspaceId) return resultadoPulado("workspace_ausente")
+  if (!workspaceId) {
+    console.warn(
+      "[ai_mode_gate_reason]",
+      JSON.stringify({ reason: "workspace_ausente" })
+    )
+    return resultadoPulado("workspace_ausente")
+  }
+
+  const pular = (
+    motivo: string,
+    extra: Record<string, unknown> = {},
+    duplicate = false
+  ): OrchestratorResult => {
+    console.info(
+      "[ai_mode_gate_reason]",
+      JSON.stringify({
+        reason: motivo,
+        workspace_id: workspaceId,
+        lead_id: input.leadId,
+        channel: input.channel,
+        event_type: input.eventType,
+        ...extra,
+      })
+    )
+    return resultadoPulado(motivo, duplicate)
+  }
 
   // 1) Idempotência por evento (retries de webhook/serviço de voz).
   const eventKey = input.eventKey?.trim() || null
+  console.info(
+    "[orchestrator_hit]",
+    JSON.stringify({
+      workspace_id: workspaceId,
+      lead_id: input.leadId,
+      channel: input.channel,
+      event_type: input.eventType,
+      event_key: eventKey,
+      conversation_id: input.conversationId ?? null,
+    })
+  )
   if (eventKey) {
     const { error } = await supabase.from("agent_event_dedup").insert({
       workspace_id: workspaceId,
@@ -65,7 +107,7 @@ export async function orquestrarAgente(
     })
     if (error) {
       if (error.code === "23505") {
-        return resultadoPulado("evento_duplicado", true)
+        return pular("evento_duplicado", { event_key: eventKey }, true)
       }
       console.error("[agent/orchestrator] dedup:", error.message)
     }
@@ -94,7 +136,7 @@ export async function orquestrarAgente(
 
   if (input.leadId && !ctx.lead) {
     await limparDedup()
-    return resultadoPulado("lead_nao_encontrado")
+    return pular("lead_nao_encontrado", { lead_id: input.leadId })
   }
 
   const resultado = resultadoVazio()
@@ -165,7 +207,11 @@ export async function orquestrarAgente(
       reason: `ai_mode=${aiMode}`,
       payload: { event_type: input.eventType, channel: input.channel },
     })
-    return resultadoPulado(`ai_mode_${aiMode}`)
+    return pular(`ai_mode_${aiMode}`, {
+      ai_mode: aiMode,
+      conversation_status: ctx.conversa?.status ?? null,
+      conversation_responsavel: ctx.conversa?.responsavel ?? null,
+    })
   }
 
   if (input.channel === "whatsapp") {
@@ -186,17 +232,23 @@ export async function orquestrarAgente(
           responsavel: ctx.conversa?.responsavel ?? null,
         },
       })
-      return resultadoPulado("conversa_nao_estao_com_ia")
+      return pular("conversa_nao_esta_com_ia", {
+        ai_mode: aiMode,
+        conversation_status: ctx.conversa?.status ?? null,
+        conversation_responsavel: ctx.conversa?.responsavel ?? null,
+      })
     }
     if (!ctx.agente || !ctx.agente.canais?.includes("whatsapp")) {
-      return resultadoPulado("agente_whatsapp_indisponivel")
+      return pular("agente_whatsapp_indisponivel", {
+        has_agent: Boolean(ctx.agente),
+      })
     }
   }
 
   const llm = input.llm
   if (!llm || !llm.apiKey) {
     await limparDedup()
-    return resultadoPulado("llm_nao_configurado")
+    return pular("llm_nao_configurado", { has_llm: Boolean(llm) })
   }
 
   // 4) Mensagens para o LLM: system prompt com snapshot + histórico recente.
@@ -224,17 +276,39 @@ export async function orquestrarAgente(
   }
   if (mensagens.length <= 1) {
     await limparDedup()
-    return resultadoPulado("sem_mensagem")
+    return pular("sem_mensagem", { history_size: ctx.historico.length })
   }
 
   let tokensTotal = 0
   let custoUsd = 0
   let usouFerramentas = false
 
-  const chamarFallbackTexto = async (): Promise<void> => {
+  const chamarFallbackTexto = async (motivo: string): Promise<void> => {
     console.warn(
-      "[agent/orchestrator] modelo sem suporte a tools; usando gerarRespostaIA"
+      "[orchestrator_fallback_direct]",
+      JSON.stringify({
+        reason: motivo,
+        model: llm.model,
+        workspace_id: workspaceId,
+        lead_id: input.leadId,
+        event_type: input.eventType,
+        event_key: eventKey,
+      })
     )
+    await gravarAuditoriaAgente(supabase, {
+      workspaceId,
+      leadId: input.leadId,
+      actorType: "system",
+      action: "llm_fallback_direct",
+      reason: motivo,
+      payload: {
+        model: llm.model,
+        fallback: "gerarRespostaIA",
+        event_type: input.eventType,
+        channel: input.channel,
+        event_key: eventKey,
+      },
+    })
     const fallback = await gerarRespostaIA({
       modelo: llm.model,
       temperatura: llm.temperature,
@@ -264,16 +338,41 @@ export async function orquestrarAgente(
         })
       } catch (erro) {
         if (!usouFerramentas && erroSemSuporteATools(erro)) {
-          await chamarFallbackTexto()
+          await chamarFallbackTexto(
+            erro instanceof Error ? erro.message : "Erro desconhecido no LLM"
+          )
           resultado.tokensTotal = tokensTotal
           resultado.costUsd = custoUsd
           return resultado
         }
+        console.error(
+          "[orchestrator_llm_error]",
+          JSON.stringify({
+            model: llm.model,
+            turno,
+            error: erro instanceof Error ? erro.message : String(erro),
+            workspace_id: workspaceId,
+            lead_id: input.leadId,
+          })
+        )
         throw erro
       }
 
       tokensTotal += resposta.tokensTotal
       custoUsd += resposta.costUsd
+      console.info(
+        "[tool_calls_count]",
+        JSON.stringify({
+          turno,
+          count: resposta.toolCalls.length,
+          names: resposta.toolCalls.map((call) => call.function.name),
+          has_text: Boolean(resposta.text),
+          tokens_total: resposta.tokensTotal,
+          model: llm.model,
+          lead_id: input.leadId,
+          event_key: eventKey,
+        })
+      )
 
       if (resposta.toolCalls.length === 0) {
         resultado.replyText = resposta.text
@@ -306,6 +405,16 @@ export async function orquestrarAgente(
           nome: call.function.name,
           argumentos,
         })
+        console.info(
+          "[orchestrator_tool]",
+          JSON.stringify({
+            tool: call.function.name,
+            ok: exec.ok,
+            erro: exec.erro ?? null,
+            lead_id: input.leadId,
+            event_key: eventKey,
+          })
+        )
         resultado.toolsExecuted.push({
           name: call.function.name,
           ok: exec.ok,

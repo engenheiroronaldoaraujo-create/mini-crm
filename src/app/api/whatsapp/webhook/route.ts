@@ -694,10 +694,27 @@ async function responderComIA(params: {
   entradaAudio?: boolean
   baixaConfianca?: boolean
 }): Promise<boolean> {
+  const pularFluxo = (
+    motivo: string,
+    detalhes: Record<string, unknown> = {}
+  ): boolean => {
+    console.info(
+      "[webhook_ai_skip]",
+      JSON.stringify({
+        motivo,
+        workspace_id: params.workspaceId,
+        conversation_id: params.conversaId,
+        lead_id: params.leadId,
+        message_id: params.messageId,
+        ...detalhes,
+      })
+    )
+    return false
+  }
   const supabase = createAdminClient()
-  if (!supabase) return false
+  if (!supabase) return pularFluxo("sem_credenciais_servico")
   const configIA = await obterConfiguracaoPlataformaIA(supabase)
-  if (!configIA.apiKey) return false
+  if (!configIA.apiKey) return pularFluxo("ia_plataforma_nao_configurada")
 
   if (
     await contatoEstaSuprimido(
@@ -707,7 +724,7 @@ async function responderComIA(params: {
       params.contato
     )
   ) {
-    return false
+    return pularFluxo("opt_out")
   }
 
   const { data: conversa } = await supabase
@@ -717,7 +734,10 @@ async function responderComIA(params: {
     .eq("workspace_id", params.workspaceId)
     .maybeSingle()
   if (!conversa || conversa.responsavel !== "ai" || conversa.status !== "aberta") {
-    return false
+    return pularFluxo("conversa_nao_esta_com_ia", {
+      status: conversa?.status ?? null,
+      responsavel: conversa?.responsavel ?? null,
+    })
   }
 
   const { data: agentes } = await supabase
@@ -729,7 +749,9 @@ async function responderComIA(params: {
     .order("created_at", { ascending: false })
     .limit(1)
   const agente = agentes?.[0]
-  if (!agente || !agente.canais.includes("whatsapp")) return false
+  if (!agente || !agente.canais.includes("whatsapp")) {
+    return pularFluxo("agente_whatsapp_indisponivel")
+  }
 
   const config = await obterConfiguracaoWorkspace(supabase, params.workspaceId)
   if (
@@ -739,7 +761,7 @@ async function responderComIA(params: {
       config.timezone
     )
   ) {
-    return false
+    return pularFluxo("fora_do_horario")
   }
 
   const limiteGlobal = await verificarLimiteGlobalIA(
@@ -780,7 +802,10 @@ async function responderComIA(params: {
       "[whatsapp-webhook] atendimento automático pausado:",
       limiteIA.motivo || limiteMensagens.motivo
     )
-    return false
+    return pularFluxo("limite_ia_ou_mensagens", {
+      motivo_ia: limiteIA.motivo ?? null,
+      motivo_mensagens: limiteMensagens.motivo ?? null,
+    })
   }
 
   const franquia = await verificarFranquiaConversasIA(
@@ -815,7 +840,10 @@ async function responderComIA(params: {
         limite: franquia.limite,
       },
     })
-    return false
+    return pularFluxo("franquia_ia_atingida", {
+      usado: franquia.usado,
+      limite: franquia.limite,
+    })
   }
   if (franquia.alerta80) {
     const chave = `franquia80-${params.workspaceId}`
@@ -857,6 +885,15 @@ async function responderComIA(params: {
 
   let resposta: { texto: string; tokensTotal: number; custoUsd: number }
   if (params.baixaConfianca) {
+    console.info(
+      "[webhook_ai_fixed_reply]",
+      JSON.stringify({
+        motivo: "baixa_confianca_transcricao",
+        workspace_id: params.workspaceId,
+        conversation_id: params.conversaId,
+        message_id: params.messageId,
+      })
+    )
     resposta = {
       texto:
         "Não consegui ouvir seu áudio com clareza. Pode repetir ou escrever, por favor?",
@@ -864,6 +901,16 @@ async function responderComIA(params: {
       custoUsd: 0,
     }
   } else {
+    console.info(
+      "[webhook_ai_orchestrator_call]",
+      JSON.stringify({
+        workspace_id: params.workspaceId,
+        lead_id: params.leadId,
+        conversation_id: params.conversaId,
+        message_id: params.messageId,
+        event_key: `whatsapp:${params.messageId}`,
+      })
+    )
     const orquestracao = await orquestrarAgente({
       tenantId: params.workspaceId,
       leadId: params.leadId,
@@ -883,8 +930,29 @@ async function responderComIA(params: {
         baseUrl: configIA.baseUrl,
       },
     })
-    if (orquestracao.skipped) return false
+    if (orquestracao.skipped) {
+      console.info(
+        "[webhook_ai_orchestrator_skipped]",
+        JSON.stringify({
+          skip_reason: orquestracao.skipReason ?? null,
+          duplicate: orquestracao.duplicate ?? false,
+          workspace_id: params.workspaceId,
+          lead_id: params.leadId,
+          message_id: params.messageId,
+        })
+      )
+      return false
+    }
     if (!orquestracao.replyText) {
+      console.info(
+        "[webhook_ai_no_reply]",
+        JSON.stringify({
+          tools_executed: orquestracao.toolsExecuted,
+          workspace_id: params.workspaceId,
+          lead_id: params.leadId,
+          message_id: params.messageId,
+        })
+      )
       // Ferramentas podem ter sido executadas sem texto final: registra o
       // consumo mesmo sem enviar resposta ao contato.
       if (orquestracao.tokensTotal > 0 || orquestracao.costUsd > 0) {

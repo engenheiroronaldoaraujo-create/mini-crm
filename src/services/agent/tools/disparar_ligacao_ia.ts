@@ -45,6 +45,20 @@ export async function executarDispararLigacaoIA(
       .maybeSingle()
     if (jaDisparada) {
       const payload = jaDisparada.payload as { call_id?: string } | null
+      await gravarAuditoriaAgente(params.supabase, {
+        workspaceId: params.workspaceId,
+        leadId: params.leadId,
+        actorType: "ai",
+        action: "call_triggered",
+        reason:
+          args.reason +
+          " (já disparada para este evento; chamada idempotente)",
+        payload: {
+          call_id: payload?.call_id ?? null,
+          ja_disparada: true,
+          event_key: params.eventKey,
+        },
+      })
       return {
         ok: true,
         resultado: {

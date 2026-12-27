@@ -23,6 +23,18 @@ export async function executarTransferirParaHumano(
     return { ok: false, erro: "Lead não encontrado no workspace." }
   }
   if (lead.ai_mode === "human_only") {
+    await gravarAuditoriaAgente(params.supabase, {
+      workspaceId: params.workspaceId,
+      leadId: params.leadId,
+      actorType: "ai",
+      action: "handoff_to_human",
+      reason: `${args.reason || args.motivo} (lead já estava em atendimento humano)`,
+      payload: {
+        motivo: args.motivo,
+        ja_transferido: true,
+        event_key: params.eventKey,
+      },
+    })
     return {
       ok: true,
       resultado: {

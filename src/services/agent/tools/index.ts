@@ -69,7 +69,26 @@ export async function executarFerramenta(
 ): Promise<ToolExecutionResult> {
   const ferramenta = FERRAMENTAS[params.nome]
   if (!ferramenta) {
-    return { ok: false, erro: `Ferramenta desconhecida: ${params.nome}` }
+    const erro = `Ferramenta desconhecida: ${params.nome}`
+    await gravarAuditoriaAgente(params.supabase, {
+      workspaceId: params.workspaceId,
+      leadId: params.leadId,
+      actorType: "ai",
+      action: "tool_failed",
+      reason: erro,
+      payload: { tool: params.nome, event_key: params.eventKey },
+    })
+    console.warn(
+      "[agent_tool]",
+      JSON.stringify({
+        tool: params.nome,
+        ok: false,
+        erro,
+        lead_id: params.leadId,
+        event_key: params.eventKey,
+      })
+    )
+    return { ok: false, erro }
   }
 
   const parsed = ferramenta.schema.safeParse(params.argumentos)
@@ -90,11 +109,32 @@ export async function executarFerramenta(
         event_key: params.eventKey,
       },
     })
+    console.warn(
+      "[agent_tool]",
+      JSON.stringify({
+        tool: params.nome,
+        ok: false,
+        erro: detalhes,
+        lead_id: params.leadId,
+        event_key: params.eventKey,
+      })
+    )
     return { ok: false, erro: `Argumentos inválidos: ${detalhes}` }
   }
 
   try {
-    return await ferramenta.executar(params, parsed.data as never)
+    const resultado = await ferramenta.executar(params, parsed.data as never)
+    console.info(
+      "[agent_tool]",
+      JSON.stringify({
+        tool: params.nome,
+        ok: resultado.ok,
+        erro: resultado.erro ?? null,
+        lead_id: params.leadId,
+        event_key: params.eventKey,
+      })
+    )
+    return resultado
   } catch (erro) {
     const mensagem =
       erro instanceof Error ? erro.message : "Erro inesperado na ferramenta."
@@ -106,6 +146,16 @@ export async function executarFerramenta(
       reason: mensagem,
       payload: { tool: params.nome, event_key: params.eventKey },
     })
+    console.error(
+      "[agent_tool]",
+      JSON.stringify({
+        tool: params.nome,
+        ok: false,
+        erro: mensagem,
+        lead_id: params.leadId,
+        event_key: params.eventKey,
+      })
+    )
     return { ok: false, erro: mensagem }
   }
 }

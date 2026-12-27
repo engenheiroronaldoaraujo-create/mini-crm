@@ -63,8 +63,10 @@ export async function middleware(request: NextRequest) {
   const ehCron = request.nextUrl.pathname === "/api/cron/audio-retention"
   // O webhook do Asaas não tem sessão: autentica pelo token na rota.
   const ehAsaasWebhook = request.nextUrl.pathname === "/api/billing/asaas/webhook"
+  // Eventos do agente (serviço de voz) autenticam por VOICE_API_TOKEN na rota.
+  const ehAgenteEventos = request.nextUrl.pathname === "/api/agent/events"
 
-  if (!user && !ehLanding && !request.nextUrl.pathname.startsWith("/auth") && !ehConvite && !ehWebhook && !ehCron && !ehAsaasWebhook) {
+  if (!user && !ehLanding && !request.nextUrl.pathname.startsWith("/auth") && !ehConvite && !ehWebhook && !ehCron && !ehAsaasWebhook && !ehAgenteEventos) {
     return NextResponse.redirect(new URL("/auth/login", request.url))
   }
 
