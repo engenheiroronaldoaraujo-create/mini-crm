@@ -420,6 +420,10 @@ export type Database = {
           instancia: string | null
           status: 'aberta' | 'pendente' | 'encerrada'
           responsavel: string
+          last_inbound_at: string | null
+          followup_attempts: number
+          followup_next_at: string | null
+          followup_stopped: boolean
           created_at: string
           updated_at: string
         }
@@ -432,6 +436,10 @@ export type Database = {
           instancia?: string | null
           status?: 'aberta' | 'pendente' | 'encerrada'
           responsavel?: string
+          last_inbound_at?: string | null
+          followup_attempts?: number
+          followup_next_at?: string | null
+          followup_stopped?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -444,6 +452,10 @@ export type Database = {
           instancia?: string | null
           status?: 'aberta' | 'pendente' | 'encerrada'
           responsavel?: string
+          last_inbound_at?: string | null
+          followup_attempts?: number
+          followup_next_at?: string | null
+          followup_stopped?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -1088,6 +1100,12 @@ export type Database = {
           timezone: string
           recording_retention_days: number
           disclosure_text: string
+          followup_enabled: boolean
+          followup_inactivity_minutes: number
+          followup_interval_hours: number
+          followup_max_attempts: number
+          followup_business_hours_only: boolean
+          followup_template: string
           created_at: string
           updated_at: string
         }
@@ -1099,6 +1117,12 @@ export type Database = {
           timezone?: string
           recording_retention_days?: number
           disclosure_text?: string
+          followup_enabled?: boolean
+          followup_inactivity_minutes?: number
+          followup_interval_hours?: number
+          followup_max_attempts?: number
+          followup_business_hours_only?: boolean
+          followup_template?: string
           created_at?: string
           updated_at?: string
         }
@@ -1110,6 +1134,12 @@ export type Database = {
           timezone?: string
           recording_retention_days?: number
           disclosure_text?: string
+          followup_enabled?: boolean
+          followup_inactivity_minutes?: number
+          followup_interval_hours?: number
+          followup_max_attempts?: number
+          followup_business_hours_only?: boolean
+          followup_template?: string
           created_at?: string
           updated_at?: string
         }

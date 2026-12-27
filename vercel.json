@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/audio-retention",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/whatsapp-followup",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

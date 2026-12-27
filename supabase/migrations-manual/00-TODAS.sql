@@ -2944,3 +2944,42 @@ set transcription_model = case
       when tts_model = 'openai/gpt-4o-mini-tts' then ''
       else tts_model
     end;
+
+-- ===== 20261227000000_followup_automatico_simples.sql =====
+
+-- Follow-up automático simples para conversas WhatsApp:
+-- configuração por workspace em workspace_settings, estado por conversa.
+
+alter table public.workspace_settings
+  add column if not exists followup_enabled boolean not null default false,
+  add column if not exists followup_inactivity_minutes integer not null default 30 check (followup_inactivity_minutes >= 5),
+  add column if not exists followup_interval_hours integer not null default 24 check (followup_interval_hours >= 1),
+  add column if not exists followup_max_attempts integer not null default 2 check (followup_max_attempts between 1 and 5),
+  add column if not exists followup_business_hours_only boolean not null default true,
+  add column if not exists followup_template text not null default 'Olá, ficou alguma dúvida?';
+
+alter table public.conversations
+  add column if not exists last_inbound_at timestamptz,
+  add column if not exists followup_attempts integer not null default 0,
+  add column if not exists followup_next_at timestamptz,
+  add column if not exists followup_stopped boolean not null default false;
+
+-- ===== 20261227010000_followup_parar_ao_handoff.sql =====
+
+-- Para o follow-up automático quando a conversa sai da IA (handoff, opt-out, encerrada).
+
+create or replace function public.parar_followup_ao_handoff()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status <> 'aberta' or new.responsavel <> 'ai' then
+    new.followup_stopped := true;
+    new.followup_next_at := null;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists antes_de_alterar_conversa_followup on public.conversations;
+create trigger antes_de_alterar_conversa_followup
+  before insert or update of status, responsavel on public.conversations
+  for each row execute function public.parar_followup_ao_handoff();

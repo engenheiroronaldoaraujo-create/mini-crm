@@ -36,6 +36,7 @@ import {
 import type { Database, Json } from "@/lib/supabase/database.types"
 import { salvarAudioWhatsApp } from "@/lib/server/audio-storage"
 import { obterSegredoWebhookWhatsapp } from "@/lib/server/whatsapp"
+import { agendarFollowUpPorResposta, obterConfigFollowUp } from "@/lib/server/followup"
 import {
   analisarConfirmacaoAgendamento,
   buscarSlotsDisponiveis,
@@ -448,6 +449,14 @@ export async function POST(request: Request) {
     console.error("[whatsapp-webhook] falha na mensagem:", erroMensagem.message)
     return NextResponse.json({ erro: "Falha ao registrar a mensagem." }, { status: 500 })
   }
+
+  // Resposta do contato reinicia o follow-up automático (ou agenda o próximo).
+  const configFollowUp = await obterConfigFollowUp(supabase, workspaceId)
+  await agendarFollowUpPorResposta(supabase, {
+    workspaceId,
+    conversaId,
+    config: configFollowUp,
+  })
 
   // 6) Áudio recebido: baixa, salva privado e transcreve antes da IA.
   let textoParaIA: string | null = msg.tipo === "texto" ? msg.texto : null
