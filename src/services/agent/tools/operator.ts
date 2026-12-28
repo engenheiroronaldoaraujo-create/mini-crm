@@ -339,10 +339,14 @@ async function buscarLeadDoWorkspace(
   phone: string | null
   status: string
   ai_mode: string
+  qualification_data: Json
+  last_ai_summary: string | null
 } | null> {
   const { data } = await supabase
     .from("leads")
-    .select("id, name, phone, status, ai_mode")
+    .select(
+      "id, name, phone, status, ai_mode, qualification_data, last_ai_summary"
+    )
     .eq("id", leadId)
     .eq("workspace_id", workspaceId)
     .maybeSingle()
@@ -419,6 +423,49 @@ async function encontrarConversaWhatsapp(
     conversa.lead_id = lead.id
   }
   return conversa
+}
+
+export interface SnapshotConversaWhatsapp {
+  conversation_id: string
+  status: string
+  ultima_mensagem_id: string | null
+  ultima_mensagem_em: string | null
+  ultima_mensagem_direcao: string | null
+}
+
+/** Estado atual da conversa de WhatsApp do lead, usado para validar envios. */
+export async function obterSnapshotConversaWhatsapp(params: {
+  supabase: Supabase
+  workspaceId: string
+  leadId: string
+}): Promise<SnapshotConversaWhatsapp | null> {
+  const lead = await buscarLeadDoWorkspace(
+    params.supabase,
+    params.workspaceId,
+    params.leadId
+  )
+  if (!lead) return null
+  const conversa = await encontrarConversaWhatsapp(
+    params.supabase,
+    params.workspaceId,
+    lead
+  )
+  if (!conversa) return null
+  const { data: ultima } = await params.supabase
+    .from("conversation_messages")
+    .select("id, created_at, direcao")
+    .eq("workspace_id", params.workspaceId)
+    .eq("conversation_id", conversa.id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return {
+    conversation_id: conversa.id,
+    status: conversa.status,
+    ultima_mensagem_id: ultima?.id ?? null,
+    ultima_mensagem_em: ultima?.created_at ?? null,
+    ultima_mensagem_direcao: ultima?.direcao ?? null,
+  }
 }
 
 export async function executarFerramentaOperador(
@@ -515,6 +562,8 @@ export async function executarFerramentaOperador(
       phone: string | null
       status: string
       ai_mode: string
+      qualification_data: Json
+      last_ai_summary: string | null
     } | null = null
     if (leadId) {
       lead = await buscarLeadDoWorkspace(
@@ -623,6 +672,9 @@ export async function executarFerramentaOperador(
               telefone: lead.phone,
               etapa: lead.status,
               modo_ia: lead.ai_mode,
+              qualificacao: lead.qualification_data,
+              temperatura: (lead.qualification_data as Record<string, unknown> | null)?.temperatura ?? null,
+              ultimo_resumo: lead.last_ai_summary,
             }
           : null,
         conversas,

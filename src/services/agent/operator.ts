@@ -8,6 +8,7 @@ import {
   DEFINICOES_FERRAMENTAS_OPERADOR,
   executarFerramentaOperador,
   ferramentaRequerConfirmacao,
+  obterSnapshotConversaWhatsapp,
   resumirAcaoPendente,
 } from "./tools/operator"
 import type { LlmMessage, ToolExecutionRecord } from "./types"
@@ -145,6 +146,7 @@ function construirPromptOperador(params: {
     "- Se houver um lead aberto como contexto padrão e o operador não citar outro, use o lead padrão.",
     "- Ações de alto impacto (disparar_ligacao_ia, transferir_para_humano, registrar_opt_out, alterar_etapa_lead, alterar_modo_ia e enviar_mensagem_whatsapp) exigem confirmação explícita do operador. SEMPRE chame a ferramenta de ação diretamente quando o operador pedir, mesmo sendo alto impacto; NÃO peça confirmação antes de chamar. O backend intercepta a chamada, cria uma pendência e retorna pendente_confirmacao.",
     "- Para enviar mensagem de WhatsApp use enviar_mensagem_whatsapp com o texto exato em 'mensagem'; se o lead tiver conversa existente, a ferramenta a resolve automaticamente. Nunca diga que não é possível enviar WhatsApp: use a ferramenta e peça a confirmação do operador.",
+    "- OBRIGATÓRIO ANTES DE ENVIAR WHATSAPP: antes de chamar enviar_mensagem_whatsapp (para propor ou confirmar mensagem), SEMPRE chame consultar_conversas_lead para o mesmo lead e leia o histórico recente, a etapa do funil, a qualificação e a temperatura. O backend bloqueia e devolve a conversa se você tentar enviar sem essa consulta. Ajuste o texto à temperatura atual: nunca cobre assinatura, pagamento ou fechamento de lead que ainda está avaliando demonstração/solução ou está frio/morno; nesse caso use tom consultivo e pergunte o próximo passo. Em dúvida, não proponha envio.",
     "- INTERPRETAÇÃO DE CONTATO: quando o operador disser 'mandar mensagem', 'contatar o lead', 'falar com o lead', 'chamar no WhatsApp' ou similar SEM mencionar explicitamente ligação/chamada/voz, use SEMPRE enviar_mensagem_whatsapp (mensagem de WhatsApp), NUNCA disparar_ligacao_ia. Use disparar_ligacao_ia somente quando o operador pedir explicitamente 'ligar', 'ligação', 'chamada' ou 'voz'. Em dúvida, pergunte ou prefira WhatsApp.",
     "- Quando a ferramenta retornar pendente_confirmacao, NÃO diga que executou: informe o resumo da ação pendente e pergunte se o operador confirma (ex.: responder 'confirmo' ou 'cancelar').",
     "- Ao concluir uma ação, informe objetivamente o que foi feito e em qual lead.",
@@ -210,6 +212,91 @@ async function executarAcoesPendentes(
 
   for (const pendente of params.pendentes) {
     const argumentos = argsParaObjeto(pendente.arguments)
+
+    // Antes de confirmar envio de WhatsApp, reconsulta a conversa e garante
+    // que o contexto (última mensagem/status) não mudou desde a proposta.
+    if (pendente.tool_name === "enviar_mensagem_whatsapp") {
+      const consulta = await executarFerramentaOperador({
+        supabase,
+        workspaceId: params.workspaceId,
+        operatorUserId: params.userId,
+        defaultLeadId: pendente.lead_id,
+        nome: "consultar_conversas_lead",
+        argumentos: { lead_id: pendente.lead_id, limite_mensagens: 20 },
+        eventKey: null,
+      })
+      const snapshotAnterior = argumentos._snapshot_conversa as
+        | Record<string, unknown>
+        | undefined
+      const snapshotAtual = pendente.lead_id
+        ? await obterSnapshotConversaWhatsapp({
+            supabase,
+            workspaceId: params.workspaceId,
+            leadId: pendente.lead_id,
+          })
+        : null
+      const mudou =
+        !consulta.ok ||
+        !snapshotAnterior ||
+        !snapshotAtual ||
+        String(snapshotAnterior.conversation_id ?? "") !==
+          snapshotAtual.conversation_id ||
+        String(snapshotAnterior.status ?? "") !== snapshotAtual.status ||
+        String(snapshotAnterior.ultima_mensagem_id ?? "") !==
+          String(snapshotAtual.ultima_mensagem_id ?? "")
+      console.info(
+        "[operator_confirm_pre_send_consulta]",
+        JSON.stringify({
+          workspace_id: params.workspaceId,
+          user_id: params.userId,
+          lead_id: pendente.lead_id,
+          pending_action_id: pendente.id,
+          consulta_ok: consulta.ok,
+          conversa_mudou: mudou,
+          ultima_mensagem_anterior:
+            snapshotAnterior?.ultima_mensagem_id ?? null,
+          ultima_mensagem_atual: snapshotAtual?.ultima_mensagem_id ?? null,
+        })
+      )
+      if (mudou) {
+        const motivo = !consulta.ok
+          ? consulta.erro || "falha ao consultar a conversa"
+          : !snapshotAtual
+            ? "nenhuma conversa de WhatsApp encontrada"
+            : "a conversa mudou desde a proposta (nova mensagem ou status)"
+        await supabase
+          .from("agent_operator_pending_actions")
+          .update({ status: "cancelled", resolved_at: new Date().toISOString() })
+          .eq("id", pendente.id)
+          .eq("workspace_id", params.workspaceId)
+          .eq("user_id", params.userId)
+        await gravarAuditoriaAgente(supabase, {
+          workspaceId: params.workspaceId,
+          leadId: pendente.lead_id,
+          actorType: "human",
+          action: "whatsapp_send_blocked",
+          reason: motivo,
+          payload: {
+            operator_user_id: params.userId,
+            channel: "operator",
+            pending_action_id: pendente.id,
+            conversation_id: snapshotAtual?.conversation_id ?? null,
+            snapshot_anterior: (snapshotAnterior ?? null) as Json,
+            snapshot_atual: (snapshotAtual ?? null) as unknown as Json,
+          } as Json,
+        })
+        toolsExecuted.push({
+          name: "enviar_mensagem_whatsapp",
+          ok: false,
+          erro: motivo,
+        })
+        linhas.push(
+          `⚠️ Envio de WhatsApp bloqueado: ${motivo}. Nada foi enviado; revise a conversa e peça uma nova confirmação.`
+        )
+        continue
+      }
+    }
+
     const exec = await executarFerramentaOperador({
       supabase,
       workspaceId: params.workspaceId,
@@ -462,6 +549,7 @@ export async function processarMensagemOperador(input: {
   const toolsExecuted: ToolExecutionRecord[] = []
   const pendentesCriadas: PendingRow[] = []
   const chavesPendentes = new Set<string>()
+  const leadsConsultados = new Set<string>()
   let reply: string | null = null
   let tokensTotal = 0
   let custoUsd = 0
@@ -537,6 +625,54 @@ export async function processarMensagemOperador(input: {
         ? { ...args, lead_id: leadIdResolvido }
         : args
 
+      // Envio de WhatsApp exige consultar_conversas_lead antes de propor.
+      if (
+        call.function.name === "enviar_mensagem_whatsapp" &&
+        leadIdResolvido &&
+        !leadsConsultados.has(leadIdResolvido)
+      ) {
+        const consulta = await executarFerramentaOperador({
+          supabase,
+          workspaceId: input.workspaceId,
+          operatorUserId: input.userId,
+          defaultLeadId: defaultLead?.id ?? null,
+          nome: "consultar_conversas_lead",
+          argumentos: { lead_id: leadIdResolvido, limite_mensagens: 20 },
+          eventKey: null,
+        })
+        if (consulta.ok) leadsConsultados.add(leadIdResolvido)
+        toolsExecuted.push({
+          name: "consultar_conversas_lead",
+          ok: consulta.ok,
+          erro: consulta.erro,
+        })
+        console.info(
+          "[operator_pre_send_consulta]",
+          JSON.stringify({
+            workspace_id: input.workspaceId,
+            user_id: input.userId,
+            lead_id: leadIdResolvido,
+            ok: consulta.ok,
+            motivo: "consulta_obrigatoria_antes_de_propor_whatsapp",
+          })
+        )
+        mensagens.push({
+          role: "tool",
+          tool_call_id: call.id,
+          name: call.function.name,
+          content: JSON.stringify({
+            ok: false,
+            consulta_obrigatoria: true,
+            consulta_realizada: true,
+            conversa: consulta.resultado ?? null,
+            erro: consulta.erro ?? null,
+            instrucao:
+              "Você DEVE analisar o histórico, a etapa, a qualificação e a temperatura do lead antes de propor a mensagem. Se o texto fizer sentido para a temperatura atual, chame enviar_mensagem_whatsapp novamente com o texto ajustado; se não fizer sentido (ex.: lead ainda avaliando demonstração, não cobrar assinatura), não proponha o envio. Nada foi enviado nem criado como pendência.",
+          }).slice(0, 12000),
+        })
+        continue
+      }
+
       if (ferramentaRequerConfirmacao(call.function.name)) {
         if (!leadIdResolvido) {
           const erro =
@@ -567,6 +703,32 @@ export async function processarMensagemOperador(input: {
           continue
         }
 
+        let argsParaArmazenar: Record<string, unknown> = argsComLead
+        if (call.function.name === "enviar_mensagem_whatsapp") {
+          const snapshot = await obterSnapshotConversaWhatsapp({
+            supabase,
+            workspaceId: input.workspaceId,
+            leadId: leadIdResolvido,
+          })
+          if (!snapshot) {
+            mensagens.push({
+              role: "tool",
+              tool_call_id: call.id,
+              name: call.function.name,
+              content: JSON.stringify({
+                ok: false,
+                erro:
+                  "Nenhuma conversa de WhatsApp encontrada para este lead; não é possível propor envio.",
+              }),
+            })
+            continue
+          }
+          argsParaArmazenar = {
+            ...argsComLead,
+            _snapshot_conversa: snapshot,
+          }
+        }
+
         const resumo = resumirAcaoPendente(
           call.function.name,
           argsComLead,
@@ -583,7 +745,7 @@ export async function processarMensagemOperador(input: {
               user_id: input.userId,
               lead_id: leadIdResolvido,
               tool_name: call.function.name,
-              arguments: argsComLead as Json,
+              arguments: argsParaArmazenar as Json,
               summary: resumo,
             })
             .select(
@@ -609,7 +771,7 @@ export async function processarMensagemOperador(input: {
               operator_user_id: input.userId,
               channel: "operator",
               tool: call.function.name,
-              arguments: argsComLead,
+              arguments: argsParaArmazenar,
               pending_action_id: pendingId,
             } as Json,
           })
@@ -648,6 +810,13 @@ export async function processarMensagemOperador(input: {
           user_id: input.userId,
         })
       )
+      if (
+        call.function.name === "consultar_conversas_lead" &&
+        exec.ok &&
+        leadIdResolvido
+      ) {
+        leadsConsultados.add(leadIdResolvido)
+      }
       toolsExecuted.push({
         name: call.function.name,
         ok: exec.ok,
