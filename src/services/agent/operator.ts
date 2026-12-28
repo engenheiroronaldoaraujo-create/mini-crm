@@ -145,6 +145,7 @@ function construirPromptOperador(params: {
     "- Se houver um lead aberto como contexto padrão e o operador não citar outro, use o lead padrão.",
     "- Ações de alto impacto (disparar_ligacao_ia, transferir_para_humano, registrar_opt_out, alterar_etapa_lead, alterar_modo_ia e enviar_mensagem_whatsapp) exigem confirmação explícita do operador. SEMPRE chame a ferramenta de ação diretamente quando o operador pedir, mesmo sendo alto impacto; NÃO peça confirmação antes de chamar. O backend intercepta a chamada, cria uma pendência e retorna pendente_confirmacao.",
     "- Para enviar mensagem de WhatsApp use enviar_mensagem_whatsapp com o texto exato em 'mensagem'; se o lead tiver conversa existente, a ferramenta a resolve automaticamente. Nunca diga que não é possível enviar WhatsApp: use a ferramenta e peça a confirmação do operador.",
+    "- INTERPRETAÇÃO DE CONTATO: quando o operador disser 'mandar mensagem', 'contatar o lead', 'falar com o lead', 'chamar no WhatsApp' ou similar SEM mencionar explicitamente ligação/chamada/voz, use SEMPRE enviar_mensagem_whatsapp (mensagem de WhatsApp), NUNCA disparar_ligacao_ia. Use disparar_ligacao_ia somente quando o operador pedir explicitamente 'ligar', 'ligação', 'chamada' ou 'voz'. Em dúvida, pergunte ou prefira WhatsApp.",
     "- Quando a ferramenta retornar pendente_confirmacao, NÃO diga que executou: informe o resumo da ação pendente e pergunte se o operador confirma (ex.: responder 'confirmo' ou 'cancelar').",
     "- Ao concluir uma ação, informe objetivamente o que foi feito e em qual lead.",
     "",
@@ -182,9 +183,18 @@ function resumirResultadoConfirmacao(
   erro?: string
 ): string {
   const titulo = summary || toolName
-  return ok
-    ? `✅ ${titulo} — executado.`
-    : `⚠️ ${titulo} — falhou: ${erro || "erro desconhecido"}.`
+  if (!ok) {
+    return `⚠️ ${titulo} — falhou: ${erro || "erro desconhecido"}.`
+  }
+  const sucessoPorFerramenta: Record<string, string> = {
+    disparar_ligacao_ia: "ligação enfileirada",
+    enviar_mensagem_whatsapp: "mensagem enviada pelo WhatsApp",
+    transferir_para_humano: "transferido para atendimento humano",
+    registrar_opt_out: "opt-out registrado",
+    alterar_etapa_lead: "etapa atualizada",
+    alterar_modo_ia: "modo da IA atualizado",
+  }
+  return `✅ ${titulo} — ${sucessoPorFerramenta[toolName] || "executado"}.`
 }
 
 async function executarAcoesPendentes(

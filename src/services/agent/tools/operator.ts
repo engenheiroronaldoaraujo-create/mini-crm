@@ -451,18 +451,48 @@ export async function executarFerramentaOperador(
     if (error) {
       return { ok: false, erro: error.message }
     }
-    const leads = (data ?? []).map((lead) => ({
-      id: lead.id,
-      nome: lead.name,
-      telefone: lead.phone,
-      empresa: lead.company,
-      etapa: lead.status,
-      modo_ia: lead.ai_mode,
-      qualificacao: lead.qualification_data,
-      ultimo_resumo: lead.last_ai_summary,
-      ultimo_canal: lead.last_contact_channel,
-      responsavel_id: lead.assigned_to,
-    }))
+    const { data: conversasWs } = await params.supabase
+      .from("conversations")
+      .select(CAMPOS_CONVERSA)
+      .eq("workspace_id", params.workspaceId)
+      .eq("canal", "whatsapp")
+      .order("updated_at", { ascending: false })
+      .limit(300)
+    const listaConversas = (conversasWs ?? []) as ConversaWhatsapp[]
+
+    const leads = (data ?? []).map((lead) => {
+      const sufixo = ultimos10(lead.phone)
+      const conversa =
+        listaConversas.find((item) => item.lead_id === lead.id) ||
+        (sufixo
+          ? listaConversas.find(
+              (item) =>
+                !item.lead_id &&
+                item.contato.replace(/\D/g, "").endsWith(sufixo)
+            )
+          : undefined)
+      return {
+        id: lead.id,
+        nome: lead.name,
+        telefone: lead.phone,
+        empresa: lead.company,
+        etapa: lead.status,
+        modo_ia: lead.ai_mode,
+        qualificacao: lead.qualification_data,
+        ultimo_resumo: lead.last_ai_summary,
+        ultimo_canal: lead.last_contact_channel,
+        responsavel_id: lead.assigned_to,
+        conversa_whatsapp: conversa
+          ? {
+              id: conversa.id,
+              contato: conversa.contato,
+              status: conversa.status,
+              responsavel: conversa.responsavel,
+              atualizada_em: conversa.updated_at,
+            }
+          : null,
+      }
+    })
     return {
       ok: true,
       resultado: {
