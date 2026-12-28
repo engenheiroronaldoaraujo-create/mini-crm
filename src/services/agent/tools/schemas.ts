@@ -18,6 +18,12 @@ export const qualificarLeadSchema = z.object({
   reason: z.string().trim().max(1000).optional(),
 })
 
+export const confirmarNomeTelefoneSchema = z.object({
+  nome: z.string().trim().min(2).max(200),
+  telefone: z.string().trim().min(8).max(30),
+  reason: z.string().trim().max(1000).optional(),
+})
+
 export const agendarReuniaoSchema = z.object({
   inicio: z.string().min(10),
   duracao_minutos: z.number().int().min(10).max(180).optional(),
@@ -82,6 +88,33 @@ export const DEFINICOES_FERRAMENTAS: LlmToolDefinition[] = [
           },
           reason: { type: "string", description: "Justificativa objetiva da atualização." },
         },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "confirmar_nome_telefone",
+      description:
+        "Confirma e salva o nome completo e o telefone/WhatsApp do lead. Use SOMENTE depois que o contato confirmar explicitamente nome e telefone na conversa; nunca invente números.",
+      parameters: {
+        type: "object",
+        properties: {
+          nome: {
+            type: "string",
+            description: "Nome completo confirmado pelo contato.",
+          },
+          telefone: {
+            type: "string",
+            description:
+              "Telefone/WhatsApp confirmado pelo contato, com DDD (ex.: 15996575288).",
+          },
+          reason: {
+            type: "string",
+            description: "Justificativa objetiva da confirmação.",
+          },
+        },
+        required: ["nome", "telefone"],
       },
     },
   },

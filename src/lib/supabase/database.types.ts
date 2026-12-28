@@ -42,6 +42,9 @@ export type Database = {
           qualification_data: Json
           last_ai_summary: string | null
           last_contact_channel: 'whatsapp_text' | 'whatsapp_audio' | 'voice_call' | null
+          whatsapp_lid: string | null
+          contact_confirmed: boolean
+          contact_confirmed_at: string | null
           contact_name: string | null
           contact_phone: string | null
           contact_role: string | null
@@ -97,6 +100,9 @@ export type Database = {
           qualification_data?: Json
           last_ai_summary?: string | null
           last_contact_channel?: 'whatsapp_text' | 'whatsapp_audio' | 'voice_call' | null
+          whatsapp_lid?: string | null
+          contact_confirmed?: boolean
+          contact_confirmed_at?: string | null
           contact_name?: string | null
           contact_phone?: string | null
           contact_role?: string | null
@@ -151,6 +157,9 @@ export type Database = {
           qualification_data?: Json
           last_ai_summary?: string | null
           last_contact_channel?: 'whatsapp_text' | 'whatsapp_audio' | 'voice_call' | null
+          whatsapp_lid?: string | null
+          contact_confirmed?: boolean
+          contact_confirmed_at?: string | null
           contact_name?: string | null
           contact_phone?: string | null
           contact_role?: string | null

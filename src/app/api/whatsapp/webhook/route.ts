@@ -285,8 +285,12 @@ export async function POST(request: Request) {
   } | null = null
   // A conversa existente é autoritativa: o telefone só procura um lead novo
   // quando ainda não há vínculo, evitando trocar o lead de uma conversa ativa.
-  if (!leadPorTelefone && !leadId && !msg.ehLid) {
-    const ultimosDigitos = msg.contato.slice(-10)
+  // Para remetentes @lid usamos o telefone alternativo (PN) quando presente.
+  const telefoneBusca = msg.ehLid
+    ? msg.telefoneAlternativo
+    : msg.contato
+  if (!leadPorTelefone && !leadId && telefoneBusca) {
+    const ultimosDigitos = telefoneBusca.replace(/\D/g, "").slice(-10)
     if (ultimosDigitos.length >= 10) {
       const { data: candidatos } = await supabase
         .from("leads")
@@ -300,6 +304,20 @@ export async function POST(request: Request) {
     }
   }
 
+  // @lid sem telefone alternativo: procura lead já criado para este LID.
+  if (!leadPorTelefone && !leadId && msg.ehLid) {
+    const { data: porLid } = await supabase
+      .from("leads")
+      .select("id, workspace_id, observacao")
+      .eq("workspace_id", workspaceId)
+      .eq("whatsapp_lid", msg.contato)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle()
+    leadPorTelefone = porLid ?? null
+    if (leadPorTelefone) leadId = leadPorTelefone.id
+  }
+
   if (leadId && msg.anuncio && !leadPorTelefone) {
     const { data: leadAtual } = await supabase
       .from("leads")
@@ -310,8 +328,8 @@ export async function POST(request: Request) {
     leadPorTelefone = leadAtual ?? null
   }
 
-  // 3) Lead: cria mínimo quando é contato novo (ex.: clique em anúncio).
-  if (!leadId && !msg.ehLid) {
+  // 3) Lead: cria mínimo quando é contato novo (inclusive @lid).
+  if (!leadId) {
     const { data: workspace } = await supabase
       .from("workspaces")
       .select("owner_id")
@@ -319,21 +337,39 @@ export async function POST(request: Request) {
       .maybeSingle()
 
     if (workspace) {
+      const notaLid = msg.ehLid
+        ? msg.telefoneAlternativo
+          ? `Contato WhatsApp @lid (${msg.contato}) com telefone alternativo ${msg.telefoneAlternativo}.`
+          : `Contato WhatsApp @lid sem telefone confirmado (LID: ${msg.contato}).`
+        : ""
+      const observacaoBase = msg.anuncio
+        ? notaAnuncio(msg)
+        : "Origem: primeira mensagem pelo WhatsApp."
+      const observacao = [observacaoBase, notaLid].filter(Boolean).join("\n")
+
       const { data: criado, error: erroLead } = await supabase
         .from("leads")
         .insert({
           user_id: workspace.owner_id,
           workspace_id: workspaceId,
-          name: msg.pushName?.trim() || `WhatsApp ${formatPhone(msg.contato)}`,
+          name:
+            msg.pushName?.trim() ||
+            (msg.ehLid
+              ? "Contato WhatsApp"
+              : `WhatsApp ${formatPhone(msg.contato)}`),
           email: `${msg.contato}@whatsapp.local`,
-          phone: formatPhone(msg.contato),
+          phone: msg.ehLid
+            ? msg.telefoneAlternativo
+              ? formatPhone(msg.telefoneAlternativo)
+              : ""
+            : formatPhone(msg.contato),
+          whatsapp_lid: msg.ehLid ? msg.contato : null,
+          contact_confirmed: false,
           company: "",
           role: "",
           source: msg.anuncio ? "Meta Ads" : "WhatsApp",
           status: "new",
-          observacao: msg.anuncio
-            ? notaAnuncio(msg)
-            : "Origem: primeira mensagem pelo WhatsApp.",
+          observacao,
           ...atribuicaoAnuncio(msg),
         })
         .select("id")
@@ -343,7 +379,7 @@ export async function POST(request: Request) {
         leadPorTelefone = {
           id: criado.id,
           workspace_id: workspaceId,
-          observacao: null,
+          observacao,
         }
       } else if (erroLead) {
         console.error("[whatsapp-webhook] falha ao criar lead:", erroLead.message)

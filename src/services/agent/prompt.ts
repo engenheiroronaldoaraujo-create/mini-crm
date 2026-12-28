@@ -17,6 +17,8 @@ export function construirSystemPrompt(
           nome: ctx.lead.name,
           empresa: ctx.lead.company,
           telefone: ctx.lead.phone,
+          whatsapp_lid: ctx.lead.whatsapp_lid,
+          contato_confirmado: ctx.lead.contact_confirmed,
           etapa_funil: ctx.lead.status,
           modo_ia: ctx.lead.ai_mode,
           qualificacao: ctx.lead.qualification_data,
@@ -49,6 +51,8 @@ export function construirSystemPrompt(
     ctx.slotsTexto,
     [
       "FERRAMENTAS DISPONÍVEIS (function calling):",
+      "- Se o snapshot indicar contato_confirmado=false (ex.: contato novo @lid ou telefone ainda não confirmado), sua primeira tarefa é confirmar o NOME COMPLETO e o TELEFONE/WhatsApp com o contato, de forma natural, antes de avançar na qualificação. Só chame confirmar_nome_telefone depois que o contato informar/confirmar nome e telefone. Nunca invente número, DDD ou complete dados sem confirmação.",
+      "- Use confirmar_nome_telefone para salvar o nome e o telefone confirmados pelo contato.",
       "- Use qualificar_lead para registrar/atualizar dados de qualificação coletados na conversa (merge parcial).",
       "- Use agendar_reuniao apenas com um horário real listado acima e confirmação explícita do contato.",
       "- Use disparar_ligacao_ia quando fizer sentido uma ligação de voz (sempre informe o motivo em reason).",

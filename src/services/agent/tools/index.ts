@@ -6,11 +6,13 @@ import type {
   ToolExecutionResult,
 } from "../types"
 import { executarAgendarReuniao } from "./agendar_reuniao"
+import { executarConfirmarNomeTelefone } from "./confirmar_nome_telefone"
 import { executarDispararLigacaoIA } from "./disparar_ligacao_ia"
 import { executarQualificarLead } from "./qualificar_lead"
 import { executarResumirETranscrever } from "./resumir_e_transcrever"
 import {
   agendarReuniaoSchema,
+  confirmarNomeTelefoneSchema,
   DEFINICOES_FERRAMENTAS,
   dispararLigacaoSchema,
   qualificarLeadSchema,
@@ -35,6 +37,14 @@ const FERRAMENTAS: Record<
     schema: qualificarLeadSchema,
     executar: (params, args) =>
       executarQualificarLead(params, args as Parameters<typeof executarQualificarLead>[1]),
+  },
+  confirmar_nome_telefone: {
+    schema: confirmarNomeTelefoneSchema,
+    executar: (params, args) =>
+      executarConfirmarNomeTelefone(
+        params,
+        args as Parameters<typeof executarConfirmarNomeTelefone>[1]
+      ),
   },
   agendar_reuniao: {
     schema: agendarReuniaoSchema,

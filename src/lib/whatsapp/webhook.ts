@@ -17,6 +17,8 @@ export interface MensagemRecebida {
   ehGrupo: boolean
   propria: boolean
   pushName: string | null
+  /** Telefone alternativo (PN) quando o remetente chega como @lid. */
+  telefoneAlternativo: string | null
   texto: string | null
   tipo: "texto" | "audio" | "imagem" | "arquivo" | "sistema"
   /** Preenchido quando a mensagem veio de clique em anúncio (externalAdReply) */
@@ -143,6 +145,7 @@ export function extrairMensagem(payload: unknown): MensagemRecebida | null {
     ehGrupo: ehGrupoJid(remoteJid),
     propria: chave.fromMe === true,
     pushName: comoTexto(dados.pushName),
+    telefoneAlternativo: extrairTelefoneAlternativo(dados, chave),
     texto,
     tipo,
     anuncio: extrairAnuncio(mensagem),
@@ -153,6 +156,26 @@ export function extrairMensagem(payload: unknown): MensagemRecebida | null {
     durationSeconds,
     messageKey: { remoteJid, id: messageId, fromMe: chave.fromMe === true },
   }
+}
+
+function extrairTelefoneAlternativo(
+  dados: Registro,
+  chave: Registro
+): string | null {
+  const candidatos = [
+    chave.remoteJidAlt,
+    chave.senderPn,
+    chave.participantPn,
+    dados.remoteJidAlt,
+    dados.senderPn,
+    dados.participantPn,
+  ]
+  for (const bruto of candidatos) {
+    if (typeof bruto !== "string" || bruto.includes("@lid")) continue
+    const numero = bruto.split("@")[0]?.split(":")[0]?.replace(/\D/g, "") ?? ""
+    if (numero.length >= 10 && numero.length <= 15) return numero
+  }
+  return null
 }
 
 function ehGrupoJid(remoteJid: string): boolean {

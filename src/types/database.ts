@@ -40,6 +40,9 @@ export interface Lead {
   qualification_data?: QualificationData | null;
   last_ai_summary?: string | null;
   last_contact_channel?: LastContactChannel | null;
+  whatsapp_lid?: string | null;
+  contact_confirmed?: boolean;
+  contact_confirmed_at?: string | null;
   contact_name?: string | null;
   contact_phone?: string | null;
   contact_role?: string | null;

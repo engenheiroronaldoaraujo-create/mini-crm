@@ -20,6 +20,8 @@ export interface LeadSnapshot {
   last_contact_channel: string | null
   ai_summary: string | null
   assigned_to: string | null
+  whatsapp_lid: string | null
+  contact_confirmed: boolean
 }
 
 export interface ConversaSnapshot {
@@ -94,7 +96,7 @@ export async function carregarContextoAgente(
     const { data } = await supabase
       .from("leads")
       .select(
-        "id, name, company, phone, status, ai_mode, qualification_data, last_ai_summary, last_contact_channel, ai_summary, assigned_to"
+        "id, name, company, phone, status, ai_mode, qualification_data, last_ai_summary, last_contact_channel, ai_summary, assigned_to, whatsapp_lid, contact_confirmed"
       )
       .eq("id", event.leadId)
       .eq("workspace_id", workspaceId)

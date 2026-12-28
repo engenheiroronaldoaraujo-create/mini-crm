@@ -77,6 +77,7 @@ const FERRAMENTAS_CONFIRMACAO = new Set([
 ])
 
 const DESCRICAO_FERRAMENTA: Record<string, string> = {
+  confirmar_nome_telefone: "confirmar nome e telefone do lead",
   qualificar_lead: "atualizar a qualificação do lead",
   agendar_reuniao: "agendar uma reunião",
   disparar_ligacao_ia: "disparar uma ligação com IA",
