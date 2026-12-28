@@ -1,7 +1,7 @@
 import { obterAssinatura } from "@/lib/server/plans"
 import { verificarLimiteVoz } from "@/lib/server/quota"
 import { enfileirarLigacaoIA, vozConfigurada } from "@/lib/server/voice"
-import { gravarAuditoriaAgente } from "../audit"
+import { gravarAuditoriaDaFerramenta } from "./audit"
 import type { ToolExecutionParams, ToolExecutionResult } from "../types"
 import type { z } from "zod"
 import type { dispararLigacaoSchema } from "./schemas"
@@ -12,7 +12,7 @@ async function falhar(
   params: ToolExecutionParams,
   motivo: string
 ): Promise<ToolExecutionResult> {
-  await gravarAuditoriaAgente(params.supabase, {
+  await gravarAuditoriaDaFerramenta(params, {
     workspaceId: params.workspaceId,
     leadId: params.leadId,
     actorType: "ai",
@@ -45,7 +45,7 @@ export async function executarDispararLigacaoIA(
       .maybeSingle()
     if (jaDisparada) {
       const payload = jaDisparada.payload as { call_id?: string } | null
-      await gravarAuditoriaAgente(params.supabase, {
+      await gravarAuditoriaDaFerramenta(params, {
         workspaceId: params.workspaceId,
         leadId: params.leadId,
         actorType: "ai",
@@ -108,7 +108,7 @@ export async function executarDispararLigacaoIA(
     return falhar(params, enfileirada.erro || "Falha ao enfileirar ligação.")
   }
 
-  await gravarAuditoriaAgente(params.supabase, {
+  await gravarAuditoriaDaFerramenta(params, {
     workspaceId: params.workspaceId,
     leadId: params.leadId,
     actorType: "ai",

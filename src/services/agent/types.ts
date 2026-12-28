@@ -56,6 +56,12 @@ export interface OrchestratorResult {
   toolsExecuted: ToolExecutionRecord[]
 }
 
+export interface ToolAuditContext {
+  actorType?: AgentActorType
+  operatorUserId?: string | null
+  channel?: "operator"
+}
+
 export interface ToolExecutionParams {
   supabase: SupabaseClient<Database>
   workspaceId: string
@@ -64,6 +70,8 @@ export interface ToolExecutionParams {
   eventKey: string | null
   nome: string
   argumentos: Record<string, unknown>
+  /** Contexto de auditoria (ex.: ações executadas via chat do operador). */
+  audit?: ToolAuditContext
 }
 
 export interface ToolExecutionResult {

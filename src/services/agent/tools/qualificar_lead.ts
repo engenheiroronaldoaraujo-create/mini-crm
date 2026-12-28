@@ -1,7 +1,7 @@
 import type { Database, Json } from "@/lib/supabase/database.types"
 
 type LeadUpdate = Database["public"]["Tables"]["leads"]["Update"]
-import { gravarAuditoriaAgente } from "../audit"
+import { gravarAuditoriaDaFerramenta } from "./audit"
 import type { ToolExecutionParams, ToolExecutionResult } from "../types"
 import type { z } from "zod"
 import type { qualificarLeadSchema } from "./schemas"
@@ -74,7 +74,7 @@ export async function executarQualificarLead(
     .eq("id", params.leadId)
     .eq("workspace_id", params.workspaceId)
   if (erroUpdate) {
-    await gravarAuditoriaAgente(params.supabase, {
+    await gravarAuditoriaDaFerramenta(params, {
       workspaceId: params.workspaceId,
       leadId: params.leadId,
       actorType: "ai",
@@ -87,7 +87,7 @@ export async function executarQualificarLead(
 
   const camposAtualizados = Object.keys(novacos)
   if (args.etapa) camposAtualizados.push("etapa")
-  await gravarAuditoriaAgente(params.supabase, {
+  await gravarAuditoriaDaFerramenta(params, {
     workspaceId: params.workspaceId,
     leadId: params.leadId,
     actorType: "ai",

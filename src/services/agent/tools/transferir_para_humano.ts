@@ -1,4 +1,4 @@
-import { gravarAuditoriaAgente } from "../audit"
+import { gravarAuditoriaDaFerramenta } from "./audit"
 import type { ToolExecutionParams, ToolExecutionResult } from "../types"
 import type { z } from "zod"
 import type { transferirHumanoSchema } from "./schemas"
@@ -23,7 +23,7 @@ export async function executarTransferirParaHumano(
     return { ok: false, erro: "Lead não encontrado no workspace." }
   }
   if (lead.ai_mode === "human_only") {
-    await gravarAuditoriaAgente(params.supabase, {
+    await gravarAuditoriaDaFerramenta(params, {
       workspaceId: params.workspaceId,
       leadId: params.leadId,
       actorType: "ai",
@@ -50,7 +50,7 @@ export async function executarTransferirParaHumano(
     .eq("id", params.leadId)
     .eq("workspace_id", params.workspaceId)
   if (erroLead) {
-    await gravarAuditoriaAgente(params.supabase, {
+    await gravarAuditoriaDaFerramenta(params, {
       workspaceId: params.workspaceId,
       leadId: params.leadId,
       actorType: "ai",
@@ -105,7 +105,7 @@ export async function executarTransferirParaHumano(
     body: args.resumo?.trim() || args.motivo,
   })
 
-  await gravarAuditoriaAgente(params.supabase, {
+  await gravarAuditoriaDaFerramenta(params, {
     workspaceId: params.workspaceId,
     leadId: params.leadId,
     actorType: "ai",

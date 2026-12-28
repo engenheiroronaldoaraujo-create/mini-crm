@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createClient } from "@/lib/supabase/client"
 import { Lead, InteractionType, LeadStatus } from "@/types/database"
@@ -41,6 +42,7 @@ import {
   PhoneCall,
   MessageCircle,
   CheckCircle2,
+  Sparkles,
 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -523,6 +525,12 @@ export function LeadDetailsSheet({
                 >
                   <Copy className="mr-1 h-4 w-4" />
                   Duplicar
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/operador?leadId=${leadId}`}>
+                    <Sparkles className="mr-1 h-4 w-4" />
+                    Copiloto IA
+                  </Link>
                 </Button>
                 <Button
                   variant={lead.qualified ? "outline" : "secondary"}

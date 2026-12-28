@@ -1,5 +1,5 @@
 import type { ZodType } from "zod"
-import { gravarAuditoriaAgente } from "../audit"
+import { gravarAuditoriaDaFerramenta } from "./audit"
 import type {
   LlmToolDefinition,
   ToolExecutionParams,
@@ -70,7 +70,7 @@ export async function executarFerramenta(
   const ferramenta = FERRAMENTAS[params.nome]
   if (!ferramenta) {
     const erro = `Ferramenta desconhecida: ${params.nome}`
-    await gravarAuditoriaAgente(params.supabase, {
+    await gravarAuditoriaDaFerramenta(params, {
       workspaceId: params.workspaceId,
       leadId: params.leadId,
       actorType: "ai",
@@ -97,7 +97,7 @@ export async function executarFerramenta(
       .map((issue) => `${issue.path.join(".") || "args"}: ${issue.message}`)
       .join("; ")
       .slice(0, 500)
-    await gravarAuditoriaAgente(params.supabase, {
+    await gravarAuditoriaDaFerramenta(params, {
       workspaceId: params.workspaceId,
       leadId: params.leadId,
       actorType: "ai",
@@ -138,7 +138,7 @@ export async function executarFerramenta(
   } catch (erro) {
     const mensagem =
       erro instanceof Error ? erro.message : "Erro inesperado na ferramenta."
-    await gravarAuditoriaAgente(params.supabase, {
+    await gravarAuditoriaDaFerramenta(params, {
       workspaceId: params.workspaceId,
       leadId: params.leadId,
       actorType: "ai",

@@ -2115,6 +2115,78 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_operator_messages: {
+        Row: {
+          id: string
+          workspace_id: string
+          user_id: string
+          role: 'user' | 'assistant' | 'system'
+          content: string
+          metadata: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id?: string
+          user_id: string
+          role: 'user' | 'assistant' | 'system'
+          content: string
+          metadata?: Json
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          user_id?: string
+          role?: 'user' | 'assistant' | 'system'
+          content?: string
+          metadata?: Json
+          created_at?: string
+        }
+        Relationships: []
+      }
+      agent_operator_pending_actions: {
+        Row: {
+          id: string
+          workspace_id: string
+          user_id: string
+          lead_id: string | null
+          tool_name: string
+          arguments: Json
+          summary: string | null
+          status: 'pending' | 'confirmed' | 'cancelled' | 'expired'
+          expires_at: string
+          resolved_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id?: string
+          user_id: string
+          lead_id?: string | null
+          tool_name: string
+          arguments?: Json
+          summary?: string | null
+          status?: 'pending' | 'confirmed' | 'cancelled' | 'expired'
+          expires_at?: string
+          resolved_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          user_id?: string
+          lead_id?: string | null
+          tool_name?: string
+          arguments?: Json
+          summary?: string | null
+          status?: 'pending' | 'confirmed' | 'cancelled' | 'expired'
+          expires_at?: string
+          resolved_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       platform_audit_log: {
         Row: {
           id: string

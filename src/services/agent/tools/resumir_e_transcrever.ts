@@ -1,7 +1,7 @@
 import type { Database, Json } from "@/lib/supabase/database.types"
 
 type LeadUpdate = Database["public"]["Tables"]["leads"]["Update"]
-import { gravarAuditoriaAgente } from "../audit"
+import { gravarAuditoriaDaFerramenta } from "./audit"
 import type { ToolExecutionParams, ToolExecutionResult } from "../types"
 import type { z } from "zod"
 import type { resumirTranscreverSchema } from "./schemas"
@@ -51,7 +51,7 @@ export async function executarResumirETranscrever(
       .eq("id", params.leadId)
       .eq("workspace_id", params.workspaceId)
     if (error) {
-      await gravarAuditoriaAgente(params.supabase, {
+      await gravarAuditoriaDaFerramenta(params, {
         workspaceId: params.workspaceId,
         leadId: params.leadId,
         actorType: "ai",
@@ -117,7 +117,7 @@ export async function executarResumirETranscrever(
     canal: args.canal ?? lead.last_contact_channel ?? null,
     event_key: params.eventKey,
   }
-  await gravarAuditoriaAgente(params.supabase, {
+  await gravarAuditoriaDaFerramenta(params, {
     workspaceId: params.workspaceId,
     leadId: params.leadId,
     actorType: "ai",

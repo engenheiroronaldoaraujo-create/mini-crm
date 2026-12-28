@@ -9,6 +9,7 @@ import {
   PhoneCall,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Users,
   type LucideIcon,
 } from "lucide-react"
@@ -57,6 +58,13 @@ export const NAVEGACAO: ItemNavegacao[] = [
     rotulo: "Agentes IA",
     descricao: "Prompts, base de conhecimento e simulação",
     icone: Bot,
+    grupo: "Inteligência",
+  },
+  {
+    href: "/operador",
+    rotulo: "Copiloto IA",
+    descricao: "Chat do operador com o agente para consultar e agir nos leads",
+    icone: Sparkles,
     grupo: "Inteligência",
   },
   {

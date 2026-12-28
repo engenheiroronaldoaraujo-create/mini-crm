@@ -1,5 +1,5 @@
 import { buscarSlotsDisponiveis } from "@/lib/server/agenda"
-import { gravarAuditoriaAgente } from "../audit"
+import { gravarAuditoriaDaFerramenta } from "./audit"
 import type { ToolExecutionParams, ToolExecutionResult } from "../types"
 import type { z } from "zod"
 import type { agendarReuniaoSchema } from "./schemas"
@@ -49,7 +49,7 @@ export async function executarAgendarReuniao(
       hour: "2-digit",
       minute: "2-digit",
     }).format(new Date(existente.start_at))
-    await gravarAuditoriaAgente(params.supabase, {
+    await gravarAuditoriaDaFerramenta(params, {
       workspaceId: params.workspaceId,
       leadId: params.leadId,
       actorType: "ai",
@@ -86,7 +86,7 @@ export async function executarAgendarReuniao(
   })
   const slot = slots.find((item) => item.inicio === inicioIso)
   if (!slot) {
-    await gravarAuditoriaAgente(params.supabase, {
+    await gravarAuditoriaDaFerramenta(params, {
       workspaceId: params.workspaceId,
       leadId: params.leadId,
       actorType: "ai",
@@ -128,7 +128,7 @@ export async function executarAgendarReuniao(
     .select("id, start_at, end_at")
     .single()
   if (error || !criado) {
-    await gravarAuditoriaAgente(params.supabase, {
+    await gravarAuditoriaDaFerramenta(params, {
       workspaceId: params.workspaceId,
       leadId: params.leadId,
       actorType: "ai",
@@ -152,7 +152,7 @@ export async function executarAgendarReuniao(
     .eq("id", params.leadId)
     .eq("workspace_id", params.workspaceId)
 
-  await gravarAuditoriaAgente(params.supabase, {
+  await gravarAuditoriaDaFerramenta(params, {
     workspaceId: params.workspaceId,
     leadId: params.leadId,
     actorType: "ai",
