@@ -1,6 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { z } from "zod"
 import type { Database, Json } from "@/lib/supabase/database.types"
+import {
+  enviarTextoWhatsApp,
+  evolutionConfigurada,
+} from "@/lib/whatsapp/evolution"
+import { contatoEstaSuprimido } from "@/lib/server/optout"
+import { verificarLimiteMensagens } from "@/lib/server/quota"
 import { auditarFerramenta } from "./audit"
 import { DEFINICOES_FERRAMENTAS, executarFerramenta } from "./index"
 import type {
@@ -8,6 +14,11 @@ import type {
   ToolExecutionParams,
   ToolExecutionResult,
 } from "../types"
+
+const EVOLUTION_INSTANCE =
+  process.env.FLUANA_EVOLUTION_INSTANCE || process.env.EVOLUTION_INSTANCE || ""
+const WORKSPACE_LEGADO =
+  process.env.FLUANA_WORKSPACE_ID || process.env.UANA_WORKSPACE_ID || ""
 
 type Supabase = SupabaseClient<Database>
 
@@ -39,6 +50,19 @@ const optOutSchema = z.object({
   reason: z.string().trim().max(1000).optional(),
 })
 
+const consultarConversasSchema = z.object({
+  lead_id: z.string().trim().optional(),
+  contato: z.string().trim().optional(),
+  limite_mensagens: z.number().int().min(1).max(50).optional(),
+})
+
+const enviarWhatsappSchema = z.object({
+  lead_id: z.string().trim().optional(),
+  conversation_id: z.string().trim().optional(),
+  mensagem: z.string().trim().min(1).max(4000),
+  reason: z.string().trim().max(1000).optional(),
+})
+
 const EXISTENTES = new Set(
   DEFINICOES_FERRAMENTAS.map((def) => def.function.name)
 )
@@ -49,6 +73,7 @@ const FERRAMENTAS_CONFIRMACAO = new Set([
   "registrar_opt_out",
   "alterar_etapa_lead",
   "alterar_modo_ia",
+  "enviar_mensagem_whatsapp",
 ])
 
 const DESCRICAO_FERRAMENTA: Record<string, string> = {
@@ -60,6 +85,8 @@ const DESCRICAO_FERRAMENTA: Record<string, string> = {
   alterar_modo_ia: "alterar o modo da IA do lead",
   alterar_etapa_lead: "alterar a etapa do funil do lead",
   registrar_opt_out: "registrar opt-out do contato",
+  consultar_conversas_lead: "consultar conversas e mensagens do lead",
+  enviar_mensagem_whatsapp: "enviar mensagem de WhatsApp para o lead",
 }
 
 function comLeadId(
@@ -113,6 +140,64 @@ export const DEFINICOES_FERRAMENTAS_OPERADOR: LlmToolDefinition[] = [
           },
           limite: { type: "integer", minimum: 1, maximum: 20 },
         },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "consultar_conversas_lead",
+      description:
+        "Lista as conversas do lead (WhatsApp/telefone, status, responsável) e as últimas mensagens com direção, tipo, conteúdo/transcrição e data. Encontra conversas pelo lead_id e também pelo telefone do lead (útil para conversas antigas sem vínculo).",
+      parameters: {
+        type: "object",
+        properties: {
+          lead_id: {
+            type: "string",
+            description: "ID do lead (opcional; usa o lead aberto como padrão).",
+          },
+          contato: {
+            type: "string",
+            description:
+              "Telefone/contato opcional para filtrar conversas quando não houver lead.",
+          },
+          limite_mensagens: {
+            type: "integer",
+            minimum: 1,
+            maximum: 50,
+            description: "Quantidade de mensagens recentes por conversa (padrão 20).",
+          },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "enviar_mensagem_whatsapp",
+      description:
+        "Envia uma mensagem de texto pelo WhatsApp para a conversa do lead (usa conversa existente, vinculada pelo lead_id ou telefone). É ação de alto impacto: o sistema pede confirmação explícita do operador com o texto antes de enviar; chame normalmente quando o operador pedir.",
+      parameters: {
+        type: "object",
+        properties: {
+          lead_id: {
+            type: "string",
+            description: "ID do lead (opcional; usa o lead aberto como padrão).",
+          },
+          conversation_id: {
+            type: "string",
+            description: "ID da conversa (opcional; se omitido resolve pelo lead/telefone).",
+          },
+          mensagem: {
+            type: "string",
+            description: "Texto exato que será enviado ao contato.",
+          },
+          reason: {
+            type: "string",
+            description: "Motivo objetivo do envio.",
+          },
+        },
+        required: ["mensagem"],
       },
     },
   },
@@ -191,6 +276,13 @@ export function resumirAcaoPendente(
       return `Alterar etapa do lead${alvo} para "${String(args.nova_etapa || "")}".`
     case "alterar_modo_ia":
       return `Alterar modo da IA${alvo} para "${String(args.novo_modo || "")}".`
+    case "enviar_mensagem_whatsapp": {
+      const texto = String(args.mensagem || "")
+        .replace(/\s+/g, " ")
+        .trim()
+      const previa = texto.length > 220 ? `${texto.slice(0, 220)}...` : texto
+      return `Enviar mensagem de WhatsApp${alvo}: "${previa}".`
+    }
     default:
       return `${DESCRICAO_FERRAMENTA[nome] || nome}${alvo}.`
   }
@@ -256,6 +348,78 @@ async function buscarLeadDoWorkspace(
   return data ?? null
 }
 
+function ultimos10(telefone: string | null | undefined): string {
+  const digitos = (telefone ?? "").replace(/\D/g, "")
+  return digitos.length >= 10 ? digitos.slice(-10) : ""
+}
+
+interface ConversaWhatsapp {
+  id: string
+  workspace_id: string
+  lead_id: string | null
+  contato: string
+  instancia: string | null
+  status: string
+  responsavel: string
+  canal: string
+  updated_at: string
+}
+
+const CAMPOS_CONVERSA =
+  "id, workspace_id, lead_id, contato, instancia, status, responsavel, canal, updated_at"
+
+async function encontrarConversaWhatsapp(
+  supabase: Supabase,
+  workspaceId: string,
+  lead: { id: string; phone: string | null } | null,
+  conversationId?: string
+): Promise<ConversaWhatsapp | null> {
+  if (conversationId) {
+    const { data } = await supabase
+      .from("conversations")
+      .select(CAMPOS_CONVERSA)
+      .eq("id", conversationId)
+      .eq("workspace_id", workspaceId)
+      .maybeSingle()
+    return (data as ConversaWhatsapp | null) ?? null
+  }
+  if (!lead) return null
+
+  const { data: porLead } = await supabase
+    .from("conversations")
+    .select(CAMPOS_CONVERSA)
+    .eq("workspace_id", workspaceId)
+    .eq("lead_id", lead.id)
+    .eq("canal", "whatsapp")
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (porLead) return porLead as ConversaWhatsapp
+
+  const sufixo = ultimos10(lead.phone)
+  if (!sufixo) return null
+  const { data: porFone } = await supabase
+    .from("conversations")
+    .select(CAMPOS_CONVERSA)
+    .eq("workspace_id", workspaceId)
+    .eq("canal", "whatsapp")
+    .ilike("contato", `%${sufixo}%`)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (!porFone) return null
+  const conversa = porFone as ConversaWhatsapp
+  if (!conversa.lead_id) {
+    await supabase
+      .from("conversations")
+      .update({ lead_id: lead.id })
+      .eq("id", conversa.id)
+      .eq("workspace_id", workspaceId)
+    conversa.lead_id = lead.id
+  }
+  return conversa
+}
+
 export async function executarFerramentaOperador(
   params: OperatorToolParams
 ): Promise<ToolExecutionResult> {
@@ -304,6 +468,318 @@ export async function executarFerramentaOperador(
       resultado: {
         total: leads.length,
         leads,
+      } as Json,
+    }
+  }
+
+  if (params.nome === "consultar_conversas_lead") {
+    const parsed = consultarConversasSchema.safeParse(args)
+    if (!parsed.success) {
+      return { ok: false, erro: "Argumentos inválidos em consultar_conversas_lead." }
+    }
+    const leadId = resolverLeadId(args, params.defaultLeadId)
+    let lead: {
+      id: string
+      name: string
+      phone: string | null
+      status: string
+      ai_mode: string
+    } | null = null
+    if (leadId) {
+      lead = await buscarLeadDoWorkspace(
+        params.supabase,
+        params.workspaceId,
+        leadId
+      )
+      if (!lead) return { ok: false, erro: "Lead não encontrado no workspace." }
+    }
+    const contatoFiltro = parsed.data.contato?.trim() || lead?.phone || ""
+    if (!lead && !contatoFiltro) {
+      return { ok: false, erro: "Informe lead_id ou contato." }
+    }
+
+    const mapa = new Map<string, ConversaWhatsapp>()
+    if (lead) {
+      const { data: porLead } = await params.supabase
+        .from("conversations")
+        .select(CAMPOS_CONVERSA)
+        .eq("workspace_id", params.workspaceId)
+        .eq("lead_id", lead.id)
+        .order("updated_at", { ascending: false })
+      for (const item of (porLead ?? []) as ConversaWhatsapp[]) {
+        mapa.set(item.id, item)
+      }
+    }
+    const sufixo = ultimos10(contatoFiltro)
+    if (sufixo) {
+      const { data: porFone } = await params.supabase
+        .from("conversations")
+        .select(CAMPOS_CONVERSA)
+        .eq("workspace_id", params.workspaceId)
+        .ilike("contato", `%${sufixo}%`)
+        .order("updated_at", { ascending: false })
+        .limit(10)
+      for (const item of (porFone ?? []) as ConversaWhatsapp[]) {
+        if (lead && !item.lead_id) {
+          await params.supabase
+            .from("conversations")
+            .update({ lead_id: lead.id })
+            .eq("id", item.id)
+            .eq("workspace_id", params.workspaceId)
+          item.lead_id = lead.id
+        }
+        mapa.set(item.id, item)
+      }
+    }
+
+    if (mapa.size === 0) {
+      return {
+        ok: true,
+        resultado: {
+          lead: lead
+            ? { id: lead.id, nome: lead.name, telefone: lead.phone }
+            : null,
+          conversas: [],
+          mensagem:
+            "Nenhuma conversa encontrada para este lead/contato no workspace.",
+        } as Json,
+      }
+    }
+
+    const limite = parsed.data.limite_mensagens ?? 20
+    const conversas: Record<string, unknown>[] = []
+    for (const conversa of mapa.values()) {
+      const { data: mensagensRaw } = await params.supabase
+        .from("conversation_messages")
+        .select(
+          "id, direcao, tipo, conteudo, transcricao, audio_duration_s, delivery_status, created_at"
+        )
+        .eq("workspace_id", params.workspaceId)
+        .eq("conversation_id", conversa.id)
+        .order("created_at", { ascending: false })
+        .limit(limite)
+      const mensagens = [...(mensagensRaw ?? [])].reverse().map((msg) => ({
+        direcao: msg.direcao,
+        tipo: msg.tipo,
+        texto: (msg.conteudo || msg.transcricao || "").slice(0, 1500),
+        transcricao: msg.transcricao
+          ? msg.transcricao.slice(0, 1500)
+          : null,
+        duracao_audio_s: msg.audio_duration_s ?? null,
+        entrega: msg.delivery_status,
+        criada_em: msg.created_at,
+      }))
+      conversas.push({
+        id: conversa.id,
+        canal: conversa.canal,
+        contato: conversa.contato,
+        status: conversa.status,
+        responsavel: conversa.responsavel ?? null,
+        instancia: conversa.instancia,
+        atualizada_em: conversa.updated_at,
+        total_mensagens_retornadas: mensagens.length,
+        mensagens,
+      })
+    }
+
+    return {
+      ok: true,
+      resultado: {
+        lead: lead
+          ? {
+              id: lead.id,
+              nome: lead.name,
+              telefone: lead.phone,
+              etapa: lead.status,
+              modo_ia: lead.ai_mode,
+            }
+          : null,
+        conversas,
+      } as Json,
+    }
+  }
+
+  if (params.nome === "enviar_mensagem_whatsapp") {
+    const parsed = enviarWhatsappSchema.safeParse(args)
+    if (!parsed.success) {
+      return {
+        ok: false,
+        erro: "Argumentos inválidos em enviar_mensagem_whatsapp.",
+      }
+    }
+    if (!evolutionConfigurada()) {
+      return {
+        ok: false,
+        erro: "Integração WhatsApp não configurada no servidor.",
+      }
+    }
+    const leadId = resolverLeadId(args, params.defaultLeadId)
+    const lead = leadId
+      ? await buscarLeadDoWorkspace(params.supabase, params.workspaceId, leadId)
+      : null
+    if (leadId && !lead) {
+      return { ok: false, erro: "Lead não encontrado no workspace." }
+    }
+    if (!lead && !parsed.data.conversation_id) {
+      return {
+        ok: false,
+        erro: "Informe o lead (lead_id) ou a conversa (conversation_id).",
+      }
+    }
+    const conversa = await encontrarConversaWhatsapp(
+      params.supabase,
+      params.workspaceId,
+      lead,
+      parsed.data.conversation_id
+    )
+    if (!conversa) {
+      return {
+        ok: false,
+        erro: "Nenhuma conversa de WhatsApp encontrada para este lead.",
+      }
+    }
+    if (conversa.canal !== "whatsapp") {
+      return {
+        ok: false,
+        erro: "A conversa selecionada não é do canal WhatsApp.",
+      }
+    }
+    if (conversa.status === "encerrada") {
+      return { ok: false, erro: "Conversa encerrada; reabra antes de enviar." }
+    }
+    if (
+      await contatoEstaSuprimido(
+        params.supabase,
+        params.workspaceId,
+        "whatsapp",
+        conversa.contato
+      )
+    ) {
+      return {
+        ok: false,
+        erro: "Contato com opt-out: envio bloqueado.",
+      }
+    }
+    const limite = await verificarLimiteMensagens(
+      params.supabase,
+      params.workspaceId
+    )
+    if (!limite.permitido) {
+      return { ok: false, erro: limite.motivo || "Limite de mensagens atingido." }
+    }
+
+    let instancia: string | null = null
+    if (conversa.instancia) {
+      const { data: conexao } = await params.supabase
+        .from("whatsapp_instances")
+        .select("instancia")
+        .eq("workspace_id", params.workspaceId)
+        .eq("instancia", conversa.instancia)
+        .eq("ativo", true)
+        .maybeSingle()
+      instancia = conexao?.instancia ?? null
+    }
+    const legadoPermitido =
+      WORKSPACE_LEGADO === params.workspaceId &&
+      Boolean(EVOLUTION_INSTANCE) &&
+      (!conversa.instancia || conversa.instancia === EVOLUTION_INSTANCE)
+    if (!instancia && legadoPermitido) {
+      instancia = EVOLUTION_INSTANCE || null
+    }
+    if (!instancia) {
+      return {
+        ok: false,
+        erro: "Instância de WhatsApp não autorizada para este workspace.",
+      }
+    }
+
+    const mensagem = parsed.data.mensagem.trim()
+    const idLocal = crypto.randomUUID()
+    const { data: registro, error: erroInsert } = await params.supabase
+      .from("conversation_messages")
+      .insert({
+        workspace_id: params.workspaceId,
+        conversation_id: conversa.id,
+        message_id: idLocal,
+        direcao: "saida",
+        tipo: "texto",
+        conteudo: mensagem,
+        delivery_status: "pending",
+      })
+      .select("id")
+      .single()
+    if (erroInsert || !registro) {
+      return {
+        ok: false,
+        erro: "Não foi possível registrar a mensagem antes do envio.",
+      }
+    }
+
+    let messageId: string
+    try {
+      messageId = await enviarTextoWhatsApp(
+        instancia,
+        conversa.contato,
+        mensagem
+      )
+    } catch (erro) {
+      const msg =
+        erro instanceof Error ? erro.message : "Falha ao enviar pelo WhatsApp."
+      await params.supabase
+        .from("conversation_messages")
+        .update({
+          delivery_status: "failed",
+          delivery_error: msg.slice(0, 500),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", registro.id)
+        .eq("workspace_id", params.workspaceId)
+      await auditarFerramenta(paramsBase(params, conversa.lead_id, params.nome, args), {
+        action: "tool_failed",
+        reason: msg,
+        payload: {
+          tool: "enviar_mensagem_whatsapp",
+          conversation_id: conversa.id,
+          contato: conversa.contato,
+          erro: msg,
+          event_key: params.eventKey,
+        },
+      })
+      return { ok: false, erro: msg }
+    }
+
+    await params.supabase
+      .from("conversation_messages")
+      .update({
+        message_id: messageId,
+        delivery_status: "sent",
+        delivery_error: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", registro.id)
+      .eq("workspace_id", params.workspaceId)
+
+    await auditarFerramenta(paramsBase(params, conversa.lead_id, params.nome, args), {
+      action: "whatsapp_message_sent",
+      reason:
+        parsed.data.reason ||
+        `Mensagem de WhatsApp enviada pelo operador via copiloto: ${mensagem.slice(0, 120)}`,
+      payload: {
+        conversation_id: conversa.id,
+        message_id: messageId,
+        contato: conversa.contato,
+        mensagem_preview: mensagem.slice(0, 300),
+        source: "operator_chat",
+        event_key: params.eventKey,
+      },
+    })
+    return {
+      ok: true,
+      resultado: {
+        conversation_id: conversa.id,
+        message_id: messageId,
+        contato: conversa.contato,
+        enviado: true,
       } as Json,
     }
   }
