@@ -84,6 +84,7 @@ export function WhatsAppQrConnect({
         let conversasCriadas = 0
         let mensagensImportadas = 0
         let mensagensIgnoradas = 0
+        let chatsIgnorados = 0
         let erros = 0
         let truncado = false
         let totalChats = 0
@@ -103,6 +104,7 @@ export function WhatsAppQrConnect({
           conversasCriadas += corpo?.conversasCriadas ?? 0
           mensagensImportadas += corpo?.mensagensImportadas ?? 0
           mensagensIgnoradas += corpo?.mensagensIgnoradas ?? 0
+          chatsIgnorados += corpo?.chatsIgnorados ?? 0
           if (corpo?.truncado) truncado = true
           erros += Array.isArray(corpo?.erros) ? corpo.erros.length : 0
           if (!corpo?.temMaisChats) break
@@ -118,6 +120,11 @@ export function WhatsAppQrConnect({
         ]
         if (mensagensIgnoradas) {
           partes.push(`${mensagensIgnoradas} já estavam no CRM`)
+        }
+        if (chatsIgnorados) {
+          partes.push(
+            `${chatsIgnorados} contato(s) @lid sem telefone visível ignorado(s)`
+          )
         }
         if (truncado) {
           partes.push("algumas conversas atingiram o limite de mensagens por chat")

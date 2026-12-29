@@ -107,6 +107,12 @@ workspace clica em **"Conectar por QR Code"**. O endpoint autenticado
    - Ignora grupos, status/broadcast, newsletters e mensagens sem conteúdo
      (protocolo, reação etc.); mídias entram como tipo (`imagem`, `audio`,
      `arquivo`) sem download nem transcrição.
+   - Contatos `@lid` (identificador interno do WhatsApp, que não é telefone)
+     são resolvidos para o número real quando possível (campo alternativo da
+     mensagem, lead existente com `whatsapp_lid` ou `/chat/whatsappNumbers`).
+     Se não houver telefone visível, o chat é ignorado (`chatsIgnorados`) em
+     vez de virar conversa com um número fora do padrão; conversas @lid
+     importadas anteriormente sem lead/mensagens ao vivo são removidas.
    - Tudo é gravado com `conversation_messages.importada = true`, então os
      triggers de handoff/opt-out e de eventos de lead (`first_response`,
      `lead_replied`) não disparam, e o webhook não responde com IA nem agenda

@@ -53,6 +53,7 @@ export default function ConversasPage() {
   const [selecionadaId, setSelecionadaId] = useState<string | null>(null)
   const [busca, setBusca] = useState("")
   const [canalFiltro, setCanalFiltro] = useState<string>("todos")
+  const [instanciaFiltro, setInstanciaFiltro] = useState<string>("todas")
   const [statusFiltro, setStatusFiltro] = useState<string>("todas")
   const [responsavelFiltro, setResponsavelFiltro] =
     useState<FiltroResponsavel>("todos")
@@ -65,6 +66,28 @@ export default function ConversasPage() {
   const [texto, setTexto] = useState("")
 
   const supabase = createClient()
+  const { data: instancias = [] } = useQuery({
+    queryKey: ["whatsapp-instances-conversas", workspaceId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("whatsapp_instances")
+        .select("instancia, rotulo, ativo")
+        .eq("workspace_id", workspaceId)
+        .order("created_at", { ascending: true })
+      if (error) throw error
+      return (data || []) as {
+        instancia: string
+        rotulo: string | null
+        ativo: boolean
+      }[]
+    },
+    enabled: !!workspaceId,
+  })
+  const rotuloInstancia = (instancia: string | null | undefined) => {
+    if (!instancia) return instancia ?? ""
+    const encontrada = instancias.find((item) => item.instancia === instancia)
+    return encontrada?.rotulo || instancia
+  }
   const { data: leads = [] } = useQuery({
     queryKey: ["leads-opcoes-conversa", workspaceId],
     queryFn: async () => {
@@ -90,12 +113,28 @@ export default function ConversasPage() {
         return false
       }
       if (canalFiltro !== "todos" && conversa.canal !== canalFiltro) return false
+      if (instanciaFiltro === "sem") {
+        if (conversa.instancia) return false
+      } else if (
+        instanciaFiltro !== "todas" &&
+        conversa.instancia !== instanciaFiltro
+      ) {
+        return false
+      }
       if (statusFiltro !== "todas" && conversa.status !== statusFiltro) return false
       if (responsavelFiltro === "meus" && conversa.responsavel !== usuario?.id) return false
       if (responsavelFiltro === "ia" && conversa.responsavel !== "ai") return false
       return true
     })
-  }, [conversas, busca, canalFiltro, statusFiltro, responsavelFiltro, usuario?.id])
+  }, [
+    conversas,
+    busca,
+    canalFiltro,
+    instanciaFiltro,
+    statusFiltro,
+    responsavelFiltro,
+    usuario?.id,
+  ])
 
   const selecionada = conversas.find((conversa) => conversa.id === selecionadaId) ?? null
   const minhaConversa = selecionada?.responsavel === usuario?.id
@@ -163,7 +202,7 @@ export default function ConversasPage() {
               className="h-9 pl-8 text-sm"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <Select value={canalFiltro} onValueChange={setCanalFiltro}>
               <SelectTrigger className="h-8 text-xs">
                 <SelectValue />
@@ -173,6 +212,20 @@ export default function ConversasPage() {
                 <SelectItem value="whatsapp">WhatsApp</SelectItem>
                 <SelectItem value="telefone">Telefone</SelectItem>
                 <SelectItem value="manual">Manual</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={instanciaFiltro} onValueChange={setInstanciaFiltro}>
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todas">Instância</SelectItem>
+                {instancias.map((item) => (
+                  <SelectItem key={item.instancia} value={item.instancia}>
+                    {item.rotulo || item.instancia}
+                  </SelectItem>
+                ))}
+                <SelectItem value="sem">Sem instância</SelectItem>
               </SelectContent>
             </Select>
             <Select value={statusFiltro} onValueChange={setStatusFiltro}>
@@ -306,6 +359,9 @@ export default function ConversasPage() {
                 </p>
                 <p className="truncate text-xs text-slate-500">
                   {selecionada.contato} · {CANAL_LABEL[selecionada.canal]}
+                  {selecionada.instancia
+                    ? ` · ${rotuloInstancia(selecionada.instancia)}`
+                    : ""}
                 </p>
               </div>
               {modoIA !== "active" && (

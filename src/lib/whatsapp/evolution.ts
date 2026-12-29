@@ -546,6 +546,40 @@ export async function buscarChatsEvolution(
   )
 }
 
+/**
+ * Tenta descobrir o telefone real (PN) de um contato que chegou como @lid.
+ * Em versões da Evolution que mantêm o cache LID↔PN, /chat/whatsappNumbers
+ * devolve o JID @s.whatsapp.net correspondente; caso contrário, retorna null.
+ */
+export async function resolverTelefoneLidEvolution(
+  instancia: string,
+  jidLid: string
+): Promise<string | null> {
+  const enc = encodeURIComponent(instancia)
+  const resultado = await postarEvolution(`/chat/whatsappNumbers/${enc}`, {
+    numbers: [jidLid],
+  })
+  if (!resultado.ok) return null
+  const lista = Array.isArray(resultado.corpo)
+    ? resultado.corpo
+    : [resultado.corpo]
+  for (const item of lista) {
+    if (!item || typeof item !== "object") continue
+    const registro = item as Record<string, unknown>
+    if (registro.exists === false) continue
+    const jid =
+      typeof registro.jid === "string"
+        ? registro.jid
+        : typeof registro.wuid === "string"
+          ? registro.wuid
+          : ""
+    if (!jid.toLowerCase().endsWith("@s.whatsapp.net")) continue
+    const digitos = jid.split("@")[0].split(":")[0].replace(/\D/g, "")
+    if (digitos.length >= 10 && digitos.length <= 15) return digitos
+  }
+  return null
+}
+
 /** Busca uma página de mensagens de um chat na Evolution. */
 export async function buscarMensagensEvolution(
   instancia: string,
