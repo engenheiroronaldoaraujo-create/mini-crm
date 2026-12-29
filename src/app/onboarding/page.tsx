@@ -242,11 +242,6 @@ export default function OnboardingPage() {
                 <Button variant="outline" onClick={avancar}>
                   Pular por agora
                 </Button>
-                <Button variant="outline" asChild>
-                  <Link href="/agentes?modelo=clinica">
-                    Usar modelo pronto
-                  </Link>
-                </Button>
                 <Button asChild>
                   <Link href="/agentes">
                     Configurar agente

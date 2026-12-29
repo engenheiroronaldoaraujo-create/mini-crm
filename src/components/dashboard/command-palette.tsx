@@ -36,9 +36,9 @@ const ACOES_RAPIDAS: Acao[] = [
     descricao: "Validar WhatsApp, IA, voz e SIP",
   },
   {
-    href: "/agentes?modelo=clinica",
-    rotulo: "Criar agente com modelo pronto",
-    descricao: "Começar a partir de um template de segmento",
+    href: "/agentes",
+    rotulo: "Criar agente de IA",
+    descricao: "Escrever o prompt manual do agente",
   },
 ]
 

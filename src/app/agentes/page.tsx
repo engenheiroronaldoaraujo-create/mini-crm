@@ -1,12 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   AlertCircle,
-  ArrowLeft,
-  ArrowRight,
   Bot,
   BookOpen,
   Check,
@@ -17,7 +15,6 @@ import {
   Pencil,
   Plus,
   Power,
-  Sparkles,
   Trash2,
   XCircle,
 } from "lucide-react"
@@ -31,7 +28,6 @@ import { useAgentes, useConhecimento, useVersoes } from "@/hooks/use-agentes"
 import { useEquipe } from "@/hooks/use-equipe"
 import { usePlano } from "@/hooks/use-plano"
 import { useToast } from "@/hooks/use-toast"
-import { PRESETS_SEGMENTO, aplicarPreset, type PresetSegmento } from "@/lib/presets/segmentos"
 import type { StatusOnboarding } from "@/lib/onboarding"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -130,73 +126,20 @@ export default function AgentesPage() {
   const [form, setForm] = useState<FormAgente>(FORM_VAZIO)
   const [versoesAberta, setVersoesAberta] = useState(false)
   const [conhecimentoAberta, setConhecimentoAberta] = useState(false)
-  const [passoNovo, setPassoNovo] = useState<0 | 1 | 2>(0)
-  const [presetSel, setPresetSel] = useState<PresetSegmento | null>(null)
-  const [conhecimentoPreset, setConhecimentoPreset] = useState<
-    Array<{ titulo: string; conteudo: string }>
-  >([])
   const [mensagensSimulacao, setMensagensSimulacao] = useState("")
   const [erros, setErros] = useState<Record<string, string>>({})
-  const [segmentoEmpresa, setSegmentoEmpresa] = useState("")
-  const [nomeAssistente, setNomeAssistente] = useState("")
 
   const [agenteSim, setAgenteSim] = useState<Agente | null>(null)
   const [turnosSim, setTurnosSim] = useState<TurnoSimulacao[]>([])
   const [simulando, setSimulando] = useState(false)
   const [agenteAtivar, setAgenteAtivar] = useState<Agente | null>(null)
 
-  useEffect(() => {
-    let ativo = true
-    const param = new URLSearchParams(window.location.search).get("modelo")
-    const presetInicial = PRESETS_SEGMENTO.find((item) => item.id === param)
-    fetch("/api/onboarding/status", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: StatusOnboarding | null) => {
-        if (!ativo) return
-        const descricao = d?.companySegment ?? ""
-        setSegmentoEmpresa(descricao)
-        if (presetInicial) {
-          abrirNovo()
-          escolherPreset(presetInicial, "", descricao)
-        }
-      })
-      .catch(() => undefined)
-    return () => {
-      ativo = false
-    }
-  }, [])
-
   function abrirNovo() {
     setForm(FORM_VAZIO)
     setAgenteSel(null)
-    setPassoNovo(0)
-    setPresetSel(null)
-    setConhecimentoPreset([])
     setMensagensSimulacao("")
-    setNomeAssistente("")
     setErros({})
     setDialogo("novo")
-  }
-
-  function escolherPreset(
-    preset: PresetSegmento,
-    nome = nomeAssistente,
-    descricaoEmpresa = segmentoEmpresa
-  ) {
-    const aplicado = aplicarPreset(preset, nome, descricaoEmpresa)
-    setPresetSel(preset)
-    setForm((atual) => ({
-      ...atual,
-      nome: aplicado.nome,
-      system_prompt: aplicado.prompt,
-      horario_inicio: aplicado.horarioInicio,
-      horario_fim: aplicado.horarioFim,
-      canais: ["whatsapp"],
-    }))
-    setConhecimentoPreset(aplicado.conhecimento)
-    setMensagensSimulacao(aplicado.mensagensTeste.join("\n"))
-    setErros({})
-    setPassoNovo(1)
   }
 
   function abrirConfig(agente: Agente) {
@@ -287,11 +230,6 @@ export default function AgentesPage() {
     const novosErros = validarFormulario()
     setErros(novosErros)
     if (Object.keys(novosErros).length > 0) {
-      if (dialogo === "novo") {
-        const etapa1 = ["nome", "modelo", "system_prompt", "temperatura", "canais"]
-        if (etapa1.some((chave) => novosErros[chave])) setPassoNovo(1)
-        else setPassoNovo(2)
-      }
       toast({
         title: "Revise os campos destacados",
         variant: "destructive",
@@ -319,7 +257,6 @@ export default function AgentesPage() {
           voice_reply_mode: form.voice_reply_mode,
           voice_name: form.voice_name || null,
           voice_speed: Math.min(2, Math.max(0.5, Number(form.voice_speed || 1))),
-          conhecimento: conhecimentoPreset,
         },
         {
           onSuccess: () => {
@@ -552,10 +489,7 @@ export default function AgentesPage() {
                     onClick={() => {
                       setAgenteSim(agente)
                       setTurnosSim([])
-                      setMensagensSimulacao(
-                        presetSel?.mensagensTeste.join("\n") ||
-                          "Olá, gostaria de saber como vocês podem me ajudar\nQuero falar com uma pessoa"
-                      )
+                      setMensagensSimulacao("")
                     }}
                   >
                     <FlaskConical className="mr-1 h-3 w-3" />
@@ -626,93 +560,13 @@ export default function AgentesPage() {
             </DialogTitle>
             <DialogDescription>
               {dialogo === "novo"
-                ? "Comece com um modelo pronto ou escreva do zero. O agente nasce pausado até você testar."
+                ? "Escreva o prompt manual com todas as regras, oferta, perguntas e informações do atendimento. O agente nasce pausado até você testar."
                 : "O prompt fica versionado; alterações de prompt geram nova versão."}
             </DialogDescription>
           </DialogHeader>
 
-          {dialogo === "novo" && (
-            <div className="flex flex-wrap gap-2">
-              {(["Modelo pronto", "Comportamento", "Canais e limites"] as const).map(
-                (rotulo, indice) => (
-                  <button
-                    key={rotulo}
-                    type="button"
-                    onClick={() => setPassoNovo(indice as 0 | 1 | 2)}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                      passoNovo === indice
-                        ? "bg-primary text-white"
-                        : "border border-slate-200 bg-white text-slate-600"
-                    }`}
-                  >
-                    {indice + 1}. {rotulo}
-                  </button>
-                )
-              )}
-            </div>
-          )}
-
-          {dialogo === "novo" && passoNovo === 0 && (
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <Label className="text-xs">Nome da assistente/agente</Label>
-                <Input
-                  value={nomeAssistente}
-                  onChange={(e) => setNomeAssistente(e.target.value)}
-                  placeholder="Ex.: Sofia, Luana, Ana..."
-                />
-                <p className="text-[11px] text-slate-500">
-                  É o nome que a IA usa para se apresentar e que aparece no
-                  prompt. Se deixar em branco, usamos a sugestão do modelo
-                  escolhido — nunca "Fluana".
-                </p>
-              </div>
-              <p className="text-sm text-slate-600">
-                Escolha um ponto de partida para não começar com a página em branco.
-                Você pode editar tudo depois.
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {PRESETS_SEGMENTO.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => escolherPreset(preset)}
-                    className="rounded-xl border border-slate-200 p-3 text-left transition hover:border-primary hover:bg-primary/5"
-                  >
-                    <p className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-                      <Sparkles className="h-3.5 w-3.5 text-primary" />
-                      {preset.rotulo}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">{preset.descricao}</p>
-                  </button>
-                ))}
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setPresetSel(null)
-                  setConhecimentoPreset([])
-                  setPassoNovo(1)
-                }}
-              >
-                Começar em branco
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-              {conhecimentoPreset.length > 0 && (
-                <p className="flex items-center gap-1.5 text-xs text-emerald-700">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Modelo selecionado: {presetSel?.rotulo} · {conhecimentoPreset.length} itens
-                  de base serão criados junto com o agente.
-                </p>
-              )}
-            </div>
-          )}
-
-          {(dialogo === "config" || passoNovo > 0) && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(dialogo === "config" || passoNovo === 1) && (
-                <>
+          <div className="grid gap-3 sm:grid-cols-2">
+              <>
                   <div className="space-y-1">
                     <Label className="text-xs">Nome *</Label>
                     <Input
@@ -783,16 +637,10 @@ export default function AgentesPage() {
                           setForm({ ...form, system_prompt: evento.target.value })
                           setErros((e) => ({ ...e, system_prompt: "" }))
                         }}
-                        placeholder="Você é a Sofia, SDR da..."
+                        placeholder="Escreva aqui todas as instruções do atendimento..."
                         className="min-h-[160px]"
                       />
                       {erros.system_prompt && <ErroCampo mensagem={erros.system_prompt} />}
-                      {conhecimentoPreset.length > 0 && (
-                        <p className="text-[11px] text-slate-500">
-                          Base incluída no modelo:{" "}
-                          {conhecimentoPreset.map((item) => item.titulo).join(" · ")}
-                        </p>
-                      )}
                     </div>
                   )}
                   <div className="space-y-1">
@@ -830,11 +678,9 @@ export default function AgentesPage() {
                     </div>
                     {erros.canais && <ErroCampo mensagem={erros.canais} />}
                   </div>
-                </>
-              )}
+              </>
 
-              {(dialogo === "config" || passoNovo === 2) && (
-                <>
+              <>
                   <div className="space-y-1">
                     <Label className="text-xs">Horário início</Label>
                     <Input
@@ -968,38 +814,16 @@ export default function AgentesPage() {
                       )}
                     </div>
                   )}
-                </>
-              )}
-            </div>
-          )}
+              </>
+          </div>
 
           <DialogFooter className="flex-wrap gap-2">
             <Button variant="outline" onClick={() => setDialogo(null)}>
               Cancelar
             </Button>
-            {dialogo === "novo" && passoNovo > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setPassoNovo((passoNovo - 1) as 0 | 1 | 2)}
-              >
-                <ArrowLeft className="mr-1 h-4 w-4" />
-                Voltar
-              </Button>
-            )}
-            {dialogo === "novo" && passoNovo < 2 ? (
-              <Button
-                type="button"
-                onClick={() => setPassoNovo((passoNovo + 1) as 1 | 2)}
-              >
-                Continuar
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            ) : (
-              <Button onClick={salvar} disabled={criar.isPending || atualizarConfig.isPending}>
-                {dialogo === "novo" ? "Criar agente (pausado)" : "Salvar"}
-              </Button>
-            )}
+            <Button onClick={salvar} disabled={criar.isPending || atualizarConfig.isPending}>
+              {dialogo === "novo" ? "Criar agente (pausado)" : "Salvar"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
