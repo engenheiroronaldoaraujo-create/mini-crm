@@ -109,10 +109,14 @@ workspace clica em **"Conectar por QR Code"**. O endpoint autenticado
      `arquivo`) sem download nem transcrição.
    - Contatos `@lid` (identificador interno do WhatsApp, que não é telefone)
      são resolvidos para o número real quando possível (campo alternativo da
-     mensagem, lead existente com `whatsapp_lid` ou `/chat/whatsappNumbers`).
-     Se não houver telefone visível, o chat é ignorado (`chatsIgnorados`) em
-     vez de virar conversa com um número fora do padrão; conversas @lid
-     importadas anteriormente sem lead/mensagens ao vivo são removidas.
+     mensagem, lead existente com `whatsapp_lid` ou `/chat/whatsappNumbers`)
+     e a busca de mensagens usa `remoteJid` + `remoteJidAlt`, cobrindo tanto
+     registros antigos gravados só com LID quanto os novos com telefone.
+     Quando o telefone não é visível, o histórico é importado mesmo assim,
+     agrupado num lead "Contato WhatsApp" com `whatsapp_lid`; a interface
+     exibe "Número não visível (WhatsApp)" em vez do identificador interno.
+     Conversas @lid importadas antes sem lead são reaproveitadas/removidas
+     para não duplicar.
    - Tudo é gravado com `conversation_messages.importada = true`, então os
      triggers de handoff/opt-out e de eventos de lead (`first_response`,
      `lead_replied`) não disparam, e o webhook não responde com IA nem agenda

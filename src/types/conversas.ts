@@ -19,6 +19,7 @@ export interface Conversa {
     name: string
     company: string | null
     phone: string | null
+    whatsapp_lid?: string | null
     status: string
     value: number
     source?: string | null

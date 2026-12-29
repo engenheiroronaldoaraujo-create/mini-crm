@@ -212,8 +212,10 @@ async function coletarMensagensDoChat(
       const msg = extrairMensagemHistorico(registro, remoteJid)
       if (!msg) continue
       // A Evolution pode ignorar o filtro `where` em algumas versões:
-      // nunca importa mensagens de outra conversa neste chat.
-      if (msg.remoteJid !== remoteJid) continue
+      // nunca importa mensagens de outra conversa neste chat. Aceita a
+      // mensagem quando o chat aparece como JID principal ou alternativo
+      // (ex.: chat @lid com mensagem gravada em @s.whatsapp.net + remoteJidAlt).
+      if (msg.remoteJid !== remoteJid && msg.remoteJidAlt !== remoteJid) continue
       if (vistos.has(msg.messageId)) continue
       if (mensagens.length >= limiteMensagens) {
         truncado = true
@@ -235,16 +237,54 @@ async function coletarMensagensDoChat(
   return { mensagens, truncado }
 }
 
+async function criarLeadLid(
+  deps: DependenciasSync,
+  lid: string,
+  pushName: string | null
+): Promise<string | null> {
+  const { supabase, workspaceId } = deps
+  const { data: workspace } = await supabase
+    .from("workspaces")
+    .select("owner_id")
+    .eq("id", workspaceId)
+    .maybeSingle()
+  if (!workspace?.owner_id) return null
+  const { data: criado, error } = await supabase
+    .from("leads")
+    .insert({
+      user_id: workspace.owner_id,
+      workspace_id: workspaceId,
+      name: pushName?.trim() || "Contato WhatsApp",
+      email: `${lid}@whatsapp.local`,
+      phone: "",
+      company: "",
+      role: "",
+      whatsapp_lid: lid,
+      contact_confirmed: false,
+      source: "WhatsApp",
+      status: "new",
+      observacao: `Contato WhatsApp @lid importado do histórico (${lid}).`,
+    })
+    .select("id")
+    .single()
+  if (error || !criado) return null
+  return criado.id
+}
+
 async function garantirConversa(
   deps: DependenciasSync,
   contato: string,
   ehLid: boolean,
   telefoneAlternativo: string | null,
-  mensagens: MensagemHistorico[]
+  mensagens: MensagemHistorico[],
+  pushName: string | null
 ): Promise<{ conversa: ConversaEncontrada; criada: boolean }> {
   const { supabase, workspaceId, instancia } = deps
   const existente = await acharConversa(deps, contato, ehLid)
-  const leadId = await acharLead(deps, contato, ehLid, telefoneAlternativo)
+  let leadId = await acharLead(deps, contato, ehLid, telefoneAlternativo)
+  if (ehLid && !leadId) {
+    leadId = await criarLeadLid(deps, contato, pushName)
+  }
 
   if (existente) {
     if (leadId && !existente.lead_id) {
@@ -287,10 +327,17 @@ async function garantirConversa(
   throw new Error(mensagemErro(error, "Falha ao criar a conversa."))
 }
 
+function digitosLidDeJid(jid: string | null | undefined): string | null {
+  if (!jid || !jid.toLowerCase().endsWith("@lid")) return null
+  const digitos = jid.split("@")[0].split(":")[0].replace(/\D/g, "")
+  return digitos || null
+}
+
 async function sincronizarChat(
   deps: DependenciasSync,
   remoteJid: string,
-  limiteMensagens: number
+  limiteMensagens: number,
+  pushNameChat: string | null
 ): Promise<{
   criada: boolean
   importadas: number
@@ -305,10 +352,8 @@ async function sincronizarChat(
     limiteMensagens
   )
   if (!mensagens.length) {
-    if (remoteJid.toLowerCase().endsWith("@lid")) {
-      const lid = remoteJid.split("@")[0].split(":")[0].replace(/\D/g, "")
-      if (lid) await removerConversaImportadaLid(deps, lid)
-    }
+    const lid = digitosLidDeJid(remoteJid)
+    if (lid) await removerConversaImportadaLid(deps, lid)
     return {
       criada: false,
       importadas: 0,
@@ -319,42 +364,60 @@ async function sincronizarChat(
   }
 
   const primeira = mensagens[0]
-  let contato = primeira.contato
-  let ehLid = primeira.ehLid
-  let telefoneAlternativo =
-    mensagens.find((msg) => msg.telefoneAlternativo)?.telefoneAlternativo ?? null
-
-  if (ehLid) {
-    // Contatos @lid não têm telefone visível. Tenta descobrir o PN real para
-    // a conversa ficar com número padrão; se não houver, ignora o histórico
-    // desse chat em vez de importar um identificador interno como se fosse
-    // telefone.
-    const telefoneResolvido =
-      telefoneAlternativo ??
-      (await resolverTelefoneLidEvolution(instancia, remoteJid)) ??
-      (await telefoneDeLeadLid(deps, contato))
-    if (!telefoneResolvido) {
-      await removerConversaImportadaLid(deps, contato)
-      return {
-        criada: false,
-        importadas: 0,
-        ignoradas: 0,
-        truncado,
-        ignorado: true,
-      }
-    }
-    await removerConversaImportadaLid(deps, contato)
-    contato = telefoneResolvido
-    ehLid = false
-    telefoneAlternativo = telefoneResolvido
+  const lids = new Set<string>()
+  const lidDoChat = digitosLidDeJid(remoteJid)
+  if (lidDoChat) lids.add(lidDoChat)
+  for (const msg of mensagens) {
+    if (msg.ehLid) lids.add(msg.contato)
+    const lidAlt = digitosLidDeJid(msg.remoteJidAlt)
+    if (lidAlt) lids.add(lidAlt)
   }
 
+  // Se alguma mensagem já está gravada com o JID de telefone real, a conversa
+  // é do telefone; mensagens antigas do mesmo chat guardadas só com @lid são
+  // agrupadas nela.
+  const mensagemComTelefone = mensagens.find(
+    (msg) => !msg.ehLid && msg.contato.length >= 10 && msg.contato.length <= 15
+  )
+  let contato = mensagemComTelefone?.contato ?? primeira.contato
+  let ehLid = !mensagemComTelefone && primeira.ehLid
+  let telefoneAlternativo =
+    mensagemComTelefone?.contato ??
+    mensagens.find((msg) => msg.telefoneAlternativo)?.telefoneAlternativo ??
+    null
+
+  if (ehLid && !telefoneAlternativo) {
+    const lidJid = lidDoChat
+      ? remoteJid
+      : lids.size
+        ? `${[...lids][0]}@lid`
+        : null
+    telefoneAlternativo =
+      (lidJid ? await resolverTelefoneLidEvolution(instancia, lidJid) : null) ??
+      (await telefoneDeLeadLid(deps, contato))
+  }
+  if (ehLid && telefoneAlternativo) {
+    contato = telefoneAlternativo
+    ehLid = false
+  }
+
+  if (!ehLid) {
+    // Se o número real foi resolvido, remove conversas antigas criadas com o
+    // LID como contato para não duplicar.
+    for (const lid of lids) {
+      await removerConversaImportadaLid(deps, lid)
+    }
+  }
+
+  const pushName =
+    pushNameChat ?? mensagens.find((msg) => msg.pushName)?.pushName ?? null
   const { conversa, criada } = await garantirConversa(
     deps,
     contato,
     ehLid,
     telefoneAlternativo,
-    mensagens
+    mensagens,
+    pushName
   )
 
   let importadas = 0
@@ -457,7 +520,8 @@ export async function sincronizarHistoricoWhatsApp(params: {
         const resultado = await sincronizarChat(
           deps,
           chat.remoteJid,
-          limiteMensagens
+          limiteMensagens,
+          chat.pushName
         )
         resumo.chatsProcessados++
         if (resultado.ignorado) resumo.chatsIgnorados++

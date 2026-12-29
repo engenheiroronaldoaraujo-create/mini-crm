@@ -659,7 +659,10 @@ export async function buscarMensagensEvolution(
 ): Promise<unknown> {
   const enc = encodeURIComponent(instancia)
   const resultado = await postarEvolution(`/chat/findMessages/${enc}`, {
-    where: { key: { remoteJid } },
+    // Versões recentes da Evolution aceitam remoteJidAlt no OR do filtro;
+    // isso encontra mensagens guardadas com o JID de telefone e o LID no
+    // campo alternativo (ou vice-versa). Versões antigas ignoram o campo.
+    where: { key: { remoteJid, remoteJidAlt: remoteJid } },
     page: pagina,
     offset: tamanhoPagina,
     limit: tamanhoPagina,

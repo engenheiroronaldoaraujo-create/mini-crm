@@ -15,6 +15,7 @@ export type TipoMensagemHistorico =
 export interface MensagemHistorico {
   messageId: string
   remoteJid: string
+  remoteJidAlt: string | null
   contato: string
   ehLid: boolean
   ehGrupo: boolean
@@ -306,9 +307,13 @@ export function extrairMensagemHistorico(
     null
   const statusNormalizado = normalizarStatus(statusBruto)
 
+  const remoteJidAlt =
+    jidValido(chave.remoteJidAlt) ?? jidValido(base.remoteJidAlt) ?? null
+
   return {
     messageId,
     remoteJid,
+    remoteJidAlt,
     contato,
     ehLid: dominio?.toLowerCase() === "lid",
     ehGrupo: remoteJid.toLowerCase().endsWith("@g.us"),

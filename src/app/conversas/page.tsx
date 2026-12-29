@@ -20,6 +20,7 @@ import {
   CANAL_LABEL,
   STATUS_CONVERSA_LABEL,
   type CanalConversa,
+  type Conversa,
   type StatusConversa,
 } from "@/types/conversas"
 import { Button } from "@/components/ui/button"
@@ -42,7 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
-import { formatBRL } from "@/lib/utils"
+import { formatBRL, formatPhone } from "@/lib/utils"
 
 type FiltroResponsavel = "todos" | "meus" | "ia"
 
@@ -135,6 +136,21 @@ export default function ConversasPage() {
     responsavelFiltro,
     usuario?.id,
   ])
+
+  const contatoExibicao = (conversa: Conversa) => {
+    const lead = conversa.leads
+    if (lead?.whatsapp_lid && lead.whatsapp_lid === conversa.contato) {
+      const telefone = lead.phone?.replace(/\D/g, "") ?? ""
+      return telefone.length >= 10
+        ? formatPhone(telefone)
+        : "Número não visível (WhatsApp)"
+    }
+    return conversa.contato
+  }
+
+  const nomeExibicao = (conversa: Conversa) =>
+    conversa.leads?.name ??
+    (conversa.contato.length >= 14 ? "Contato WhatsApp" : conversa.contato)
 
   const selecionada = conversas.find((conversa) => conversa.id === selecionadaId) ?? null
   const minhaConversa = selecionada?.responsavel === usuario?.id
@@ -269,7 +285,7 @@ export default function ConversasPage() {
             </p>
           )}
           {filtradas.map((conversa) => {
-            const nome = conversa.leads?.name ?? conversa.contato
+            const nome = nomeExibicao(conversa)
             const ativa = conversa.id === selecionadaId
             const esperando = conversa.status === "pendente"
             return (
@@ -315,7 +331,7 @@ export default function ConversasPage() {
                       Humano
                     </Badge>
                   )}
-                  <span className="truncate">{conversa.contato}</span>
+                  <span className="truncate">{contatoExibicao(conversa)}</span>
                   {esperando && (
                     <span className="ml-auto shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
                       Aguardando
@@ -355,10 +371,10 @@ export default function ConversasPage() {
               </Button>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold text-slate-900">
-                  {selecionada.leads?.name ?? selecionada.contato}
+                  {nomeExibicao(selecionada)}
                 </p>
                 <p className="truncate text-xs text-slate-500">
-                  {selecionada.contato} · {CANAL_LABEL[selecionada.canal]}
+                  {contatoExibicao(selecionada)} · {CANAL_LABEL[selecionada.canal]}
                   {selecionada.instancia
                     ? ` · ${rotuloInstancia(selecionada.instancia)}`
                     : ""}
