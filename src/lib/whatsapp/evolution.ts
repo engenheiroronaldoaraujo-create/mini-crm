@@ -1,4 +1,5 @@
 import { obterSegredoWebhookWhatsapp } from "@/lib/server/whatsapp"
+import { listarChatsNormalizados } from "@/lib/whatsapp/history"
 
 const EVOLUTION_URL = process.env.EVOLUTION_URL
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY
@@ -43,6 +44,10 @@ export async function criarInstanciaEvolution(instancia: string): Promise<void> 
       token: EVOLUTION_API_KEY,
       qrcode: true,
       integration: "WHATSAPP-BAILEYS",
+      // O CRM puxa o histórico sob demanda via /api/whatsapp/sync; desligar o
+      // sync nativo evita que mensagens antigas cheguem como MESSAGES_UPSERT e
+      // disparem respostas da IA.
+      syncFullHistory: false,
     }),
     signal: AbortSignal.timeout(25000),
   })
@@ -469,4 +474,94 @@ export async function enviarAudioWhatsApp(
     )
   }
   return retorno?.key?.id || retorno?.messageId || crypto.randomUUID()
+}
+
+async function postarEvolution(
+  caminho: string,
+  corpo: unknown,
+  timeoutMs = 30000
+): Promise<{ ok: boolean; status: number; corpo: unknown; erro: string | null }> {
+  if (!EVOLUTION_URL || !EVOLUTION_API_KEY) {
+    throw new Error("Evolution API não configurada no servidor.")
+  }
+  try {
+    const resposta = await fetch(`${baseEvolution()}${caminho}`, {
+      method: "POST",
+      headers: headersEvolution(),
+      body: JSON.stringify(corpo ?? {}),
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    const corpoResposta = await resposta.json().catch(() => null)
+    if (resposta.ok) {
+      return { ok: true, status: resposta.status, corpo: corpoResposta, erro: null }
+    }
+    const erro =
+      (corpoResposta as any)?.response?.message ||
+      (corpoResposta as any)?.message ||
+      `Evolution retornou ${resposta.status}.`
+    return {
+      ok: false,
+      status: resposta.status,
+      corpo: corpoResposta,
+      erro: typeof erro === "string" ? erro : `Evolution retornou ${resposta.status}.`,
+    }
+  } catch (erro) {
+    return {
+      ok: false,
+      status: 0,
+      corpo: null,
+      erro:
+        erro instanceof Error && erro.name === "TimeoutError"
+          ? "A Evolution demorou demais para responder."
+          : "Não foi possível conectar à Evolution API.",
+    }
+  }
+}
+
+/**
+ * Lista chats da instância para sincronização de histórico.
+ * Usa /chat/findChats e cai para /chat/findContacts quando a versão da
+ * Evolution não devolve chats (ou o endpoint falha).
+ */
+export async function buscarChatsEvolution(
+  instancia: string
+): Promise<{ payload: unknown; fonte: "chats" | "contatos" }> {
+  const enc = encodeURIComponent(instancia)
+  const chats = await postarEvolution(`/chat/findChats/${enc}`, { where: {} })
+  if (chats.ok && listarChatsNormalizados(chats.corpo).length > 0) {
+    return { payload: chats.corpo, fonte: "chats" }
+  }
+  const contatos = await postarEvolution(`/chat/findContacts/${enc}`, { where: {} })
+  if (contatos.ok && listarChatsNormalizados(contatos.corpo).length > 0) {
+    return { payload: contatos.corpo, fonte: "contatos" }
+  }
+  if (contatos.ok) {
+    return { payload: contatos.corpo, fonte: "contatos" }
+  }
+  if (chats.ok) {
+    return { payload: chats.corpo, fonte: "chats" }
+  }
+  throw new Error(
+    chats.erro || contatos.erro || "Não foi possível listar os chats da instância."
+  )
+}
+
+/** Busca uma página de mensagens de um chat na Evolution. */
+export async function buscarMensagensEvolution(
+  instancia: string,
+  remoteJid: string,
+  pagina: number,
+  tamanhoPagina: number
+): Promise<unknown> {
+  const enc = encodeURIComponent(instancia)
+  const resultado = await postarEvolution(`/chat/findMessages/${enc}`, {
+    where: { key: { remoteJid } },
+    page: pagina,
+    offset: tamanhoPagina,
+    limit: tamanhoPagina,
+  })
+  if (!resultado.ok) {
+    throw new Error(resultado.erro || "Falha ao buscar mensagens na Evolution.")
+  }
+  return resultado.corpo
 }

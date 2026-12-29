@@ -536,6 +536,7 @@ export type Database = {
           transcription_confidence: number | null
           delivery_status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
           delivery_error: string | null
+          importada: boolean
           updated_at: string
           created_at: string
         }
@@ -557,6 +558,7 @@ export type Database = {
           transcription_confidence?: number | null
           delivery_status?: 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
           delivery_error?: string | null
+          importada?: boolean
           updated_at?: string
           created_at?: string
         }
@@ -578,6 +580,7 @@ export type Database = {
           transcription_confidence?: number | null
           delivery_status?: 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
           delivery_error?: string | null
+          importada?: boolean
           updated_at?: string
           created_at?: string
         }
@@ -1179,6 +1182,7 @@ export type Database = {
           webhook_configured: boolean
           connected_at: string | null
           qr_generated_at: string | null
+          history_synced_at: string | null
           created_at: string
           updated_at: string
         }
@@ -1194,6 +1198,7 @@ export type Database = {
           webhook_configured?: boolean
           connected_at?: string | null
           qr_generated_at?: string | null
+          history_synced_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -1209,6 +1214,7 @@ export type Database = {
           webhook_configured?: boolean
           connected_at?: string | null
           qr_generated_at?: string | null
+          history_synced_at?: string | null
           created_at?: string
           updated_at?: string
         }

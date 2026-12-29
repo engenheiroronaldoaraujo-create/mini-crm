@@ -28,6 +28,7 @@ export interface InstanciaWhatsAppUI {
   connection_status?: string | null
   phone_number?: string | null
   webhook_configured?: boolean | null
+  history_synced_at?: string | null
   created_at: string
 }
 
@@ -58,6 +59,7 @@ export function WhatsAppQrConnect({
   const [erroWebhook, setErroWebhook] = useState<string | null>(null)
   const [qr, setQr] = useState<QrState | null>(null)
   const [restante, setRestante] = useState(0)
+  const [sincronizando, setSincronizando] = useState<string | null>(null)
   const qrRef = useRef<QrState | null>(null)
   qrRef.current = qr
 
@@ -66,6 +68,80 @@ export function WhatsAppQrConnect({
     setRotulo("")
     onChanged()
   }, [onChanged])
+
+  const sincronizar = useCallback(
+    async (instancia: string, opcoes?: { automatico?: boolean }) => {
+      if (!instancia) return
+      setSincronizando(instancia)
+      if (opcoes?.automatico) {
+        toast({
+          title: "Sincronizando histórico do WhatsApp…",
+          description: "Importando conversas e mensagens já existentes na Evolution.",
+        })
+      }
+      try {
+        let pagina = 0
+        let conversasCriadas = 0
+        let mensagensImportadas = 0
+        let mensagensIgnoradas = 0
+        let erros = 0
+        let truncado = false
+        let totalChats = 0
+        // Cada página processa um lote de chats para caber no tempo da função
+        // serverless; o laço continua até cobrir todas as conversas.
+        for (let rodada = 0; rodada < 200; rodada++) {
+          const resposta = await fetch("/api/whatsapp/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ instancia, paginaChats: pagina }),
+          })
+          const corpo = await resposta.json().catch(() => null)
+          if (!resposta.ok) {
+            throw new Error(corpo?.erro || "Falha ao sincronizar o histórico.")
+          }
+          totalChats = corpo?.chatsEncontrados ?? totalChats
+          conversasCriadas += corpo?.conversasCriadas ?? 0
+          mensagensImportadas += corpo?.mensagensImportadas ?? 0
+          mensagensIgnoradas += corpo?.mensagensIgnoradas ?? 0
+          if (corpo?.truncado) truncado = true
+          erros += Array.isArray(corpo?.erros) ? corpo.erros.length : 0
+          if (!corpo?.temMaisChats) break
+          pagina++
+          toast({
+            title: "Sincronizando histórico do WhatsApp…",
+            description: `Lote ${pagina + 1} · ${totalChats} conversa(s) encontrada(s)`,
+          })
+        }
+        const partes = [
+          `${conversasCriadas} conversa(s) nova(s)`,
+          `${mensagensImportadas} mensagem(ns) importada(s)`,
+        ]
+        if (mensagensIgnoradas) {
+          partes.push(`${mensagensIgnoradas} já estavam no CRM`)
+        }
+        if (truncado) {
+          partes.push("algumas conversas atingiram o limite de mensagens por chat")
+        }
+        if (erros) {
+          partes.push(`${erros} conversa(s) com erro`)
+        }
+        toast({
+          title: "Histórico sincronizado",
+          description: partes.join(" · "),
+        })
+        onChanged()
+      } catch (e: any) {
+        toast({
+          title: "Erro ao sincronizar histórico",
+          description: e?.message || "Tente novamente.",
+          variant: "destructive",
+        })
+      } finally {
+        setSincronizando(null)
+      }
+    },
+    [toast, onChanged]
+  )
 
   async function iniciar(instanciaExistente?: string) {
     setCarregando(true)
@@ -142,23 +218,25 @@ export function WhatsAppQrConnect({
             variant: corpo.webhookErro ? "destructive" : "default",
           })
           finalizar()
+          void sincronizar(atual.instancia, { automatico: true })
         }
       } catch {
         // mantém tentativa no próximo ciclo
       }
     }, 4000)
     return () => clearInterval(timer)
-  }, [qr, finalizar])
+  }, [qr, finalizar, sincronizar])
 
   async function vincularManual() {
     setCarregando(true)
+    const instanciaVinculada = manualInstancia.trim()
     try {
       const resposta = await fetch("/api/whatsapp/connect", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           acao: "vincular",
-          instancia: manualInstancia.trim(),
+          instancia: instanciaVinculada,
           rotulo: manualRotulo.trim() || undefined,
         }),
       })
@@ -177,6 +255,9 @@ export function WhatsAppQrConnect({
       setManualInstancia("")
       setManualRotulo("")
       onChanged()
+      if (corpo.connected) {
+        void sincronizar(instanciaVinculada, { automatico: true })
+      }
     } catch (e: any) {
       toast({
         title: "Erro ao vincular instância",
@@ -251,7 +332,9 @@ export function WhatsAppQrConnect({
         <p className="text-xs text-muted-foreground">
           Conecte o número do cliente escaneando o QR Code com o WhatsApp. A
           instância e o webhook de mensagens são criados automaticamente — não
-          é preciso copiar nomes nem configurar webhook na Evolution.
+          é preciso copiar nomes nem configurar webhook na Evolution. Ao conectar
+          (ou vincular uma instância existente), o histórico de conversas e
+          mensagens é sincronizado automaticamente, sem disparar respostas da IA.
         </p>
 
         {podeGerenciar && !qr && (
@@ -381,6 +464,17 @@ export function WhatsAppQrConnect({
                     {item.phone_number ? formatPhone(item.phone_number) : item.instancia} ·{" "}
                     {item.modo === "official" ? "Cloud API oficial" : "piloto controlado"}
                   </p>
+                  {item.history_synced_at && (
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      Histórico sincronizado em{" "}
+                      {new Date(item.history_synced_at).toLocaleString("pt-BR", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  )}
                 </div>
                 <StatusLabel tone={conectado ? "success" : "warning"}>
                   {conectado ? "Conectado" : "Aguardando QR"}
@@ -410,6 +504,23 @@ export function WhatsAppQrConnect({
                         onClick={() => registrarWebhook(item.instancia)}
                       >
                         Registrar webhook
+                      </Button>
+                    )}
+                    {conectado && item.modo !== "official" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={carregando || sincronizando === item.instancia}
+                        onClick={() => sincronizar(item.instancia)}
+                      >
+                        {sincronizando === item.instancia ? (
+                          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                        )}
+                        {sincronizando === item.instancia
+                          ? "Sincronizando..."
+                          : "Sincronizar histórico"}
                       </Button>
                     )}
                     <Button

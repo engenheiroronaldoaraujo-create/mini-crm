@@ -173,7 +173,7 @@ Acesse [http://localhost:3000](http://localhost:3000) no seu navegador.
 - ✅ **Calendário comercial:** agendamento manual e pela IA, responsável por especialista, confirmação, realizado, no-show, reagendamento e link de reunião
 - ✅ **Implantação e saúde:** checklist do piloto, vínculo de instâncias WhatsApp por workspace, diagnóstico de integrações, franquias de IA/voz/mensagens e política de gravação
 - ✅ **Resumo inteligente:** resumo, próxima ação e dados de qualificação extraídos das conversas
-- ✅ **WhatsApp (Evolution):** central de conversas com realtime, status de entrega, handoff para humano e opt-out centralizado
+- ✅ **WhatsApp (Evolution):** central de conversas com realtime, status de entrega, handoff para humano, opt-out centralizado e sincronização do histórico existente da instância (sem disparar IA)
 - ✅ **Ligações com IA:** agente de voz (Asterisk + Gemini Live) com gravação, transcrição, qualificação do lead e base de conhecimento do agente
 - ✅ **Agentes de IA configuráveis** pela tela `/agentes`, com versões e auditoria das alterações
 - ✅ **IA nativa da plataforma:** proprietário configura provedor, chave criptografada, modelos e teto global em `/plataforma`; workspaces configuram apenas comportamento, canais, agenda e franquias em `/configuracoes`

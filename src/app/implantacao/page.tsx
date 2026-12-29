@@ -54,6 +54,7 @@ interface InstanciaWhatsApp {
   connection_status?: string | null
   phone_number?: string | null
   webhook_configured?: boolean | null
+  history_synced_at?: string | null
   created_at: string
 }
 

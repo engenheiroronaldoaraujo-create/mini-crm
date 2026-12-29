@@ -81,8 +81,9 @@ workspace clica em **"Conectar por QR Code"**. O endpoint autenticado
 `POST/GET/PUT/DELETE /api/whatsapp/connect` executa:
 
 1. `POST /instance/create` na Evolution com `instanceName = fluana-<workspace>-<aleatório>`,
-   `qrcode: true`, `integration: "WHATSAPP-BAILEYS"` (nome único, sem exigir
-   que o cliente o informe).
+   `qrcode: true`, `integration: "WHATSAPP-BAILEYS"` e `syncFullHistory: false`
+   (nome único, sem exigir que o cliente o informe; o histórico é puxado pelo
+   CRM via `/api/whatsapp/sync`, não pelo sync nativo da Evolution).
 2. `POST /webhook/set/{instancia}` com o schema da Evolution v2:
    `{ "webhook": { "enabled": true, "url": "<origem>/api/whatsapp/webhook?secret=...", "headers": { "x-webhook-secret": "..." }, "byEvents": false, "base64": true, "events": ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE"] } }`,
    usando `NEXT_PUBLIC_APP_URL`, `VERCEL_URL` ou a origem da requisição.
@@ -95,7 +96,33 @@ workspace clica em **"Conectar por QR Code"**. O endpoint autenticado
    `GET /instance/connectionState/{instancia}` a cada 4s e renova o QR ao expirar.
 4. Ao connection state `open`, salva `connection_status = 'connected'`,
    `phone_number` e `webhook_configured = true` em `whatsapp_instances`.
-5. **"Desconectar"** chama `DELETE /instance/delete/{instancia}` e remove o vínculo.
+5. **Sincronização de histórico:** ao conectar pelo QR (ou ao vincular uma
+   instância já conectada), o front chama `POST /api/whatsapp/sync` e o
+   backend lista os chats da instância (`/chat/findChats`, com fallback para
+   `/chat/findContacts`) e busca as mensagens de cada conversa
+   (`/chat/findMessages`, paginado). Também há o botão **"Sincronizar
+   histórico"** em cada número conectado.
+   - Importa mensagens de entrada e de saída (`fromMe`), preservando o
+     `created_at` original e fazendo dedupe por `workspace_id + message_id`.
+   - Ignora grupos, status/broadcast, newsletters e mensagens sem conteúdo
+     (protocolo, reação etc.); mídias entram como tipo (`imagem`, `audio`,
+     `arquivo`) sem download nem transcrição.
+   - Tudo é gravado com `conversation_messages.importada = true`, então os
+     triggers de handoff/opt-out e de eventos de lead (`first_response`,
+     `lead_replied`) não disparam, e o webhook não responde com IA nem agenda
+     follow-up. Conversas sem lead vinculado são criadas e vinculadas
+     automaticamente quando há um lead único com o mesmo telefone/LID; não
+     cria leads novos a partir do histórico.
+   - Limites padrão por chamada: 50 chats (`paginaChats` avança os lotes) e
+     2.000 mensagens por chat (ajustáveis em `limiteChats` /
+     `limiteMensagensPorChat` até 500 e 10.000). O front percorre todas as
+     páginas de chats automaticamente; a resposta informa `temMaisChats` e
+     `truncado: true` se alguma conversa passou do limite de mensagens.
+     Rodar novamente continua de forma idempotente.
+   - Requer a migration `20270202000000_whatsapp_history_sync.sql`
+     (`importada` em `conversation_messages` e `history_synced_at` em
+     `whatsapp_instances`).
+6. **"Desconectar"** chama `DELETE /instance/delete/{instancia}` e remove o vínculo.
 
 Requisitos no servidor: `EVOLUTION_URL`, `EVOLUTION_API_KEY`,
 `WHATSAPP_WEBHOOK_SECRET`, `SUPABASE_SERVICE_KEY` e `NEXT_PUBLIC_APP_URL` (ou
@@ -125,3 +152,5 @@ POST /webhook/set/{instancia}
 - Restringir a porta 8080 e colocar HTTPS na Evolution/n8n
 - Migrar para WhatsApp Cloud API oficial antes de produção
 - Mapear contatos `@lid` para o telefone real (hoje viram conversa separada)
+- Importar mídia/transcrever áudios antigos na sincronização de histórico (hoje
+  o histórico guarda apenas tipo e texto/caption)

@@ -405,6 +405,9 @@ export default function ConversasPage() {
               )}
               {mensagens.map((mensagem) => {
                 const minha = mensagem.direcao === "saida"
+                const dataMensagem = new Date(mensagem.created_at)
+                const mesmoDia =
+                  dataMensagem.toDateString() === new Date().toDateString()
                 return (
                   <div
                     key={mensagem.id}
@@ -457,7 +460,12 @@ export default function ConversasPage() {
                           minha ? "text-white/70" : "text-slate-400"
                         }`}
                       >
-                        {new Date(mensagem.created_at).toLocaleTimeString("pt-BR", {
+                        {!mesmoDia &&
+                          `${dataMensagem.toLocaleDateString("pt-BR", {
+                            day: "2-digit",
+                            month: "2-digit",
+                          })} `}
+                        {dataMensagem.toLocaleTimeString("pt-BR", {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}

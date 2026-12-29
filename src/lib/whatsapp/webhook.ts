@@ -68,7 +68,7 @@ function extrairAnuncio(mensagem: Registro): AnuncioReferral | null {
   }
 }
 
-function extrairTextoETipo(mensagem: Registro): {
+export function extrairTextoETipo(mensagem: Registro): {
   texto: string | null
   tipo: MensagemRecebida["tipo"]
 } {

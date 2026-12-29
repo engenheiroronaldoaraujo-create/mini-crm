@@ -268,6 +268,7 @@ export async function PUT(request: Request) {
     contexto.workspaceId,
     instancia
   )
+  let conectado = registro?.connection_status === "connected"
 
   if (corpo.acao === "vincular") {
     if (registro) {
@@ -314,6 +315,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ erro: error.message }, { status: 500 })
     }
     registro = criado
+    conectado = estado === "open"
   } else if (!registro) {
     return NextResponse.json(
       { erro: "Instância não pertence a este workspace." },
@@ -328,7 +330,12 @@ export async function PUT(request: Request) {
       .update({ webhook_configured: true, updated_at: new Date().toISOString() })
       .eq("workspace_id", contexto.workspaceId)
       .eq("instancia", instancia)
-    return NextResponse.json({ ok: true, instancia, webhookConfigurado: true })
+    return NextResponse.json({
+      ok: true,
+      instancia,
+      webhookConfigurado: true,
+      connected: conectado,
+    })
   } catch (erro) {
     // Não usar 502: o gateway do app está saudável; o erro é da configuração
     // do webhook na Evolution e deve aparecer legível para o usuário.
@@ -336,6 +343,7 @@ export async function PUT(request: Request) {
       ok: false,
       instancia,
       webhookConfigurado: false,
+      connected: conectado,
       webhookErro:
         erro instanceof Error ? erro.message : "Falha ao registrar webhook.",
     })
