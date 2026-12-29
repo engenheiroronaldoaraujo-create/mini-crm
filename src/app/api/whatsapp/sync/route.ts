@@ -2,10 +2,7 @@ import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { obterContextoUsuario } from "@/lib/server/workspace"
-import {
-  estadoConexaoEvolution,
-  evolutionConfigurada,
-} from "@/lib/whatsapp/evolution"
+import { evolutionConfigurada } from "@/lib/whatsapp/evolution"
 import {
   LIMITE_CHATS_MAX,
   LIMITE_CHATS_PADRAO,
@@ -94,27 +91,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ erro: "Instância inativa." }, { status: 409 })
   }
 
-  let estado: "open" | "close" | "connecting"
-  try {
-    estado = await estadoConexaoEvolution(instancia)
-  } catch (erro) {
-    return NextResponse.json(
-      {
-        erro:
-          erro instanceof Error
-            ? erro.message
-            : "Falha ao consultar a Evolution.",
-      },
-      { status: 502 }
-    )
-  }
-  if (estado !== "open") {
-    return NextResponse.json(
-      { erro: "Conecte o WhatsApp (QR Code) antes de sincronizar o histórico." },
-      { status: 409 }
-    )
-  }
-
   try {
     const resumo = await sincronizarHistoricoWhatsApp({
       supabase: admin,
@@ -148,6 +124,7 @@ export async function POST(request: Request) {
       historySyncedAt,
     })
   } catch (erro) {
+    console.error("[whatsapp-sync] falha:", erro)
     return NextResponse.json(
       {
         erro:

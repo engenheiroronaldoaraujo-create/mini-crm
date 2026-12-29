@@ -19,6 +19,74 @@ function headersEvolution(): Record<string, string> {
   }
 }
 
+function codigoErroRede(erro: unknown): string {
+  if (!erro || typeof erro !== "object") return ""
+  const registro = erro as { code?: unknown; cause?: unknown }
+  const causa = registro.cause as { code?: unknown } | undefined
+  return String(causa?.code || registro.code || "")
+}
+
+/** Traduz erros de rede do fetch (undici) para mensagens acionáveis. */
+function descreverErroRedeEvolution(erro: unknown): string {
+  const codigo = codigoErroRede(erro)
+  const mensagens: Record<string, string> = {
+    ENOTFOUND: "endereço da Evolution não encontrado (DNS). Verifique EVOLUTION_URL.",
+    EAI_AGAIN: "falha temporária de DNS ao consultar a Evolution. Tente novamente.",
+    ECONNREFUSED: "a Evolution recusou a conexão. Verifique EVOLUTION_URL e porta.",
+    ECONNRESET: "a conexão com a Evolution foi encerrada.",
+    ETIMEDOUT: "tempo esgotado ao conectar à Evolution API.",
+    UND_ERR_CONNECT_TIMEOUT: "tempo esgotado ao conectar à Evolution API.",
+    CERT_HAS_EXPIRED: "o certificado HTTPS da Evolution expirou.",
+    DEPTH_ZERO_SELF_SIGNED_CERT: "o certificado HTTPS da Evolution é autoassinado.",
+    UNABLE_TO_VERIFY_LEAF_SIGNATURE: "o certificado HTTPS da Evolution é inválido.",
+    ERR_TLS_CERT_ALTNAME_INVALID: "o certificado HTTPS da Evolution não corresponde ao domínio.",
+  }
+  if (mensagens[codigo]) return mensagens[codigo]
+  if (erro instanceof Error && erro.name === "TimeoutError") {
+    return "tempo esgotado ao consultar a Evolution API."
+  }
+  if (codigo) return `não foi possível conectar à Evolution API (${codigo}).`
+  return "não foi possível conectar à Evolution API."
+}
+
+async function fetchEvolution(
+  caminho: string,
+  init: RequestInit = {},
+  timeoutMs = 20000,
+  tentativas = 2
+): Promise<Response> {
+  let ultimoErro: unknown = null
+  for (let tentativa = 0; tentativa < tentativas; tentativa++) {
+    try {
+      const headers = new Headers(headersEvolution())
+      if (init.headers) {
+        new Headers(init.headers).forEach((valor, chave) => headers.set(chave, valor))
+      }
+      return await fetch(`${baseEvolution()}${caminho}`, {
+        ...init,
+        headers,
+        signal: init.signal ?? AbortSignal.timeout(timeoutMs),
+      })
+    } catch (erro) {
+      ultimoErro = erro
+      const codigo = codigoErroRede(erro)
+      const tempoEsgotado =
+        (erro instanceof Error && erro.name === "TimeoutError") ||
+        codigo === "ETIMEDOUT" ||
+        codigo === "UND_ERR_CONNECT_TIMEOUT"
+      if (tempoEsgotado || tentativa >= tentativas - 1) break
+      await new Promise((resolver) => setTimeout(resolver, 350))
+    }
+  }
+  console.error(
+    "[evolution] falha de rede:",
+    caminho.replace(/\/[^/]+\/[^/]+$/, "/…"),
+    ultimoErro instanceof Error ? ultimoErro.message : ultimoErro,
+    codigoErroRede(ultimoErro)
+  )
+  throw new Error(descreverErroRedeEvolution(ultimoErro))
+}
+
 /** Nome único e determinístico por workspace, sem exigir que o cliente invente um. */
 export function gerarNomeInstancia(workspaceId: string): string {
   const sufixo = Math.random().toString(16).slice(2, 8)
@@ -279,12 +347,11 @@ export async function estadoConexaoEvolution(
   if (!EVOLUTION_URL || !EVOLUTION_API_KEY) {
     throw new Error("Evolution API não configurada no servidor.")
   }
-  const resposta = await fetch(
-    `${baseEvolution()}/instance/connectionState/${encodeURIComponent(instancia)}`,
-    {
-      headers: headersEvolution(),
-      signal: AbortSignal.timeout(15000),
-    }
+  const resposta = await fetchEvolution(
+    `/instance/connectionState/${encodeURIComponent(instancia)}`,
+    {},
+    15000,
+    2
   )
   const corpo = await resposta.json().catch(() => null)
   if (!resposta.ok) {
@@ -485,12 +552,15 @@ async function postarEvolution(
     throw new Error("Evolution API não configurada no servidor.")
   }
   try {
-    const resposta = await fetch(`${baseEvolution()}${caminho}`, {
-      method: "POST",
-      headers: headersEvolution(),
-      body: JSON.stringify(corpo ?? {}),
-      signal: AbortSignal.timeout(timeoutMs),
-    })
+    const resposta = await fetchEvolution(
+      caminho,
+      {
+        method: "POST",
+        body: JSON.stringify(corpo ?? {}),
+      },
+      timeoutMs,
+      2
+    )
     const corpoResposta = await resposta.json().catch(() => null)
     if (resposta.ok) {
       return { ok: true, status: resposta.status, corpo: corpoResposta, erro: null }
@@ -511,8 +581,8 @@ async function postarEvolution(
       status: 0,
       corpo: null,
       erro:
-        erro instanceof Error && erro.name === "TimeoutError"
-          ? "A Evolution demorou demais para responder."
+        erro instanceof Error
+          ? erro.message
           : "Não foi possível conectar à Evolution API.",
     }
   }
