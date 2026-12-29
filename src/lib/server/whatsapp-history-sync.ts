@@ -306,6 +306,11 @@ async function garantirConversa(
       ? msg.timestamp
       : menor
   }, mensagens[0].timestamp)
+  const maisRecente = mensagens.reduce((maior, msg) => {
+    return new Date(msg.timestamp).getTime() > new Date(maior).getTime()
+      ? msg.timestamp
+      : maior
+  }, mensagens[0].timestamp)
 
   const { data: criada, error } = await supabase
     .from("conversations")
@@ -318,6 +323,7 @@ async function garantirConversa(
       status: "aberta",
       responsavel: "ai",
       created_at: maisAntiga,
+      updated_at: maisRecente,
     })
     .select("id, lead_id")
     .single()
@@ -412,8 +418,20 @@ async function sincronizarChat(
     }
   }
 
+  const nomeValido = (valor: string | null | undefined): string | null => {
+    if (!valor) return null
+    const texto = valor.trim()
+    if (!texto || /^voc[eê]$/i.test(texto) || /^\d{8,}$/.test(texto) || texto.includes("@")) {
+      return null
+    }
+    return texto
+  }
   const pushName =
-    pushNameChat ?? mensagens.find((msg) => msg.pushName)?.pushName ?? null
+    nomeValido(pushNameChat) ??
+    nomeValido(
+      mensagens.find((msg) => !msg.propria && msg.pushName)?.pushName
+    ) ??
+    nomeValido(mensagens.find((msg) => msg.pushName)?.pushName)
   const { conversa, criada } = await garantirConversa(
     deps,
     contato,
