@@ -650,6 +650,23 @@ export async function resolverTelefoneLidEvolution(
   return null
 }
 
+/**
+ * Busca mensagens recentes da instância (sem filtro de chat) para descobrir
+ * conversas que ainda não aparecem na listagem de chats.
+ */
+export async function buscarMensagensRecentesEvolution(
+  instancia: string,
+  limite = 200
+): Promise<unknown | null> {
+  const enc = encodeURIComponent(instancia)
+  const resultado = await postarEvolution(`/chat/findMessages/${enc}`, {
+    page: 1,
+    offset: limite,
+    limit: limite,
+  })
+  return resultado.ok ? resultado.corpo : null
+}
+
 /** Busca uma página de mensagens de um chat na Evolution. */
 export async function buscarMensagensEvolution(
   instancia: string,

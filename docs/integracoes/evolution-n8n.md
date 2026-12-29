@@ -99,15 +99,19 @@ workspace clica em **"Conectar por QR Code"**. O endpoint autenticado
 5. **Sincronização de histórico:** ao conectar pelo QR (ou ao vincular uma
    instância já conectada), o front chama `POST /api/whatsapp/sync` e o
    backend lista os chats da instância (`/chat/findChats`, com fallback para
-   `/chat/findContacts`) e busca as mensagens de cada conversa
-   (`/chat/findMessages`, paginado). Também há o botão **"Sincronizar
-   histórico"** em cada número conectado.
+   `/chat/findContacts`), complementa com chats derivados das mensagens
+   recentes (`/chat/findMessages` sem filtro) e busca as mensagens de cada
+   conversa (`/chat/findMessages`, paginado). Também há o botão
+   **"Sincronizar histórico"** em cada número conectado.
    - Importa mensagens de entrada e de saída (`fromMe`), preservando o
      `created_at` original e fazendo dedupe por `workspace_id + message_id`.
    - Ignora grupos, status/broadcast, newsletters e mensagens sem conteúdo
      (protocolo, reação etc.); mídias entram como tipo (`imagem`, `audio`,
      `arquivo`) sem download nem transcrição.
-   - Contatos `@lid` (identificador interno do WhatsApp, que não é telefone)
+   - A normalização prioriza qualquer JID `@s.whatsapp.net`/`@c.us` entre
+     `remoteJidAlt`, `remoteJid`, `participantAlt`, `participant` e campos
+     `senderPn`/`participantPn`; LIDs só são usados quando não há telefone.
+     Contatos `@lid` (identificador interno do WhatsApp, que não é telefone)
      são resolvidos para o número real quando possível (campo alternativo da
      mensagem, lead existente com `whatsapp_lid` ou `/chat/whatsappNumbers`)
      e a busca de mensagens usa `remoteJid` + `remoteJidAlt`, cobrindo tanto
@@ -121,8 +125,9 @@ workspace clica em **"Conectar por QR Code"**. O endpoint autenticado
      triggers de handoff/opt-out e de eventos de lead (`first_response`,
      `lead_replied`) não disparam, e o webhook não responde com IA nem agenda
      follow-up. Conversas sem lead vinculado são criadas e vinculadas
-     automaticamente quando há um lead único com o mesmo telefone/LID; não
-     cria leads novos a partir do histórico.
+     automaticamente quando há um lead único com o mesmo telefone/LID; apenas
+     contatos `@lid` sem telefone visível recebem um lead provisório "Contato
+     WhatsApp" (com `whatsapp_lid`) para ficarem sinalizados para revisão.
    - Limites padrão por chamada: 50 chats (`paginaChats` avança os lotes) e
      2.000 mensagens por chat (ajustáveis em `limiteChats` /
      `limiteMensagensPorChat` até 500 e 10.000). O front percorre todas as

@@ -206,6 +206,28 @@ export function listarChatsNormalizados(payload: unknown): ChatHistorico[] {
   return chats.sort((a, b) => b.ultimaAtividade - a.ultimaAtividade)
 }
 
+/**
+ * Deriva chats a partir de uma lista de mensagens recentes, útil quando a
+ * listagem de chats da instância está incompleta (cache/histórico recém-chegado).
+ */
+export function listarChatsDeMensagens(payload: unknown): ChatHistorico[] {
+  const vistos = new Set<string>()
+  const chats: ChatHistorico[] = []
+  const adicionar = (jid: string | null, pushName: string | null) => {
+    if (!jid || jidIgnorado(jid) || vistos.has(jid)) return
+    vistos.add(jid)
+    chats.push({ remoteJid: jid, pushName, ultimaAtividade: 0 })
+  }
+  for (const bruto of listarMensagensDoPayload(payload)) {
+    const msg = extrairMensagemHistorico(bruto)
+    if (!msg || msg.ehGrupo) continue
+    adicionar(msg.remoteJid, msg.pushName)
+    adicionar(msg.remoteJidAlt, msg.pushName)
+    if (!msg.ehLid) adicionar(`${msg.contato}@s.whatsapp.net`, msg.pushName)
+  }
+  return chats
+}
+
 function desembrulharMensagem(mensagem: Registro): Registro {
   let atual = mensagem
   for (let i = 0; i < 4; i++) {
@@ -241,22 +263,46 @@ function normalizarStatus(
   return null
 }
 
-function extrairTelefoneAlternativo(
+function digitosTelefone(valor: string): string | null {
+  const numero = valor.split("@")[0]?.split(":")[0]?.replace(/\D/g, "") ?? ""
+  if (numero.length < 10 || numero.length > 15) return null
+  if (valor.includes("@lid")) return null
+  return numero
+}
+
+function extrairTelefoneDosCampos(
   registro: Registro,
   chave: Registro
 ): string | null {
   const candidatos = [
     chave.remoteJidAlt,
-    chave.senderPn,
-    chave.participantPn,
+    chave.remoteJid,
     registro.remoteJidAlt,
-    registro.senderPn,
+    registro.remoteJid,
+    chave.participantAlt,
+    chave.participantPn,
+    chave.participant,
+    chave.senderPn,
+    registro.participantAlt,
     registro.participantPn,
+    registro.participant,
+    registro.senderPn,
   ]
+  // 1) Prioriza JIDs tradicionais de usuário (@s.whatsapp.net / @c.us).
   for (const bruto of candidatos) {
-    if (typeof bruto !== "string" || bruto.includes("@lid")) continue
-    const numero = bruto.split("@")[0]?.split(":")[0]?.replace(/\D/g, "") ?? ""
-    if (numero.length >= 10 && numero.length <= 15) return numero
+    if (typeof bruto !== "string") continue
+    const jid = jidValido(bruto)
+    if (!jid) continue
+    if (jid.endsWith("@s.whatsapp.net") || jid.endsWith("@c.us")) {
+      const digitos = digitosTelefone(jid)
+      if (digitos) return digitos
+    }
+  }
+  // 2) Campos PN podem vir só com dígitos em alguns payloads.
+  for (const bruto of candidatos) {
+    if (typeof bruto !== "string" || bruto.includes("@")) continue
+    const digitos = digitosTelefone(bruto)
+    if (digitos) return digitos
   }
   return null
 }
@@ -281,8 +327,11 @@ export function extrairMensagemHistorico(
   if (!messageId || !remoteJid) return null
 
   const [numero, dominio] = remoteJid.split("@")
-  const contato = (numero ?? "").split(":")[0].replace(/\D/g, "")
-  if (!contato) return null
+  const contatoBruto = (numero ?? "").split(":")[0].replace(/\D/g, "")
+  if (!contatoBruto) return null
+  const telefoneNormalizado = extrairTelefoneDosCampos(base, chave)
+  const contato = telefoneNormalizado ?? contatoBruto
+  const ehLid = !telefoneNormalizado && dominio?.toLowerCase() === "lid"
 
   const mensagem = desembrulharMensagem(mensagemBruta)
   const { texto, tipo } = extrairTextoETipo(mensagem)
@@ -315,11 +364,11 @@ export function extrairMensagemHistorico(
     remoteJid,
     remoteJidAlt,
     contato,
-    ehLid: dominio?.toLowerCase() === "lid",
+    ehLid,
     ehGrupo: remoteJid.toLowerCase().endsWith("@g.us"),
     propria,
     pushName: comoTexto(base.pushName) ?? comoTexto(raiz.pushName),
-    telefoneAlternativo: extrairTelefoneAlternativo(base, chave),
+    telefoneAlternativo: telefoneNormalizado,
     texto,
     tipo,
     timestamp: isoDoTimestamp(

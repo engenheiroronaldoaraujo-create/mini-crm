@@ -3,13 +3,16 @@ import type { Database } from "@/lib/supabase/database.types"
 import {
   buscarChatsEvolution,
   buscarMensagensEvolution,
+  buscarMensagensRecentesEvolution,
   resolverTelefoneLidEvolution,
 } from "@/lib/whatsapp/evolution"
 import {
   extrairMensagemHistorico,
+  listarChatsDeMensagens,
   listarChatsNormalizados,
   listarMensagensDoPayload,
   paginasDoPayload,
+  type ChatHistorico,
   type MensagemHistorico,
 } from "@/lib/whatsapp/history"
 
@@ -263,7 +266,7 @@ async function criarLeadLid(
       contact_confirmed: false,
       source: "WhatsApp",
       status: "new",
-      observacao: `Contato WhatsApp @lid importado do histórico (${lid}).`,
+      observacao: `Contato WhatsApp @lid importado do histórico (${lid}). Telefone pendente de confirmação.`,
     })
     .select("id")
     .single()
@@ -492,7 +495,22 @@ export async function sincronizarHistoricoWhatsApp(params: {
   }
 
   const { payload } = await buscarChatsEvolution(params.instancia)
-  const todosChats = listarChatsNormalizados(payload)
+  let todosChats = listarChatsNormalizados(payload)
+
+  // Complementa a lista com chats derivados das mensagens recentes: algumas
+  // instâncias só indexam a conversa depois da primeira mensagem/histórico.
+  const recentes = await buscarMensagensRecentesEvolution(params.instancia, 200)
+  if (recentes) {
+    const vistos = new Set(todosChats.map((chat) => chat.remoteJid))
+    const derivados: ChatHistorico[] = []
+    for (const chat of listarChatsDeMensagens(recentes)) {
+      if (vistos.has(chat.remoteJid)) continue
+      vistos.add(chat.remoteJid)
+      derivados.push(chat)
+    }
+    todosChats = [...todosChats, ...derivados]
+  }
+
   const inicio = paginaChats * limiteChats
   const chats = todosChats.slice(inicio, inicio + limiteChats)
   const temMaisChats = inicio + chats.length < todosChats.length
