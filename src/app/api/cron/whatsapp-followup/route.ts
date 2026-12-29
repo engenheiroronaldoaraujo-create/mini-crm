@@ -117,10 +117,18 @@ export async function GET(request: Request) {
         if (conversa.lead_id) {
           const { data: lead } = await admin
             .from("leads")
-            .select("name")
+            .select("name, ai_mode")
             .eq("id", conversa.lead_id)
             .eq("workspace_id", workspaceId)
             .maybeSingle()
+          if (lead && lead.ai_mode !== "active") {
+            await admin
+              .from("conversations")
+              .update({ followup_stopped: true, followup_next_at: null })
+              .eq("id", conversa.id)
+              .eq("workspace_id", workspaceId)
+            continue
+          }
           nomeLead = lead?.name ?? null
         }
         const texto = textoFollowUp(config.template, nomeLead).slice(0, 4000)

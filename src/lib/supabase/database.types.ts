@@ -1130,6 +1130,7 @@ export type Database = {
           followup_max_attempts: number
           followup_business_hours_only: boolean
           followup_template: string
+          ai_only_new_contacts: boolean
           created_at: string
           updated_at: string
         }
@@ -1147,6 +1148,7 @@ export type Database = {
           followup_max_attempts?: number
           followup_business_hours_only?: boolean
           followup_template?: string
+          ai_only_new_contacts?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -1164,6 +1166,7 @@ export type Database = {
           followup_max_attempts?: number
           followup_business_hours_only?: boolean
           followup_template?: string
+          ai_only_new_contacts?: boolean
           created_at?: string
           updated_at?: string
         }

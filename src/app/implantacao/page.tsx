@@ -25,6 +25,7 @@ import { OnboardingCard } from "@/components/configuracoes/onboarding-card"
 import { ConnectionsTestCard } from "@/components/configuracoes/connections-test-card"
 import { WhatsAppQrConnect } from "@/components/configuracoes/whatsapp-qr-connect"
 import { FollowUpAutoCard } from "@/components/configuracoes/followup-auto-card"
+import { AiOnlyNewContactsCard } from "@/components/configuracoes/ai-only-new-contacts-card"
 import { usePlano } from "@/hooks/use-plano"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -530,6 +531,7 @@ export default function ImplantacaoPage() {
       )}
 
       {aba === "agentes" && (
+        <>
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -550,6 +552,8 @@ export default function ImplantacaoPage() {
             </Button>
           </CardContent>
         </Card>
+        <AiOnlyNewContactsCard />
+        </>
       )}
 
       {aba === "canais" && (

@@ -765,7 +765,7 @@ async function responderComIA(params: {
 
   const { data: conversa } = await supabase
     .from("conversations")
-    .select("status, responsavel")
+    .select("status, responsavel, lead_id")
     .eq("id", params.conversaId)
     .eq("workspace_id", params.workspaceId)
     .maybeSingle()
@@ -774,6 +774,22 @@ async function responderComIA(params: {
       status: conversa?.status ?? null,
       responsavel: conversa?.responsavel ?? null,
     })
+  }
+
+  // Controle por lead: leads já existentes com IA pausada (ex.: modo
+  // "IA somente novos contatos") não recebem resposta automática até serem
+  // reativados individualmente em Conversas.
+  const leadIdEfetivo = params.leadId ?? conversa.lead_id
+  if (leadIdEfetivo) {
+    const { data: leadIA } = await supabase
+      .from("leads")
+      .select("ai_mode")
+      .eq("id", leadIdEfetivo)
+      .eq("workspace_id", params.workspaceId)
+      .maybeSingle()
+    if (leadIA && leadIA.ai_mode !== "active") {
+      return pularFluxo("ia_pausada_no_lead", { ai_mode: leadIA.ai_mode })
+    }
   }
 
   const { data: agentes } = await supabase
