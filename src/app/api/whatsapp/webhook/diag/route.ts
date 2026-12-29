@@ -108,7 +108,7 @@ export async function GET(request: Request) {
   const admin = createAdminClient()
   if (!admin) return NextResponse.json({ erro: "sem service key" }, { status: 503 })
 
-  const diagnostico: Record<string, unknown> = {}
+  const diagnostico: Record<string, any> = { evolution: {} }
 
   let urlEvo = ""
   try {
