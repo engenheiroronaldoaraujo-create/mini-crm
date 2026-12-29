@@ -175,7 +175,7 @@ Acesse [http://localhost:3000](http://localhost:3000) no seu navegador.
 - ✅ **Resumo inteligente:** resumo, próxima ação e dados de qualificação extraídos das conversas
 - ✅ **WhatsApp (Evolution):** central de conversas com realtime, status de entrega, handoff para humano, opt-out centralizado e sincronização do histórico existente da instância (sem disparar IA)
 - ✅ **Ligações com IA:** agente de voz (Asterisk + Gemini Live) com gravação, transcrição, qualificação do lead e base de conhecimento do agente
-- ✅ **Agentes de IA configuráveis** pela tela `/agentes`, com versões e auditoria das alterações
+- ✅ **Agentes de IA configuráveis** pela tela `/agentes`, com versões e auditoria das alterações; o prompt manual do agente é a única fonte de regras do atendimento e os prompts auxiliares (resumo, áudio e copiloto) também são editáveis no painel
 - ✅ **IA nativa da plataforma:** proprietário configura provedor, chave criptografada, modelos e teto global em `/plataforma`; workspaces configuram apenas comportamento, canais, agenda e franquias em `/configuracoes`
 
 ## 📱 Responsividade

@@ -2,8 +2,11 @@ import type { AgentContexto } from "./context"
 import type { AgentEvent } from "./types"
 
 /**
- * Compõe o System Prompt com o snapshot de contexto do lead e as regras
- * de uso das ferramentas. O prompt do agente continua sendo a base.
+ * Compõe o System Prompt apenas com:
+ * - o prompt manual do agente (única fonte de instruções/comportamento);
+ * - a base de conhecimento;
+ * - dados neutros de contexto (snapshot do lead e horários disponíveis).
+ * Nenhuma regra, exemplo ou instrução operacional é adicionada pelo código.
  */
 export function construirSystemPrompt(
   ctx: AgentContexto,
@@ -26,17 +29,6 @@ export function construirSystemPrompt(
           ultimo_canal: ctx.lead.last_contact_channel,
         }
       : null,
-    configuracao_empresa: ctx.settings
-      ? {
-          nome_agente: ctx.settings.agent_name,
-          oferta: ctx.settings.offer_description,
-          regras_de_preco: ctx.settings.price_rules,
-          horarios: ctx.settings.available_hours,
-          perguntas_qualificacao: ctx.settings.qualification_questions,
-          tratativas_objecao: ctx.settings.objection_handlers,
-          promessas_proibidas: ctx.settings.forbidden_promises,
-        }
-      : null,
   }
 
   const partes = [
@@ -45,22 +37,10 @@ export function construirSystemPrompt(
       ? `Base de conhecimento da empresa:\n${ctx.conhecimento}`
       : "",
     [
-      "CONTEXTO ATUAL DO LEAD (snapshot):",
+      "DADOS DE CONTEXTO (snapshot):",
       JSON.stringify(snapshot, null, 2),
     ].join("\n"),
     ctx.slotsTexto,
-    [
-      "FERRAMENTAS DISPONÍVEIS (function calling):",
-      "- Se o snapshot indicar contato_confirmado=false (ex.: contato novo @lid ou telefone ainda não confirmado), sua primeira tarefa é confirmar o NOME COMPLETO e o TELEFONE/WhatsApp com o contato, de forma natural, antes de avançar na qualificação. Só chame confirmar_nome_telefone depois que o contato informar/confirmar nome e telefone. Nunca invente número, DDD ou complete dados sem confirmação.",
-      "- Use confirmar_nome_telefone para salvar o nome e o telefone confirmados pelo contato.",
-      "- Use qualificar_lead para registrar/atualizar dados de qualificação coletados na conversa (merge parcial).",
-      "- Use agendar_reuniao apenas com um horário real listado acima e confirmação explícita do contato.",
-      "- Use disparar_ligacao_ia quando fizer sentido uma ligação de voz (sempre informe o motivo em reason).",
-      "- Use resumir_e_transcrever ao final de ciclos longos ou após ligação para salvar resumo.",
-      "- Use transferir_para_humano quando o contato pedir atendimento humano, houver reclamação grave ou você não conseguir resolver.",
-      "Nunca prometa preços, descontos ou prazos fora das regras da empresa. Nunca invente disponibilidade de agenda.",
-      "Responda em português, de forma natural e breve (máximo 3 parágrafos curtos), sem markdown pesado.",
-    ].join("\n"),
   ]
 
   return partes.filter(Boolean).join("\n\n")

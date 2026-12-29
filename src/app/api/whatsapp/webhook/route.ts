@@ -28,6 +28,7 @@ import {
   obterConfiguracaoPlataformaIA,
   verificarLimiteGlobalIA,
 } from "@/lib/server/platform"
+import { obterPromptAuxiliar } from "@/lib/server/ai-prompts"
 import {
   registrarConversaIA,
   verificarFranquiaConversasIA,
@@ -937,6 +938,14 @@ async function responderComIA(params: {
 
   let resposta: { texto: string; tokensTotal: number; custoUsd: number }
   if (params.baixaConfianca) {
+    const textoBaixaConfianca = await obterPromptAuxiliar(
+      supabase,
+      params.workspaceId,
+      "audio_baixa_confianca"
+    )
+    if (!textoBaixaConfianca) {
+      return pularFluxo("sem_resposta_baixa_confianca")
+    }
     console.info(
       "[webhook_ai_fixed_reply]",
       JSON.stringify({
@@ -947,8 +956,7 @@ async function responderComIA(params: {
       })
     )
     resposta = {
-      texto:
-        "Não consegui ouvir seu áudio com clareza. Pode repetir ou escrever, por favor?",
+      texto: textoBaixaConfianca,
       tokensTotal: 0,
       custoUsd: 0,
     }
@@ -1058,20 +1066,28 @@ async function responderComIA(params: {
       }
       const longo = textoFalado.length > 700
       if (longo) {
-        try {
-          const resumoAudio = await gerarRespostaIA({
-            modelo: configIA.modeloRapido,
-            temperatura: 0.2,
-            systemPrompt:
-              "Resuma a resposta abaixo para ser falada em até cerca de 60 segundos (máx. 450 caracteres), mantendo os pontos principais. Responda só o resumo, sem markdown.",
-            conhecimento: null,
-            historico: [{ direcao: "saida", conteudo: resposta.texto }],
-            nomeContato: params.nomeContato,
-            apiKey: configIA.apiKey,
-            baseUrl: configIA.baseUrl,
-          })
-          if (resumoAudio.texto.trim()) textoFalado = resumoAudio.texto.trim()
-        } catch {
+        const promptResumoAudio = await obterPromptAuxiliar(
+          supabase,
+          params.workspaceId,
+          "resumo_audio"
+        )
+        if (promptResumoAudio) {
+          try {
+            const resumoAudio = await gerarRespostaIA({
+              modelo: configIA.modeloRapido,
+              temperatura: 0.2,
+              systemPrompt: promptResumoAudio,
+              conhecimento: null,
+              historico: [{ direcao: "saida", conteudo: resposta.texto }],
+              nomeContato: params.nomeContato,
+              apiKey: configIA.apiKey,
+              baseUrl: configIA.baseUrl,
+            })
+            if (resumoAudio.texto.trim()) textoFalado = resumoAudio.texto.trim()
+          } catch {
+            textoFalado = textoFalado.slice(0, 450)
+          }
+        } else {
           textoFalado = textoFalado.slice(0, 450)
         }
       }
@@ -1224,10 +1240,18 @@ async function atualizarResumoConversa(params: {
       .limit(40)
     const linhas = [...(linhasDesc ?? [])].reverse()
 
+    const promptResumo = await obterPromptAuxiliar(
+      supabase,
+      params.workspaceId,
+      "resumo_conversa"
+    )
+    if (!promptResumo) return
+
     const resumo = await resumirConversaIA({
       modelo: params.modelo,
       historico: linhas,
       nomeContato: params.nomeContato,
+      systemPrompt: promptResumo,
       apiKey: params.apiKey,
       baseUrl: params.baseUrl,
     })

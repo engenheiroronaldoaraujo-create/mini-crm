@@ -43,16 +43,6 @@ export interface AgenteSnapshot {
   horario_fim: string | null
 }
 
-export interface AgentSettingsSnapshot {
-  agent_name: string | null
-  offer_description: string | null
-  price_rules: string | null
-  available_hours: Json
-  qualification_questions: Json
-  objection_handlers: Json
-  forbidden_promises: string | null
-}
-
 export interface TurnoSnapshot {
   direcao: "entrada" | "saida"
   conteudo: string | null
@@ -62,7 +52,6 @@ export interface AgentContexto {
   lead: LeadSnapshot | null
   conversa: ConversaSnapshot | null
   agente: AgenteSnapshot | null
-  settings: AgentSettingsSnapshot | null
   conhecimento: string
   historico: TurnoSnapshot[]
   slotsTexto: string
@@ -156,16 +145,6 @@ export async function carregarContextoAgente(
       .slice(0, 6000)
   }
 
-  const { data: settingsData } = await supabase
-    .from("agent_settings")
-    .select(
-      "agent_name, offer_description, price_rules, available_hours, qualification_questions, objection_handlers, forbidden_promises"
-    )
-    .eq("workspace_id", workspaceId)
-    .maybeSingle()
-  const settings =
-    (settingsData as AgentSettingsSnapshot | null) ?? null
-
   let historico: TurnoSnapshot[] = []
   if (conversa) {
     const { data: mensagens } = await supabase
@@ -198,7 +177,6 @@ export async function carregarContextoAgente(
     lead,
     conversa,
     agente,
-    settings,
     conhecimento,
     historico,
     slotsTexto,

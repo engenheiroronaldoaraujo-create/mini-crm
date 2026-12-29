@@ -40,6 +40,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { HelpTip } from "@/components/ui/help-tip"
+import { AuxiliaryPromptsCard } from "@/components/configuracoes/auxiliary-prompts-card"
 import {
   Dialog,
   DialogContent,
@@ -613,6 +614,8 @@ export default function AgentesPage() {
           </Card>
         ))}
       </div>
+
+      <AuxiliaryPromptsCard />
 
       {/* Criar/editar configuração */}
       <Dialog open={!!dialogo} onOpenChange={(valor) => !valor && setDialogo(null)}>

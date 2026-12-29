@@ -66,7 +66,7 @@ export const DEFINICOES_FERRAMENTAS: LlmToolDefinition[] = [
     function: {
       name: "qualificar_lead",
       description:
-        "Atualiza dados de qualificação do lead (merge parcial, sem apagar dados já coletados) e opcionalmente a etapa do funil.",
+        "Atualiza dados de qualificação do lead (merge parcial) e opcionalmente a etapa do funil.",
       parameters: {
         type: "object",
         properties: {
@@ -96,7 +96,7 @@ export const DEFINICOES_FERRAMENTAS: LlmToolDefinition[] = [
     function: {
       name: "confirmar_nome_telefone",
       description:
-        "Confirma e salva o nome completo e o telefone/WhatsApp do lead. Use SOMENTE depois que o contato confirmar explicitamente nome e telefone na conversa; nunca invente números.",
+        "Salva nome completo e telefone/WhatsApp do lead.",
       parameters: {
         type: "object",
         properties: {
@@ -123,13 +123,13 @@ export const DEFINICOES_FERRAMENTAS: LlmToolDefinition[] = [
     function: {
       name: "agendar_reuniao",
       description:
-        "Agenda uma reunião em um horário real e livre da agenda. Só confirma se o horário estiver disponível.",
+        "Agenda uma reunião em um horário disponível da agenda.",
       parameters: {
         type: "object",
         properties: {
           inicio: {
             type: "string",
-            description: "Início ISO UTC exatamente como listado nos horários disponíveis.",
+            description: "Início em ISO UTC.",
           },
           duracao_minutos: { type: "integer", minimum: 10, maximum: 180 },
           titulo: { type: "string" },
@@ -144,7 +144,7 @@ export const DEFINICOES_FERRAMENTAS: LlmToolDefinition[] = [
     function: {
       name: "disparar_ligacao_ia",
       description:
-        "Enfileira uma ligação de voz com IA para o lead. O motivo (reason) é obrigatório.",
+        "Enfileira uma ligação de voz com IA para o lead.",
       parameters: {
         type: "object",
         properties: {
@@ -160,7 +160,7 @@ export const DEFINICOES_FERRAMENTAS: LlmToolDefinition[] = [
     function: {
       name: "resumir_e_transcrever",
       description:
-        "Salva resumo e/ou transcrição (pós-ligação ou ciclo longo) no lead e na timeline.",
+        "Salva resumo e/ou transcrição no lead e na timeline.",
       parameters: {
         type: "object",
         properties: {
@@ -182,7 +182,7 @@ export const DEFINICOES_FERRAMENTAS: LlmToolDefinition[] = [
     function: {
       name: "transferir_para_humano",
       description:
-        "Transfere o atendimento para um humano: coloca o lead em human_only, cria notificação e registra auditoria.",
+        "Transfere o atendimento para um humano, colocando o lead em human_only e registrando notificação e auditoria.",
       parameters: {
         type: "object",
         properties: {

@@ -71,11 +71,7 @@ export async function gerarRespostaIA(params: {
     params.conhecimento?.trim()
       ? `Base de conhecimento da empresa:\n${params.conhecimento.trim()}`
       : "",
-    params.nomeContato
-      ? `O nome do contato é ${params.nomeContato}.`
-      : "",
     params.instrucoesExtras?.trim() || "",
-    "Responda apenas a próxima mensagem para o contato, em português, de forma natural e breve (máximo de 3 parágrafos curtos). Não use formatação markdown pesada; listas simples são aceitáveis.",
   ]
     .filter(Boolean)
     .join("\n\n")
@@ -131,21 +127,20 @@ export async function resumirConversaIA(params: {
   modelo: string | null
   historico: TurnoHistorico[]
   nomeContato: string | null
+  systemPrompt: string
   apiKey?: string | null
   baseUrl?: string | null
 }): Promise<ResumoConversaIA> {
   const apiKey = params.apiKey || process.env.OPENROUTER_API_KEY
   if (!apiKey) throw new Error("Provedor de IA da plataforma não configurado.")
   const baseUrl = (params.baseUrl || "https://openrouter.ai/api/v1").replace(/\/$/, "")
+  const systemPrompt = params.systemPrompt.trim()
+  if (!systemPrompt) throw new Error("Prompt de resumo não configurado.")
 
   const mensagens = [
     {
       role: "system",
-      content: [
-        "Você analisa conversas de vendas consultivas em português.",
-        "Retorne SOMENTE JSON válido com as chaves: resumo (string curta), proxima_acao (string ou null) e dados (objeto com necessidade, orcamento, urgencia, prazo, objecao quando existirem).",
-        "Não invente informação que não esteja na conversa. Não inclua dados sensíveis desnecessários.",
-      ].join(" "),
+      content: systemPrompt,
     },
     {
       role: "user",

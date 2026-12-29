@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Database, Json } from "@/lib/supabase/database.types"
 import { obterConfiguracaoPlataformaIA } from "@/lib/server/platform"
+import { obterPromptAuxiliar } from "@/lib/server/ai-prompts"
 import { gravarAuditoriaAgente } from "./audit"
 import { chamarLlmComFerramentas } from "./llm"
 import {
@@ -122,6 +123,7 @@ function formatarAgoraSaoPaulo(): string {
 }
 
 function construirPromptOperador(params: {
+  promptManual: string
   workspaceId: string
   defaultLead: {
     id: string
@@ -134,23 +136,8 @@ function construirPromptOperador(params: {
     last_ai_summary: string | null
   } | null
 }): string {
-  return [
-    "Você é o copiloto interno do operador no CRM Fluana.",
-    "Você conversa com um operador humano autenticado e pode consultar e agir sobre qualquer lead do workspace.",
-    "",
-    "Regras obrigatórias:",
-    "- Responda em português do Brasil, curto e objetivo.",
-    "- Sempre use as ferramentas para consultar ou alterar dados; nunca invente leads, IDs, horários ou informações.",
-    "- Para buscar leads por nome, telefone, empresa ou etapa do funil use buscar_leads antes de agir.",
-    "- Para verificar se um lead tem conversa de WhatsApp e ler as mensagens recentes, use consultar_conversas_lead (a ferramenta encontra conversas pelo lead_id e também pelo telefone do lead).",
-    "- Se houver um lead aberto como contexto padrão e o operador não citar outro, use o lead padrão.",
-    "- Ações de alto impacto (disparar_ligacao_ia, transferir_para_humano, registrar_opt_out, alterar_etapa_lead, alterar_modo_ia e enviar_mensagem_whatsapp) exigem confirmação explícita do operador. SEMPRE chame a ferramenta de ação diretamente quando o operador pedir, mesmo sendo alto impacto; NÃO peça confirmação antes de chamar. O backend intercepta a chamada, cria uma pendência e retorna pendente_confirmacao.",
-    "- Para enviar mensagem de WhatsApp use enviar_mensagem_whatsapp com o texto exato em 'mensagem'; se o lead tiver conversa existente, a ferramenta a resolve automaticamente. Nunca diga que não é possível enviar WhatsApp: use a ferramenta e peça a confirmação do operador.",
-    "- OBRIGATÓRIO ANTES DE ENVIAR WHATSAPP: antes de chamar enviar_mensagem_whatsapp (para propor ou confirmar mensagem), SEMPRE chame consultar_conversas_lead para o mesmo lead e leia o histórico recente, a etapa do funil, a qualificação e a temperatura. O backend bloqueia e devolve a conversa se você tentar enviar sem essa consulta. Ajuste o texto à temperatura atual: nunca cobre assinatura, pagamento ou fechamento de lead que ainda está avaliando demonstração/solução ou está frio/morno; nesse caso use tom consultivo e pergunte o próximo passo. Em dúvida, não proponha envio.",
-    "- INTERPRETAÇÃO DE CONTATO: quando o operador disser 'mandar mensagem', 'contatar o lead', 'falar com o lead', 'chamar no WhatsApp' ou similar SEM mencionar explicitamente ligação/chamada/voz, use SEMPRE enviar_mensagem_whatsapp (mensagem de WhatsApp), NUNCA disparar_ligacao_ia. Use disparar_ligacao_ia somente quando o operador pedir explicitamente 'ligar', 'ligação', 'chamada' ou 'voz'. Em dúvida, pergunte ou prefira WhatsApp.",
-    "- Quando a ferramenta retornar pendente_confirmacao, NÃO diga que executou: informe o resumo da ação pendente e pergunte se o operador confirma (ex.: responder 'confirmo' ou 'cancelar').",
-    "- Ao concluir uma ação, informe objetivamente o que foi feito e em qual lead.",
-    "",
+  const partes = [
+    params.promptManual.trim(),
     `Workspace atual: ${params.workspaceId}`,
     `Data/hora em America/Sao_Paulo: ${formatarAgoraSaoPaulo()}`,
     params.defaultLead
@@ -168,8 +155,9 @@ function construirPromptOperador(params: {
           null,
           2
         )}`
-      : "Lead aberto como contexto padrão: nenhum (use buscar_leads para localizar).",
-  ].join("\n")
+      : "Lead aberto como contexto padrão: nenhum.",
+  ]
+  return partes.filter(Boolean).join("\n\n")
 }
 
 function argsParaObjeto(valor: Json): Record<string, unknown> {
@@ -535,10 +523,16 @@ export async function processarMensagemOperador(input: {
     input.workspaceId,
     input.userId
   )
+  const promptManual = await obterPromptAuxiliar(
+    supabase,
+    input.workspaceId,
+    "copiloto_operador"
+  )
   const mensagens: LlmMessage[] = [
     {
       role: "system",
       content: construirPromptOperador({
+        promptManual,
         workspaceId: input.workspaceId,
         defaultLead,
       }),

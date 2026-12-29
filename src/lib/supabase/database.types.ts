@@ -2031,6 +2031,30 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_prompt_templates: {
+        Row: {
+          workspace_id: string
+          chave: string
+          conteudo: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          workspace_id: string
+          chave: string
+          conteudo?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          workspace_id?: string
+          chave?: string
+          conteudo?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       agent_settings: {
         Row: {
           workspace_id: string
