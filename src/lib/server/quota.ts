@@ -55,6 +55,8 @@ export async function verificarLimiteMensagens(
     .select("id", { count: "exact", head: true })
     .eq("workspace_id", workspaceId)
     .eq("direcao", "saida")
+    // Histórico importado não consome a franquia mensal de envios.
+    .eq("importada", false)
     .gte("created_at", inicioDoMesISO())
   if (error) {
     console.error("[quota] falha ao contar mensagens:", error.message)
