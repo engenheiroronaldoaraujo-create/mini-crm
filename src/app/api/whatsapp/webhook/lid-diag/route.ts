@@ -137,8 +137,43 @@ export async function GET(request: Request) {
       : r.body,
   })
 
+  const mapaPushName = new Map<string, string[]>()
+  for (const c of fones) {
+    const nome = typeof c?.pushName === "string" ? c.pushName.trim().toLowerCase() : ""
+    if (!nome) continue
+    const jid = String(c?.remoteJid || c?.id || "")
+    const digitos = jid.split("@")[0].split(":")[0].replace(/\D/g, "")
+    if (!digitos) continue
+    const lista = mapaPushName.get(nome) ?? []
+    lista.push(digitos)
+    mapaPushName.set(nome, lista)
+  }
+  let unicos = 0
+  for (const lista of mapaPushName.values()) if (lista.length === 1) unicos++
+
+  const mensagensDetalhe = msgsArr.map((m) => {
+    const nome =
+      typeof m?.pushName === "string" ? m.pushName.trim().toLowerCase() : ""
+    const matches = nome ? mapaPushName.get(nome) ?? [] : []
+    return {
+      fromMe: Boolean(m?.key?.fromMe),
+      pushName: typeof m?.pushName === "string" ? m.pushName : null,
+      pushNameMatchUnico: matches.length === 1,
+      matchTelefone: matches.length === 1 ? mascarar(`${matches[0]}@s.whatsapp.net`) : null,
+      matchQtd: matches.length,
+      contextoChaves: m?.contextInfo && typeof m.contextInfo === "object"
+        ? Object.keys(m.contextInfo)
+        : null,
+    }
+  })
+
   return NextResponse.json({
     instancia: inst.instancia,
+    mapaPushName: {
+      totalNomes: mapaPushName.size,
+      nomesUnicos: unicos,
+      mensagensDetalhe,
+    },
     contatos: {
       total: contatosArr.length,
       dominios: dominios(contatosJids),
