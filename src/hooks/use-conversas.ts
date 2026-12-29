@@ -12,7 +12,7 @@ import type {
 } from "@/types/conversas"
 
 export function useConversas() {
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
   const queryClient = useQueryClient()
   const { workspaceId, usuario } = useEquipe()
 
@@ -29,8 +29,43 @@ export function useConversas() {
       return (data || []) as Conversa[]
     },
     enabled: !!workspaceId,
-    refetchInterval: 30000,
+    refetchInterval: 10000,
   })
+
+  useEffect(() => {
+    if (!workspaceId) return
+    const canal = supabase
+      .channel(`conversas-${workspaceId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "conversations",
+          filter: `workspace_id=eq.${workspaceId}`,
+        },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["conversas", workspaceId] })
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "conversation_messages",
+          filter: `workspace_id=eq.${workspaceId}`,
+        },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["conversas", workspaceId] })
+        }
+      )
+      .subscribe()
+
+    return () => {
+      void supabase.removeChannel(canal)
+    }
+  }, [supabase, workspaceId, queryClient])
 
   const criar = useMutation({
     mutationFn: async (dados: {
@@ -184,6 +219,7 @@ export function useMensagens(conversationId: string | null, workspaceId: string)
       return (data || []) as Mensagem[]
     },
     enabled: !!conversationId,
+    refetchInterval: 2500,
   })
 
   useEffect(() => {
