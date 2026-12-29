@@ -107,71 +107,11 @@ export async function buscarSlotsDisponiveis(
 
 export function formatarSlotsParaPrompt(slots: SlotAgenda[]): string {
   if (slots.length === 0) {
-    return [
-      "\nAGENDA: Não há horários disponíveis no momento.",
-      "Não prometa agendar nem invente data/hora. Diga que a equipe entrará em contato para combinar.",
-    ].join("\n")
+    return "\nAGENDA: nenhum horário disponível."
   }
   return [
-    "\nAGENDA — HORÁRIOS REAIS DISPONÍVEIS:",
-    "Ofereça no máximo 2 horários por mensagem, usando exatamente os rótulos abaixo.",
-    "Só confirme um horário se o contato aceitar explicitamente; ao confirmar, repita o dia e a hora.",
-    "Ao registrar a confirmação, use exatamente o INICIO ISO correspondente:",
+    "\nAGENDA — HORÁRIOS DISPONÍVEIS:",
     ...slots.map((slot, i) => `${i + 1}) ${slot.label} — INICIO ${slot.inicio}`),
   ].join("\n")
 }
 
-/** Detecta aceitação explícita de um dos slots oferecidos via modelo de texto. */
-export async function analisarConfirmacaoAgendamento(params: {
-  mensagemContato: string
-  respostaIa: string
-  slots: SlotAgenda[]
-  apiKey: string
-  baseUrl: string
-  modelo: string
-}): Promise<SlotAgenda | null> {
-  if (params.slots.length === 0 || !params.mensagemContato.trim()) return null
-  const baseUrl = params.baseUrl.replace(/\/$/, "")
-  const system = [
-    "Você analisa uma conversa de WhatsApp para detectar se o contato CONFIRMOU explicitamente um horário de reunião oferecido.",
-    "Responda SOMENTE JSON válido: {\"inicio\":\"<INICIO exato da lista>\"} ou {\"inicio\":null}.",
-    "Só preencha inicio se o contato aceitou claramente um dos horários listados (ex.: 'pode ser quinta 10h', 'sim, o segundo', 'confirmado').",
-    "Perguntas, dúvidas, 'talvez' ou menções a horários fora da lista significam null.",
-    "Nunca invente um início fora da lista.",
-  ].join("\n")
-  const user = [
-    `MENSAGEM DO CONTATO: ${params.mensagemContato}`,
-    `ÚLTIMA RESPOSTA DA ASSISTENTE: ${params.respostaIa}`,
-    `HORÁRIOS OFERECIDOS:\n${params.slots
-      .map((s) => `${s.label} — INICIO ${s.inicio}`)
-      .join("\n")}`,
-  ].join("\n\n")
-
-  try {
-    const resposta = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${params.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: params.modelo,
-        temperature: 0,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-      }),
-      signal: AbortSignal.timeout(15000),
-    })
-    if (!resposta.ok) return null
-    const corpo = await resposta.json()
-    const texto = String(corpo?.choices?.[0]?.message?.content || "")
-    const limpo = texto.replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim()
-    const json = JSON.parse(limpo) as { inicio?: unknown }
-    if (typeof json.inicio !== "string") return null
-    return params.slots.find((s) => s.inicio === json.inicio) ?? null
-  } catch {
-    return null
-  }
-}
