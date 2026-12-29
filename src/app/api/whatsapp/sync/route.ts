@@ -75,6 +75,20 @@ export async function POST(request: Request) {
     )
   }
 
+  const { error: erroMigracao } = await admin
+    .from("whatsapp_instances")
+    .select("history_synced_at")
+    .limit(1)
+  if (erroMigracao) {
+    return NextResponse.json(
+      {
+        erro:
+          "Migration de histórico pendente. Aplique supabase/migrations/20270202000000_whatsapp_history_sync.sql no Supabase antes de sincronizar.",
+      },
+      { status: 503 }
+    )
+  }
+
   const { data: registro } = await admin
     .from("whatsapp_instances")
     .select("id, workspace_id, instancia, ativo")
