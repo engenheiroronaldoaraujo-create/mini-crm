@@ -29,6 +29,7 @@ export function construirSystemPrompt(
           ultimo_canal: ctx.lead.last_contact_channel,
         }
       : null,
+    agendamentos_do_lead: ctx.agendamentos,
   }
 
   const partes = [

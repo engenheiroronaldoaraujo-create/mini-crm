@@ -48,12 +48,21 @@ export interface TurnoSnapshot {
   conteudo: string | null
 }
 
+export interface AgendamentoSnapshot {
+  id: string
+  title: string
+  start_at: string
+  end_at: string
+  status: string
+}
+
 export interface AgentContexto {
   lead: LeadSnapshot | null
   conversa: ConversaSnapshot | null
   agente: AgenteSnapshot | null
   conhecimento: string
   historico: TurnoSnapshot[]
+  agendamentos: AgendamentoSnapshot[]
   slotsTexto: string
   agoraTexto: string
 }
@@ -160,13 +169,31 @@ export async function carregarContextoAgente(
     }))
   }
 
+  let agendamentos: AgendamentoSnapshot[] = []
+  if (lead?.id) {
+    const { data } = await supabase
+      .from("appointments")
+      .select("id, title, start_at, end_at, status")
+      .eq("workspace_id", workspaceId)
+      .eq("lead_id", lead.id)
+      .neq("status", "cancelado")
+      .order("start_at", { ascending: true })
+      .limit(10)
+    agendamentos = (data ?? []) as AgendamentoSnapshot[]
+  }
+
   let slotsTexto = ""
   if (
     event.channel === "whatsapp" &&
     event.eventType === "message_received"
   ) {
     try {
-      const slots = await buscarSlotsDisponiveis(workspaceId)
+      const slots = await buscarSlotsDisponiveis(workspaceId, {
+        // O agendamento do próprio lead não deve sumir da lista de horários
+        // disponíveis para ele (evita a IA achar que o horário já escolhido
+        // ficou ocupado por outra pessoa).
+        ignorarLeadId: lead?.id ?? null,
+      })
       slotsTexto = formatarSlotsParaPrompt(slots)
     } catch (erro) {
       console.error("[agent/context] falha ao carregar agenda:", erro)
@@ -179,6 +206,7 @@ export async function carregarContextoAgente(
     agente,
     conhecimento,
     historico,
+    agendamentos,
     slotsTexto,
     agoraTexto: formatarAgoraSaoPaulo(),
   }

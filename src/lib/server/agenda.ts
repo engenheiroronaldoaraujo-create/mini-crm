@@ -13,7 +13,11 @@ const OFFSET_SP_HORAS = 3
 /** Calcula slots reais a partir de calendar_availability menos appointments ocupados. */
 export async function buscarSlotsDisponiveis(
   workspaceId: string,
-  { limite = 12, dias = 10 }: { limite?: number; dias?: number } = {}
+  {
+    limite = 12,
+    dias = 10,
+    ignorarLeadId,
+  }: { limite?: number; dias?: number; ignorarLeadId?: string | null } = {}
 ): Promise<SlotAgenda[]> {
   if (!workspaceId) return []
   const admin = createAdminClient()
@@ -26,7 +30,7 @@ export async function buscarSlotsDisponiveis(
       .eq("workspace_id", workspaceId),
     admin
       .from("appointments")
-      .select("start_at, status")
+      .select("start_at, status, lead_id")
       .eq("workspace_id", workspaceId)
       .neq("status", "cancelado")
       .order("start_at", { ascending: true })
@@ -42,9 +46,12 @@ export async function buscarSlotsDisponiveis(
   if (regras.length === 0) return []
 
   const ocupados = new Set(
-    ((agendamentos.data ?? []) as Array<{ start_at: string }>).map((item) =>
-      new Date(item.start_at).toISOString()
-    )
+    ((agendamentos.data ?? []) as Array<{
+      start_at: string
+      lead_id: string | null
+    }>)
+      .filter((item) => !ignorarLeadId || item.lead_id !== ignorarLeadId)
+      .map((item) => new Date(item.start_at).toISOString())
   )
 
   const formatador = new Intl.DateTimeFormat("pt-BR", {
