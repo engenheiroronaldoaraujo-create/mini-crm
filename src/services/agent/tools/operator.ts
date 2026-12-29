@@ -56,6 +56,14 @@ const consultarConversasSchema = z.object({
   limite_mensagens: z.number().int().min(1).max(50).optional(),
 })
 
+const listarConversasRecentesSchema = z.object({
+  dias: z.number().int().min(1).max(120).optional(),
+  desde: z.string().trim().optional(),
+  ate: z.string().trim().optional(),
+  limite: z.number().int().min(1).max(100).optional(),
+  mensagens_por_conversa: z.number().int().min(0).max(6).optional(),
+})
+
 const enviarWhatsappSchema = z.object({
   lead_id: z.string().trim().optional(),
   conversation_id: z.string().trim().optional(),
@@ -87,6 +95,7 @@ const DESCRICAO_FERRAMENTA: Record<string, string> = {
   alterar_etapa_lead: "alterar a etapa do funil do lead",
   registrar_opt_out: "registrar opt-out do contato",
   consultar_conversas_lead: "consultar conversas e mensagens do lead",
+  listar_conversas_recentes: "listar conversas com mensagens recentes",
   enviar_mensagem_whatsapp: "enviar mensagem de WhatsApp para o lead",
 }
 
@@ -140,6 +149,45 @@ export const DEFINICOES_FERRAMENTAS_OPERADOR: LlmToolDefinition[] = [
             description: "Modo da IA do lead.",
           },
           limite: { type: "integer", minimum: 1, maximum: 20 },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "listar_conversas_recentes",
+      description:
+        "Lista as conversas que tiveram mensagens em um período (padrão: últimos 10 dias), com dados do lead, quantidade de mensagens e as mensagens mais recentes de cada conversa. Use para analisar várias conversas de uma vez sem depender de buscar lead por lead.",
+      parameters: {
+        type: "object",
+        properties: {
+          dias: {
+            type: "integer",
+            minimum: 1,
+            maximum: 120,
+            description: "Janela em dias até agora (padrão 10).",
+          },
+          desde: {
+            type: "string",
+            description: "Início opcional do período em ISO 8601.",
+          },
+          ate: {
+            type: "string",
+            description: "Fim opcional do período em ISO 8601.",
+          },
+          limite: {
+            type: "integer",
+            minimum: 1,
+            maximum: 100,
+            description: "Máximo de conversas retornadas (padrão 40).",
+          },
+          mensagens_por_conversa: {
+            type: "integer",
+            minimum: 0,
+            maximum: 6,
+            description: "Quantidade de mensagens recentes por conversa (padrão 3).",
+          },
         },
       },
     },
@@ -546,6 +594,161 @@ export async function executarFerramentaOperador(
       resultado: {
         total: leads.length,
         leads,
+      } as Json,
+    }
+  }
+
+  if (params.nome === "listar_conversas_recentes") {
+    const parsed = listarConversasRecentesSchema.safeParse(args)
+    if (!parsed.success) {
+      return { ok: false, erro: "Argumentos inválidos em listar_conversas_recentes." }
+    }
+    const agora = new Date()
+    const dias = parsed.data.dias ?? 10
+    const desde = parsed.data.desde
+      ? new Date(parsed.data.desde)
+      : new Date(agora.getTime() - dias * 24 * 60 * 60 * 1000)
+    const ate = parsed.data.ate ? new Date(parsed.data.ate) : agora
+    if (Number.isNaN(desde.getTime()) || Number.isNaN(ate.getTime())) {
+      return { ok: false, erro: "Período inválido." }
+    }
+
+    const { data: mensagensPeriodo, error: erroMensagens } =
+      await params.supabase
+        .from("conversation_messages")
+        .select(
+          "conversation_id, direcao, tipo, conteudo, transcricao, audio_duration_s, created_at"
+        )
+        .eq("workspace_id", params.workspaceId)
+        .gte("created_at", desde.toISOString())
+        .lte("created_at", ate.toISOString())
+        .order("created_at", { ascending: false })
+        .limit(5000)
+    if (erroMensagens) {
+      return { ok: false, erro: erroMensagens.message }
+    }
+
+    const porConversa = new Map<
+      string,
+      Array<{
+        direcao: string
+        tipo: string
+        conteudo: string | null
+        transcricao: string | null
+        audio_duration_s: number | null
+        created_at: string
+      }>
+    >()
+    for (const msg of mensagensPeriodo ?? []) {
+      const lista = porConversa.get(msg.conversation_id) ?? []
+      lista.push({
+        direcao: msg.direcao,
+        tipo: msg.tipo,
+        conteudo: msg.conteudo,
+        transcricao: msg.transcricao,
+        audio_duration_s: msg.audio_duration_s,
+        created_at: msg.created_at,
+      })
+      porConversa.set(msg.conversation_id, lista)
+    }
+
+    const idsConversas = [...porConversa.keys()]
+    if (idsConversas.length === 0) {
+      return {
+        ok: true,
+        resultado: {
+          desde: desde.toISOString(),
+          ate: ate.toISOString(),
+          total_conversas_no_periodo: 0,
+          retornadas: 0,
+          conversas: [],
+        } as Json,
+      }
+    }
+
+    const { data: conversas } = await params.supabase
+      .from("conversations")
+      .select(CAMPOS_CONVERSA)
+      .eq("workspace_id", params.workspaceId)
+      .in("id", idsConversas)
+    const listaConversas = (conversas ?? []) as ConversaWhatsapp[]
+    const idsLeads = [...new Set(listaConversas.map((c) => c.lead_id).filter(Boolean))] as string[]
+    const leadsPorId = new Map<string, Record<string, unknown>>()
+    if (idsLeads.length > 0) {
+      const { data: leads } = await params.supabase
+        .from("leads")
+        .select(
+          "id, name, phone, company, status, ai_mode, qualification_data, last_ai_summary"
+        )
+        .eq("workspace_id", params.workspaceId)
+        .in("id", idsLeads)
+      for (const lead of leads ?? []) {
+        leadsPorId.set(lead.id, lead as Record<string, unknown>)
+      }
+    }
+
+    const limite = parsed.data.limite ?? 40
+    const mensagensPorConversa = parsed.data.mensagens_por_conversa ?? 3
+    const ordenadas = listaConversas
+      .map((conversa) => {
+        const msgs = porConversa.get(conversa.id) ?? []
+        return {
+          conversa,
+          msgs,
+          ultimaEm: msgs[0]?.created_at ?? conversa.updated_at,
+        }
+      })
+      .sort((a, b) => (a.ultimaEm < b.ultimaEm ? 1 : -1))
+    const selecionadas = ordenadas.slice(0, limite)
+
+    return {
+      ok: true,
+      resultado: {
+        desde: desde.toISOString(),
+        ate: ate.toISOString(),
+        total_conversas_no_periodo: ordenadas.length,
+        retornadas: selecionadas.length,
+        truncado: ordenadas.length > selecionadas.length,
+        conversas: selecionadas.map(({ conversa, msgs, ultimaEm }) => {
+          const lead = conversa.lead_id ? leadsPorId.get(conversa.lead_id) : null
+          return {
+            conversation_id: conversa.id,
+            contato: conversa.contato,
+            status: conversa.status,
+            responsavel: conversa.responsavel,
+            atualizada_em: conversa.updated_at,
+            ultima_mensagem_em: ultimaEm,
+            total_mensagens_no_periodo: msgs.length,
+            lead: lead
+              ? {
+                  id: lead.id,
+                  nome: lead.name,
+                  telefone: lead.phone,
+                  empresa: lead.company,
+                  etapa: lead.status,
+                  modo_ia: lead.ai_mode,
+                  temperatura:
+                    (lead.qualification_data as Record<string, unknown> | null)
+                      ?.temperatura ?? null,
+                  qualificacao: lead.qualification_data,
+                  ultimo_resumo: lead.last_ai_summary,
+                }
+              : null,
+            mensagens: msgs
+              .slice(0, mensagensPorConversa)
+              .reverse()
+              .map((msg) => ({
+                direcao: msg.direcao,
+                tipo: msg.tipo,
+                texto: (msg.conteudo || msg.transcricao || "").slice(0, 600),
+                transcricao: msg.transcricao
+                  ? msg.transcricao.slice(0, 600)
+                  : null,
+                duracao_audio_s: msg.audio_duration_s ?? null,
+                criada_em: msg.created_at,
+              })),
+          }
+        }),
       } as Json,
     }
   }
