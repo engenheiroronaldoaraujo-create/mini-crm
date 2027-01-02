@@ -23,7 +23,7 @@ export type Database = {
           phone: string
           company: string
           role: string
-          status: 'new' | 'contacted' | 'negotiation' | 'closed' | 'lost'
+          status: 'new' | 'contacted' | 'negotiation' | 'followup' | 'closed' | 'lost'
           source: string
           value: number
           observacao: string | null
@@ -81,7 +81,7 @@ export type Database = {
           phone: string
           company: string
           role: string
-          status?: 'new' | 'contacted' | 'negotiation' | 'closed' | 'lost'
+          status?: 'new' | 'contacted' | 'negotiation' | 'followup' | 'closed' | 'lost'
           source: string
           value?: number
           observacao?: string | null
@@ -138,7 +138,7 @@ export type Database = {
           phone?: string
           company?: string
           role?: string
-          status?: 'new' | 'contacted' | 'negotiation' | 'closed' | 'lost'
+          status?: 'new' | 'contacted' | 'negotiation' | 'followup' | 'closed' | 'lost'
           source?: string
           value?: number
           observacao?: string | null
@@ -184,6 +184,116 @@ export type Database = {
           closed_at?: string | null
           lost_at?: string | null
           closed_value?: number | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      lead_followups: {
+        Row: {
+          id: string
+          workspace_id: string
+          lead_id: string
+          status: 'ativo' | 'pausado' | 'concluido' | 'cancelado'
+          attempts: number
+          next_attempt_at: string | null
+          started_at: string
+          last_attempt_at: string | null
+          last_inbound_at: string | null
+          last_error: string | null
+          paused_reason: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          lead_id: string
+          status?: 'ativo' | 'pausado' | 'concluido' | 'cancelado'
+          attempts?: number
+          next_attempt_at?: string | null
+          started_at?: string
+          last_attempt_at?: string | null
+          last_inbound_at?: string | null
+          last_error?: string | null
+          paused_reason?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          lead_id?: string
+          status?: 'ativo' | 'pausado' | 'concluido' | 'cancelado'
+          attempts?: number
+          next_attempt_at?: string | null
+          started_at?: string
+          last_attempt_at?: string | null
+          last_inbound_at?: string | null
+          last_error?: string | null
+          paused_reason?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'lead_followups_lead_id_fkey'
+            columns: ['lead_id']
+            isOneToOne: true
+            referencedRelation: 'leads'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      lead_followup_events: {
+        Row: {
+          id: string
+          workspace_id: string
+          lead_id: string
+          enrollment_id: string | null
+          tipo:
+            | 'inscrito'
+            | 'tentativa_enviada'
+            | 'tentativa_falha'
+            | 'resposta'
+            | 'pausado'
+            | 'retomado'
+            | 'concluido'
+            | 'cancelado'
+          detalhe: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          lead_id: string
+          enrollment_id?: string | null
+          tipo:
+            | 'inscrito'
+            | 'tentativa_enviada'
+            | 'tentativa_falha'
+            | 'resposta'
+            | 'pausado'
+            | 'retomado'
+            | 'concluido'
+            | 'cancelado'
+          detalhe?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          lead_id?: string
+          enrollment_id?: string | null
+          tipo?:
+            | 'inscrito'
+            | 'tentativa_enviada'
+            | 'tentativa_falha'
+            | 'resposta'
+            | 'pausado'
+            | 'retomado'
+            | 'concluido'
+            | 'cancelado'
+          detalhe?: string | null
           created_at?: string
         }
         Relationships: []

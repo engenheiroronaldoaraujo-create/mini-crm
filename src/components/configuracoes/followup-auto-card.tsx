@@ -72,9 +72,12 @@ export function FollowUpAutoCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-xs text-muted-foreground">
-          Se o contato não responder após o tempo definido, a Fluana envia o
-          texto abaixo. Para automaticamente quando ele responde, pede humano,
-          opta por sair ou a conversa é encerrada.
+          Funciona somente para leads no estágio{" "}
+          <strong>Follow-up Automático</strong> do funil. Ao entrar no estágio,
+          o lead aguarda o tempo de inatividade e recebe o texto abaixo. A
+          contagem é reiniciada quando o contato responde. O fluxo é pausado
+          em atendimento humano ou com a IA desativada, e cancelado ao sair do
+          estágio ou em caso de opt-out.
         </p>
 
         {form && (

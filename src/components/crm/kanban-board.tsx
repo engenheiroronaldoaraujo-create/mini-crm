@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/dialog"
 import { MOTIVOS_PERDA } from "@/lib/labels"
 
-const STATUSES: LeadStatus[] = ["new", "contacted", "negotiation", "closed", "lost"]
+const STATUSES: LeadStatus[] = ["new", "contacted", "negotiation", "followup", "closed", "lost"]
 
 interface KanbanBoardProps {
   onNovoLead?: (status?: LeadStatus, pipelineId?: string) => void

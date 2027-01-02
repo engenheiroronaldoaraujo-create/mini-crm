@@ -21,6 +21,22 @@ export const CONFIG_FOLLOWUP_PADRAO: ConfigFollowUp = {
   timezone: "America/Sao_Paulo",
 }
 
+export type StatusInscricaoFollowUp =
+  | "ativo"
+  | "pausado"
+  | "concluido"
+  | "cancelado"
+
+export type TipoEventoFollowUp =
+  | "inscrito"
+  | "tentativa_enviada"
+  | "tentativa_falha"
+  | "resposta"
+  | "pausado"
+  | "retomado"
+  | "concluido"
+  | "cancelado"
+
 export async function obterConfigFollowUp(
   supabase: SupabaseClient<Database>,
   workspaceId: string
@@ -44,26 +60,132 @@ export async function obterConfigFollowUp(
   }
 }
 
-/** Reinicia a contagem quando o contato responde. */
+export async function registrarEventoFollowUp(
+  supabase: SupabaseClient<Database>,
+  params: {
+    workspaceId: string
+    leadId: string
+    enrollmentId?: string | null
+    tipo: TipoEventoFollowUp
+    detalhe?: string | null
+  }
+) {
+  const { error } = await supabase.from("lead_followup_events").insert({
+    workspace_id: params.workspaceId,
+    lead_id: params.leadId,
+    enrollment_id: params.enrollmentId ?? null,
+    tipo: params.tipo,
+    detalhe: params.detalhe ?? null,
+  })
+  if (error) {
+    console.error("[followup] falha ao registrar evento:", error.message)
+  }
+}
+
+/**
+ * Resposta recebida do contato: reinicia a contagem apenas quando o lead está
+ * no estágio Follow-up Automático. Leads fora do estágio nunca são agendados.
+ */
 export async function agendarFollowUpPorResposta(
   supabase: SupabaseClient<Database>,
   params: { workspaceId: string; conversaId: string; config: ConfigFollowUp }
 ) {
   const agora = new Date()
+
+  const { data: conversa } = await supabase
+    .from("conversations")
+    .select("lead_id")
+    .eq("id", params.conversaId)
+    .eq("workspace_id", params.workspaceId)
+    .maybeSingle()
+
+  const leadId = conversa?.lead_id ?? null
+
+  let agendar: string | null = null
+  if (leadId) {
+    const { data: lead } = await supabase
+      .from("leads")
+      .select("status")
+      .eq("id", leadId)
+      .eq("workspace_id", params.workspaceId)
+      .maybeSingle()
+
+    if (lead?.status === "followup") {
+      agendar = new Date(
+        agora.getTime() + params.config.inactivity_minutes * 60000
+      ).toISOString()
+
+      const { data: inscricao } = await supabase
+        .from("lead_followups")
+        .select("id, status")
+        .eq("lead_id", leadId)
+        .eq("workspace_id", params.workspaceId)
+        .maybeSingle()
+
+      if (
+        inscricao &&
+        (inscricao.status === "ativo" || inscricao.status === "pausado")
+      ) {
+        await supabase
+          .from("lead_followups")
+          .update({
+            attempts: 0,
+            last_inbound_at: agora.toISOString(),
+            next_attempt_at: agendar,
+            last_error: null,
+            updated_at: agora.toISOString(),
+          })
+          .eq("id", inscricao.id)
+          .eq("workspace_id", params.workspaceId)
+
+        await registrarEventoFollowUp(supabase, {
+          workspaceId: params.workspaceId,
+          leadId,
+          enrollmentId: inscricao.id,
+          tipo: "resposta",
+          detalhe: "Contato respondeu: contagem de tentativas reiniciada.",
+        })
+      } else if (!inscricao) {
+        const { data: criada } = await supabase
+          .from("lead_followups")
+          .insert({
+            workspace_id: params.workspaceId,
+            lead_id: leadId,
+            status: "ativo",
+            attempts: 0,
+            last_inbound_at: agora.toISOString(),
+            next_attempt_at: agendar,
+            started_at: agora.toISOString(),
+            updated_at: agora.toISOString(),
+          })
+          .select("id")
+          .maybeSingle()
+        if (criada) {
+          await registrarEventoFollowUp(supabase, {
+            workspaceId: params.workspaceId,
+            leadId,
+            enrollmentId: criada.id,
+            tipo: "resposta",
+            detalhe: "Contato respondeu: contagem de tentativas reiniciada.",
+          })
+        }
+      }
+    }
+  }
+
+  // Mantém os campos legados da conversa coerentes, sem alimentar o cron antigo.
   await supabase
     .from("conversations")
     .update({
       last_inbound_at: agora.toISOString(),
       followup_attempts: 0,
-      followup_next_at: params.config.enabled
-        ? new Date(
-            agora.getTime() + params.config.inactivity_minutes * 60000
-          ).toISOString()
-        : null,
-      followup_stopped: false,
+      followup_next_at: null,
+      followup_stopped: true,
     })
     .eq("id", params.conversaId)
     .eq("workspace_id", params.workspaceId)
+
+  return { leadId, agendadoPara: agendar }
 }
 
 /** Impede novos follow-ups (humano, opt-out ou conversa encerrada). */

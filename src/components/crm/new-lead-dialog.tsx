@@ -253,6 +253,7 @@ export function NewLeadDialog({
                 <SelectItem value="new">Novo</SelectItem>
                 <SelectItem value="contacted">Contatado</SelectItem>
                 <SelectItem value="negotiation">Em Negociação</SelectItem>
+                <SelectItem value="followup">Follow-up Automático</SelectItem>
                 <SelectItem value="closed">Fechado</SelectItem>
                 <SelectItem value="lost">Perdido</SelectItem>
               </SelectContent>

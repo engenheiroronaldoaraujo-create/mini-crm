@@ -11,7 +11,7 @@ export const qualificarLeadSchema = z.object({
   temperatura: z.string().trim().max(50).nullable().optional(),
   observacoes: z.string().trim().max(4000).nullable().optional(),
   etapa: z
-    .enum(["new", "contacted", "negotiation", "closed", "lost"])
+    .enum(["new", "contacted", "negotiation", "followup", "closed", "lost"])
     .nullable()
     .optional(),
   qualification_score: z.number().int().min(0).max(100).nullable().optional(),
@@ -78,7 +78,7 @@ export const DEFINICOES_FERRAMENTAS: LlmToolDefinition[] = [
           observacoes: { type: "string", description: "Observações relevantes." },
           etapa: {
             type: "string",
-            enum: ["new", "contacted", "negotiation", "closed", "lost"],
+            enum: ["new", "contacted", "negotiation", "followup", "closed", "lost"],
             description: "Nova etapa do funil, se houver.",
           },
           qualification_score: {

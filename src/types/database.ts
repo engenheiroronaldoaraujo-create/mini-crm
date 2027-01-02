@@ -1,4 +1,4 @@
-export type LeadStatus = 'new' | 'contacted' | 'negotiation' | 'closed' | 'lost';
+export type LeadStatus = 'new' | 'contacted' | 'negotiation' | 'followup' | 'closed' | 'lost';
 export type InteractionType = 'call' | 'email' | 'meeting' | 'note';
 
 export type AiMode = 'active' | 'paused' | 'human_only';

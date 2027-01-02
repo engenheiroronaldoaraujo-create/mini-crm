@@ -22,7 +22,7 @@ const WORKSPACE_LEGADO =
 
 type Supabase = SupabaseClient<Database>
 
-const ETAPAS = ["new", "contacted", "negotiation", "closed", "lost"] as const
+const ETAPAS = ["new", "contacted", "negotiation", "followup", "closed", "lost"] as const
 const MODOS_IA = ["active", "paused", "human_only"] as const
 
 const buscarLeadsSchema = z.object({

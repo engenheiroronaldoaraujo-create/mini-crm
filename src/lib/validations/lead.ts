@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const leadStatusSchema = z.enum(['new', 'contacted', 'negotiation', 'closed', 'lost'])
+export const leadStatusSchema = z.enum(['new', 'contacted', 'negotiation', 'followup', 'closed', 'lost'])
 
 export const leadSchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório'),

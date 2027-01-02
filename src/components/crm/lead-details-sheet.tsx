@@ -59,6 +59,7 @@ import { formatBRL, formatPhone } from "@/lib/utils"
 import { TagPicker } from "@/components/crm/tag-picker"
 import { useTagsDosLeads } from "@/hooks/use-tags"
 import { FollowUpsDoLead } from "@/components/crm/follow-ups"
+import { LeadFollowUpTimeline } from "@/components/crm/lead-followup-timeline"
 import { LeadCalls } from "@/components/crm/lead-calls"
 import { useStageHistory } from "@/hooks/use-acompanhamento"
 import { useEquipe } from "@/hooks/use-equipe"
@@ -78,6 +79,7 @@ const STATUS_OPTIONS: LeadStatus[] = [
   "new",
   "contacted",
   "negotiation",
+  "followup",
   "closed",
   "lost",
 ]
@@ -1009,6 +1011,9 @@ export function LeadDetailsSheet({
 
             {/* Ligações IA */}
             <LeadCalls leadId={leadId} />
+
+            {/* Follow-up automático por estágio */}
+            <LeadFollowUpTimeline leadId={leadId} />
 
             {/* Follow-ups */}
             <Card>

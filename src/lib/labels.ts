@@ -4,6 +4,7 @@ export const STATUS_LABELS: Record<LeadStatus, string> = {
   new: "Novo",
   contacted: "Contatado",
   negotiation: "Em negociação",
+  followup: "Follow-up Automático",
   closed: "Ganho",
   lost: "Perdido",
 }
@@ -12,6 +13,7 @@ export const STATUS_COLORS: Record<LeadStatus, string> = {
   new: "bg-slate-400",
   contacted: "bg-blue-500",
   negotiation: "bg-amber-500",
+  followup: "bg-violet-500",
   closed: "bg-emerald-500",
   lost: "bg-rose-500",
 }
