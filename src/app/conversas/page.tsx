@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { formatDistanceToNow } from "date-fns"
 import { ptBR } from "date-fns/locale"
@@ -65,6 +65,23 @@ export default function ConversasPage() {
 
   const { mensagens, enviar } = useMensagens(selecionadaId, workspaceId)
   const [texto, setTexto] = useState("")
+  const mensagensRef = useRef<HTMLDivElement>(null)
+  const pertoDoFimRef = useRef(true)
+  const conversaAtualRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    const elemento = mensagensRef.current
+    if (!elemento) return
+    if (conversaAtualRef.current !== selecionadaId) {
+      conversaAtualRef.current = selecionadaId
+      pertoDoFimRef.current = true
+    }
+    if (!pertoDoFimRef.current) return
+    const frame = requestAnimationFrame(() => {
+      elemento.scrollTop = elemento.scrollHeight
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [mensagens, selecionadaId])
 
   const supabase = createClient()
   const { data: instancias = [] } = useQuery({
@@ -468,7 +485,15 @@ export default function ConversasPage() {
               )}
             </header>
 
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/60 p-4">
+            <div
+              ref={mensagensRef}
+              onScroll={(evento) => {
+                const elemento = evento.currentTarget
+                pertoDoFimRef.current =
+                  elemento.scrollHeight - elemento.scrollTop - elemento.clientHeight < 80
+              }}
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/60 p-4"
+            >
               {mensagens.length === 0 && (
                 <p className="py-10 text-center text-xs text-slate-500">
                   Nenhuma mensagem ainda. As próximas mensagens desta conversa
