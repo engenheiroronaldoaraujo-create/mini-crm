@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
   DndContext,
@@ -114,6 +114,26 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
   const [motivoPerda, setMotivoPerda] = useState<string>(MOTIVOS_PERDA[0].value)
   const [selecionados, setSelecionados] = useState<string[]>([])
   const [statusLote, setStatusLote] = useState<LeadStatus>("contacted")
+  const scrollTopoRef = useRef<HTMLDivElement>(null)
+  const scrollColunasRef = useRef<HTMLDivElement>(null)
+  const [larguraColunas, setLarguraColunas] = useState(0)
+
+  useEffect(() => {
+    const elemento = scrollColunasRef.current
+    if (!elemento) return
+    const atualizar = () => setLarguraColunas(elemento.scrollWidth)
+    atualizar()
+    const observador = new ResizeObserver(atualizar)
+    observador.observe(elemento)
+    if (elemento.firstElementChild) {
+      observador.observe(elemento.firstElementChild)
+    }
+    window.addEventListener("resize", atualizar)
+    return () => {
+      observador.disconnect()
+      window.removeEventListener("resize", atualizar)
+    }
+  }, [])
   const [confirmarPerdaLote, setConfirmarPerdaLote] = useState(false)
   const [motivoPerdaLote, setMotivoPerdaLote] = useState<string>(MOTIVOS_PERDA[0].value)
   const [enviandoIA, setEnviandoIA] = useState(false)
@@ -941,7 +961,38 @@ export function KanbanBoard({ onNovoLead }: KanbanBoardProps) {
       )}
 
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-        <div className="overflow-x-auto pb-4 snap-x snap-mandatory sm:snap-none">
+        <div
+          ref={scrollTopoRef}
+          onScroll={(evento) => {
+            const colunas = scrollColunasRef.current
+            if (
+              colunas &&
+              Math.abs(colunas.scrollLeft - evento.currentTarget.scrollLeft) > 1
+            ) {
+              colunas.scrollLeft = evento.currentTarget.scrollLeft
+            }
+          }}
+          className="overflow-x-auto overflow-y-hidden pb-2"
+          aria-label="Rolagem horizontal dos estágios"
+        >
+          <div
+            className="h-1"
+            style={{ width: larguraColunas > 0 ? larguraColunas : "100%" }}
+          />
+        </div>
+        <div
+          ref={scrollColunasRef}
+          onScroll={(evento) => {
+            const topo = scrollTopoRef.current
+            if (
+              topo &&
+              Math.abs(topo.scrollLeft - evento.currentTarget.scrollLeft) > 1
+            ) {
+              topo.scrollLeft = evento.currentTarget.scrollLeft
+            }
+          }}
+          className="overflow-x-auto pb-4 snap-x snap-mandatory sm:snap-none"
+        >
           <div className="flex gap-3 sm:gap-4 min-w-max">
             {STATUSES.map((status) => {
               const columnLeads = leadsFiltrados.filter((lead) => lead.status === status)
