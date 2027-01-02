@@ -36,10 +36,22 @@ export async function PUT(request: Request) {
     return NextResponse.json({ erro: "Corpo inválido." }, { status: 400 })
   }
 
-  const inactivity = Number(corpo.followup_inactivity_minutes ?? 30)
-  const interval = Number(corpo.followup_interval_hours ?? 24)
-  const maxAttempts = Number(corpo.followup_max_attempts ?? 2)
-  const template = String(corpo.followup_template ?? "Olá, ficou alguma dúvida?").trim()
+  const inactivity = Number(
+    corpo.inactivity_minutes ?? corpo.followup_inactivity_minutes ?? 30
+  )
+  const interval = Number(
+    corpo.interval_hours ?? corpo.followup_interval_hours ?? 24
+  )
+  const maxAttempts = Number(
+    corpo.max_attempts ?? corpo.followup_max_attempts ?? 2
+  )
+  const template = String(
+    corpo.template ?? corpo.followup_template ?? "Olá, ficou alguma dúvida?"
+  ).trim()
+  const enabled = Boolean(corpo.enabled ?? corpo.followup_enabled)
+  const businessHoursOnly = Boolean(
+    corpo.business_hours_only ?? corpo.followup_business_hours_only
+  )
 
   if (!Number.isInteger(inactivity) || inactivity < 5 || inactivity > 1440) {
     return NextResponse.json({ erro: "Inatividade deve ser entre 5 e 1440 minutos." }, { status: 400 })
@@ -57,11 +69,11 @@ export async function PUT(request: Request) {
   const { error } = await auth.supabase.from("workspace_settings").upsert(
     {
       workspace_id: auth.contexto.workspaceId,
-      followup_enabled: Boolean(corpo.followup_enabled),
+      followup_enabled: enabled,
       followup_inactivity_minutes: inactivity,
       followup_interval_hours: interval,
       followup_max_attempts: maxAttempts,
-      followup_business_hours_only: Boolean(corpo.followup_business_hours_only),
+      followup_business_hours_only: businessHoursOnly,
       followup_template: template,
       updated_at: new Date().toISOString(),
     },
